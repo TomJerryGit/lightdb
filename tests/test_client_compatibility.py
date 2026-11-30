@@ -137,3 +137,40 @@ def test_mysql_cli_basic(server):
             pytest.skip(f'MySQL 5.0 CLI 已知不兼容（认证包）: {err[:160]}')
         pytest.fail(f'mysql CLI failed: rc={out.returncode} {err[:400]}')
     assert '1' in (out.stdout or '')
+
+def test_sql_comments_and_system_vars(server):
+    """SQL 前导注释 + 多变量 @@（JDBC/Connector/J 初始化查询依赖）回归。"""
+    import pymysql
+    conn = pymysql.connect(host='127.0.0.1', port=server, user='root',
+                           password=PW, autocommit=True, connect_timeout=10)
+    try:
+        cur = conn.cursor()
+        cur.execute('/* client-version comment */ SELECT 1')
+        assert cur.fetchone()[0] == 1
+        cur.execute('SELECT  @@session.auto_increment_increment AS ai, '
+                    '@@character_set_client AS cs, @@wait_timeout AS wt')
+        ai, cs, wt = cur.fetchone()
+        assert ai == '1' and cs == 'utf8mb4' and int(wt) > 0
+        cur.execute('PREPARE sysvar_stmt FROM '
+                    '"SELECT @@session.auto_increment_increment AS ai"')
+        cur.execute('EXECUTE sysvar_stmt')
+        assert cur.fetchone()[0] == '1'
+        cur.execute('DEALLOCATE PREPARE sysvar_stmt')
+    finally:
+        conn.close()
+
+
+def test_jdbc_basic(server):
+    """MySQL Connector/J（Java）基础连接/SQL；jar/JDK 缺失时 skip。"""
+    import shutil
+    import sys as _sys
+    _sys.path.insert(0, os.path.join(os.path.dirname(ROOT), 'scripts')
+                     if False else os.path.join(ROOT, 'scripts'))
+    import jdbc_smoke
+    if not (shutil.which('javac') and shutil.which('java')):
+        pytest.skip('JDK not installed')
+    if not jdbc_smoke.find_jar():
+        pytest.skip('MySQL Connector/J jar not found '
+                    '(set LIGHTDB_JDBC_JAR or put under _analysis_tmp/jdbc/)')
+    res = jdbc_smoke.probe('127.0.0.1', server, 'root', PW)
+    assert res.get('ok'), res

@@ -43,6 +43,15 @@ DEFAULT_SESSION_VARS = {
     'net_buffer_length': 16384,
     'wait_timeout': 28800,
     'interactive_timeout': 28800,
+    # JDBC / 客户端初始化查询会读取的标准变量（缺一个就可能连接失败）
+    'auto_increment_increment': 1,
+    'auto_increment_offset': 1,
+    'init_connect': '',
+    'language': 'en_US',
+    'net_read_timeout': 30,
+    'net_write_timeout': 60,
+    'transaction_read_only': 0,
+    'server_id': 1,
 
     # 优化相关
     'sql_select_limit': 18446744073709551615,

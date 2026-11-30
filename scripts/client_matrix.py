@@ -136,6 +136,39 @@ def probe_sqlalchemy(port: int) -> dict:
             'ok': True, 'steps': steps, 'url': url}
 
 
+def probe_mysql_connector(port: int) -> dict:
+    import mysql.connector as mc
+    steps = []
+    conn = mc.connect(host='127.0.0.1', port=port, user='root',
+                      password=PW, connection_timeout=10, autocommit=True)
+    try:
+        cur = conn.cursor()
+        cur.execute('SELECT 1')
+        assert cur.fetchone()[0] == 1
+        steps.append('select1')
+        cur.execute('SHOW TABLES')
+        cur.fetchall()
+        steps.append('show_tables')
+        cur.execute('CREATE TABLE IF NOT EXISTS mc_probe '
+                    '(id INT PRIMARY KEY, v VARCHAR(20))')
+        cur.execute("INSERT INTO mc_probe VALUES (1,'a')")
+        cur.execute('SELECT COUNT(*) FROM mc_probe')
+        assert cur.fetchone()[0] == 1
+        cur.execute('DROP TABLE mc_probe')
+        steps.append('ddl_dml')
+    finally:
+        conn.close()
+    return {'client': 'mysql-connector-python',
+            'version': getattr(mc, '__version__', '?'),
+            'ok': True, 'steps': steps}
+
+
+def probe_jdbc(port: int) -> dict:
+    sys.path.insert(0, str(REPO / 'scripts'))
+    import jdbc_smoke
+    return jdbc_smoke.probe('127.0.0.1', port, 'root', PW)
+
+
 def probe_mysql_cli(port: int) -> dict:
     exe = shutil.which('mysql') or shutil.which('mysql.exe')
     if not exe:
@@ -209,7 +242,8 @@ def main(argv=None) -> int:
         if not args.port or not args.data_dir:
             proc = start_server(data, port)
         results = []
-        for fn in (probe_pymysql, probe_sqlalchemy, probe_mysql_cli):
+        for fn in (probe_pymysql, probe_sqlalchemy, probe_mysql_connector,
+                   probe_jdbc, probe_mysql_cli):
             try:
                 results.append(fn(port))
             except ImportError as exc:

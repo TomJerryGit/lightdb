@@ -1048,7 +1048,11 @@ def test_mysql_connector_server_side_prepare(env):
     connector = pytest.importorskip('mysql.connector')
     conn = track(connector.connect(
         host='127.0.0.1', port=env['port'], user='root', password='',
-        database='default', autocommit=True, connection_timeout=10))
+        database='default', autocommit=True, connection_timeout=10,
+        # pytest 进程里 pytest-qt 已加载 Qt/OpenSSL，connector 的 C 扩展
+        # 在同进程再初始化会访问冲突（Windows 实测 0xC0000005）；改用纯
+        # Python 实现，协议路径（COM_STMT_*）完全相同。
+        use_pure=True))
     cur = conn.cursor(prepared=True)
     try:
         cur.execute("CREATE TABLE mc_ps ("

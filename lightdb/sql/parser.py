@@ -74,6 +74,25 @@ def rewrite_json_paths(text):
     return s
 
 
+_LEADING_COMMENT_RE = re.compile(
+    r'\A(?:\s+|/\*.*?\*/|--(?:\s|$)[^\n]*(?:\n|\Z)|#[^\n]*(?:\n|\Z))+',
+    re.DOTALL)
+
+
+def strip_leading_comments(sql: str) -> str:
+    """去掉语句开头的空白与 SQL 注释（/*...*/、-- 、# 行注释）。
+
+    实测 MySQL Connector/J 8.4 的连接初始化查询以
+    `/* mysql-connector-j-8.4.0 (Revision: ...) */SELECT ...` 形式发送；
+    解析器若不兼容前导注释会报 1064，导致 JDBC 完全不可用。
+    """
+    prev = None
+    while prev != sql:
+        prev = sql
+        sql = _LEADING_COMMENT_RE.sub('', sql, count=1).strip()
+    return sql
+
+
 class Parser:
     """SQL 解析器"""
 
@@ -84,13 +103,14 @@ class Parser:
         而 pymysql 入口 `net/server.py` 只把 AST 交给执行器，拿不到原文），
         不参与任何语义判断。
         """
-        sql = sql.strip().rstrip(';').strip()
+        raw = sql.strip().rstrip(';').strip()
+        sql = strip_leading_comments(raw)
         if not sql:
             return None
         parsed = self._parse_inner(sql)
         if isinstance(parsed, dict) and 'source_sql' not in parsed:
             parsed = dict(parsed)
-            parsed['source_sql'] = sql
+            parsed['source_sql'] = raw
         return parsed
 
     def _parse_inner(self, sql: str) -> Optional[Dict]:

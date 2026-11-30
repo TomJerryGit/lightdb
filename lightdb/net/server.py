@@ -47,6 +47,18 @@ LOGIN_FAILURE_DELAY = 0.5
 #: 单连接 prepared statement 数量上限（对应 MySQL 的
 #: `max_prepared_stmt_count` 语义；这里按连接计，防止恶意/失控客户端只
 #: PREPARE 不 CLOSE 把服务端内存吃光 —— 每条语句都保存一份 SQL 原文）。
+def _make_auth_seed() -> bytes:
+    """生成 20 字节认证 salt（**可打印 ASCII**，与 MySQL create_random_string 一致）。
+
+    MySQL 的 scramble 用可打印字符生成；用 os.urandom 可能产生 NUL/高位字节，
+    部分客户端（实测 MySQL Connector/J 8.4）按文本/编码处理 salt 会算错
+    mysql_native_password 响应，表现为 1045 Access denied。
+    """
+    import secrets
+    alphabet = ''.join(chr(c) for c in range(0x21, 0x7f))
+    return ''.join(secrets.choice(alphabet) for _ in range(20)).encode('ascii')
+
+
 MAX_PREPARED_STMTS = 4096
 
 
@@ -196,7 +208,9 @@ class MySQLHandler(socketserver.BaseRequestHandler):
             'set_raw': [],
         }
         self.server_id = _alloc_server_id()
-        self.auth_seed = os.urandom(20)
+        _fixed = os.environ.get('LIGHTDB_FIXED_SEED', '').strip()
+        self.auth_seed = (bytes.fromhex(_fixed)
+                          if _fixed else _make_auth_seed())
         self.closed = False
         self.tls_active = False
         self.db = self.server.db
@@ -258,6 +272,8 @@ class MySQLHandler(socketserver.BaseRequestHandler):
         ssl_enabled = bool(getattr(self.server, 'ssl_enabled', False))
         handshake = mp.make_handshake_v10(
             self.server_id, self.auth_seed, ssl_enabled=ssl_enabled)
+        if os.environ.get('LIGHTDB_DEBUG_AUTH') == '1':
+            logger.warn(f"AUTHDBG handshake_hex={handshake.hex()}")
         self._send_packet(handshake)
 
         response_data = self._read_packet()
@@ -318,6 +334,36 @@ class MySQLHandler(socketserver.BaseRequestHandler):
                     user_info['auth_hash'])
             except Exception:
                 stored_hash = b''
+
+        if os.environ.get('LIGHTDB_DEBUG_AUTH') == '1':
+            # 仅调试：对比不同客户端（pymysql / JDBC）的握手响应形态
+            try:
+                import hashlib as _hl
+                _temp = _hl.sha1(self.auth_seed + stored_hash).digest()
+                _cand = bytes(a ^ b for a, b in zip(resp.auth_response, _temp))
+                _match = len(resp.auth_response) == 20 and \
+                    _hl.sha1(_cand).digest() == stored_hash
+
+                def _try(seed_variant):
+                    if len(resp.auth_response) != 20 or len(stored_hash) != 20:
+                        return False
+                    tv = _hl.sha1(seed_variant + stored_hash).digest()
+                    cv = bytes(a ^ b for a, b in zip(resp.auth_response, tv))
+                    return _hl.sha1(cv).digest() == stored_hash
+
+                _variants = {
+                    'seed20': _try(self.auth_seed),
+                    'seed20+null': _try(self.auth_seed + b'\x00'),
+                    'seed_rev': _try(self.auth_seed[::-1]),
+                }
+                logger.warn(
+                    f"AUTHDBG user={self.user!r} caps=0x{resp.capabilities:x} "
+                    f"plugin={resp.plugin_name!r} resp_len={len(resp.auth_response)} "
+                    f"seed={self.auth_seed.hex()} "
+                    f"resp={resp.auth_response.hex()[:64]} match={_match} "
+                    f"variants={_variants}")
+            except Exception as _e:              # pragma: no cover - 调试
+                logger.warn(f"AUTHDBG error: {_e}")
 
         if not mp.mysql_native_password(
                 resp.auth_response, self.auth_seed, stored_hash):
@@ -680,8 +726,22 @@ class MySQLHandler(socketserver.BaseRequestHandler):
         if not sql:
             self._send_packet(self._ok_packet())
             return
+        # MySQL Connector/J 的连接初始化查询以 `/* mysql-connector-j-... */`
+        # 注释开头；内置快速路径（SELECT @@ / SHOW ...）必须按去掉注释后的
+        # 语句匹配，否则会落到通用解析器并因多变量 @@ 报错。
+        if sql.startswith('/*') or sql.startswith('--') or sql.startswith('#'):
+            try:
+                from ..sql.parser import strip_leading_comments
+                sql = strip_leading_comments(sql)
+            except Exception:                 # pragma: no cover - 防御
+                pass
+            if not sql:
+                self._send_packet(self._ok_packet())
+                return
 
         upper = sql.upper()
+        if os.environ.get('LIGHTDB_DEBUG_SQL') == '1' and '@@' in sql:
+            logger.warn(f"SQLDBG text={sql[:300]!r}")
 
         # ---------- 内置查询 ----------
         if upper in ("SELECT 1", "SELECT 1 FROM DUAL"):
@@ -721,7 +781,13 @@ class MySQLHandler(socketserver.BaseRequestHandler):
                 [(self.server_id,)])
             return
 
-        if upper.startswith("SELECT @@"):
+        if re.match(r'^SELECT\s+@@', sql, re.IGNORECASE):
+            var_sel = self._parse_system_var_select(sql)
+            if var_sel is not None:
+                cols, row = var_sel
+                self._send_resultset(
+                    [(c, mp.MYSQL_TYPE_VAR_STRING, 255) for c in cols], [row])
+                return
             var = sql[8:].strip()
             value = self._get_system_variable(var)
             self._send_resultset(
@@ -796,6 +862,38 @@ class MySQLHandler(socketserver.BaseRequestHandler):
 
         # ---------- 通用 SQL ----------
         self._execute_sql_text(sql)
+
+    def _parse_system_var_select(self, sql: str):
+        """解析纯 `@@变量` 的 SELECT，返回 (columns, row_values) 或 None。
+
+        支持 MySQL Connector/J 的连接初始化形态：
+          SELECT @@session.auto_increment_increment AS auto_increment_increment,
+                 @@character_set_client AS character_set_client, ...
+        只接受 @@变量 + 可选 AS 别名；出现 FROM/函数 → None（走通用路径）。
+        """
+        try:
+            from ..sql.parser import strip_leading_comments
+            body = strip_leading_comments(sql).strip().rstrip(';').strip()
+        except Exception:                      # pragma: no cover - 防御
+            body = sql.strip()
+        m0 = re.match(r'^SELECT\s+@@', body, re.IGNORECASE)
+        if not m0:
+            return None
+        body = body[len('SELECT'):].strip()
+        if ' FROM ' in body.upper() or '(' in body:
+            return None
+        cols, vals = [], []
+        for item in body.split(','):
+            m = re.fullmatch(
+                r'@@(?:session\.|global\.|local\.)?([A-Za-z0-9_]+)'
+                r'(?:\s+AS\s+[`\"]?([A-Za-z0-9_]+)[`\"]?)?',
+                item.strip(), re.IGNORECASE)
+            if not m:
+                return None
+            var = m.group(1)
+            cols.append(m.group(2) or ('@@' + var))
+            vals.append(self._get_system_variable(var))
+        return cols, tuple(vals)
 
     def _execute_sql_text(self, sql: str, send_result=None):
         """解析并执行一条 SQL（**文本协议与预处理 EXECUTE 共用**）
@@ -1764,6 +1862,21 @@ class MySQLHandler(socketserver.BaseRequestHandler):
             'protocol_version': '10',
             'port': str(self.server.config.port),
             'hostname': socket.gethostname(),
+            # MySQL Connector/J 连接初始化会一次性 SELECT 下列变量；缺一个就
+            # 会让 JDBC 连接失败（实测 8.4：`@@session.auto_increment_increment`
+            # 未定义 → SQLException）。给标准默认值，不伪造动态语义。
+            'auto_increment_increment': '1',
+            'auto_increment_offset': '1',
+            'init_connect': '',
+            'language': 'en_US',
+            'net_buffer_length': '16384',
+            'net_read_timeout': '30',
+            'net_write_timeout': '60',
+            'query_cache_size': '0',
+            'query_cache_type': 'OFF',
+            'character_set_results': 'utf8mb4',
+            'transaction_read_only': '0',
+            'server_id': '1',
         }
         return variables.get(name, '')
 
@@ -2396,6 +2509,8 @@ class MySQLHandler(socketserver.BaseRequestHandler):
 
     def _handle_stmt_prepare(self, body: bytes):
         sql, decode_err = self._decode_client_utf8(body, 'COM_STMT_PREPARE')
+        if os.environ.get('LIGHTDB_DEBUG_SQL') == '1' and sql and '@@' in sql:
+            logger.warn(f"SQLDBG prepare={sql[:300]!r}")
         if decode_err is not None:
             self._send_packet(decode_err)
             return
@@ -2408,6 +2523,32 @@ class MySQLHandler(socketserver.BaseRequestHandler):
             return
 
         num_params = self._count_placeholders(sql)
+
+        # 纯 `@@系统变量` 查询（MySQL Connector/J 连接初始化会 PREPARE 它）：
+        # 列是会话变量，不是表列，不能走 _validate_prepared_sql/_prepared_result_metadata
+        # 的列解析（会报"列不存在"）。这里直接给出 VAR_STRING 列元数据，
+        # EXECUTE 时由 _handle_stmt_execute 的 @@ 分支返回真实值。
+        var_sel = self._parse_system_var_select(sql)
+        if var_sel is not None:
+            columns = [(c, mp.MYSQL_TYPE_VAR_STRING, 255)
+                       for c in var_sel[0]]
+            stmt_id = self._next_stmt_id
+            self._next_stmt_id += 1
+            self.prepared_stmts[stmt_id] = {
+                'id': stmt_id, 'sql': sql, 'num_params': 0,
+                'param_types': None, 'long_data': False,
+                'columns': columns, 'num_columns': len(columns),
+                'exec_count': 0,
+            }
+            self._send_packet(mp.make_prepare_ok_packet(
+                stmt_id, len(columns), 0))
+            for name, ctype, length in columns:
+                self._send_packet(
+                    mp.make_column_definition(name, ctype, length))
+            self._send_packet(
+                mp.make_eof_packet(status_flags=self._status_flags()))
+            return
+
         try:
             self._validate_prepared_sql(sql)
         except mp.StmtProtocolError as e:
@@ -2507,6 +2648,8 @@ class MySQLHandler(socketserver.BaseRequestHandler):
         try:
             sql = self._substitute_prepared_params(
                 stmt['sql'], req.params)
+            if os.environ.get('LIGHTDB_DEBUG_SQL') == '1' and '@@' in sql:
+                logger.warn(f"SQLDBG execute={sql[:300]!r}")
         except mp.StmtProtocolError as e:
             self._send_packet(mp.make_err_packet(
                 e.errno, e.sqlstate, e.message[:200]))
@@ -2518,6 +2661,11 @@ class MySQLHandler(socketserver.BaseRequestHandler):
         self._update_session(command='Query', info=stmt['sql'][:200],
                              stmt_started=time.time())
         try:
+            var_sel = self._parse_system_var_select(sql)
+            if var_sel is not None:
+                cols, row = var_sel
+                self._send_binary_resultset(list(cols), [row])
+                return
             self._execute_sql_text(sql, send_result=self._send_prepared_result)
         finally:
             self._update_session(command='Sleep', info='',

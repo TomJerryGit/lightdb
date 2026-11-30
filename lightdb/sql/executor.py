@@ -2717,6 +2717,42 @@ class Executor:
                 f"占位符数量 ({n}) 与参数个数 ({len(values)}) 不一致")
         return ''.join(out)
 
+    def _exec_system_var_select(self, sql: str, s):
+        """SQL 级 EXECUTE 的纯 `@@变量` SELECT：返回结果集（会话变量）。
+
+        MySQL 客户端（含 Connector/J 初始化查询）会 `PREPARE` 多变量 @@ 查询；
+        SQL 级 `EXECUTE` 走本执行器，不能按表列解析（否则报"列不存在"）。
+        """
+        import re as _re
+        try:
+            from .parser import strip_leading_comments
+            body = strip_leading_comments(sql).strip().rstrip(';').strip()
+        except Exception:                      # pragma: no cover - 防御
+            body = str(sql).strip()
+        if not _re.match(r'^SELECT\s+@@', body, _re.IGNORECASE):
+            return None
+        rest = body[len('SELECT'):].strip()
+        if ' FROM ' in rest.upper() or '(' in rest:
+            return None
+        from .variables import DEFAULT_SESSION_VARS
+        sess = {}
+        if isinstance(s, dict) and isinstance(s.get('variables'), dict):
+            sess = {str(k).lower(): v for k, v in s['variables'].items()}
+        base = {str(k).lower(): v for k, v in DEFAULT_SESSION_VARS.items()}
+        cols, vals = [], []
+        for item in rest.split(','):
+            m = _re.fullmatch(
+                r'@@(?:session\.|global\.|local\.)?([A-Za-z0-9_]+)'
+                r'(?:\s+AS\s+[`\"]?([A-Za-z0-9_]+)[`\"]?)?',
+                item.strip(), _re.IGNORECASE)
+            if not m:
+                return None
+            var = m.group(1).lower()
+            cols.append(m.group(2) or ('@@' + m.group(1)))
+            val = sess.get(var, base.get(var, ''))
+            vals.append(str(val) if val is not None else '')
+        return {'type': 'resultset', 'columns': cols, 'rows': [tuple(vals)]}
+
     def _cmd_execute_prepared(self, p, s):
         """`EXECUTE name [USING @a, @b]`：替换 `?` 后走完整执行路径"""
         name = str(p.get('name') or '')
@@ -2742,6 +2778,9 @@ class Executor:
         except ValueError as e:
             return self._err(1210, f"Incorrect arguments to EXECUTE: {e}",
                              sqlstate='HY000')
+        var_sel = self._exec_system_var_select(expanded, s)
+        if var_sel is not None:
+            return var_sel
         from .parser import parser as _parser
         try:
             ast = _parser.parse(expanded)
