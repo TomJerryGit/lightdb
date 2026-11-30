@@ -76,3 +76,29 @@ un_drill.cmd）已用
 > D:\lightdb\data（2 表 / 250 行）实测：备份 1.2s、恢复校验 0.9s、演练 PASS。
 > **创建计划任务需要在普通（非 DSH 沙箱）PowerShell 中运行**：沙箱会话对 Task
 > Scheduler 无权限（schtasks 报 Access is denied），脚本会给出提示并以 exit 3 结束。
+
+## 6. 计划任务创建失败的排查（2026-11-30 实测）
+
+本机实测：即使普通用户会话，`schtasks /Create` 也可能报 **Access is denied /
+拒绝访问**（Task Scheduler 服务在运行、任务查询正常，但创建被限制）。
+安装脚本已改为三级回退：
+
+1. 优先 `Register-ScheduledTask`（TaskScheduler 模块，当前用户任务通常无需管理员）
+2. 回退 `schtasks /Create /XML`（脚本自动生成带完整 StartBoundary/Principal 的 XML）
+3. 仍被拒绝 → 打印明确指引并以 **exit 3** 结束（不再抛异常堆栈）
+
+手动兜底（推荐管理员 PowerShell，或用图形界面导入）：
+
+```powershell
+# 只生成 XML（不创建任务）
+powershell -ExecutionPolicy Bypass -File scripts\install_backup_task.ps1 `
+  -DataDir D:\lightdb\data -BackupDir D:\lightdb_backup -Keep 14 -WriteXmlOnly
+# 管理员 PowerShell 导入：
+schtasks /Create /TN LightDBBackup-Daily /XML D:\lightdb_backup\LightDBBackup-Daily.xml /F
+schtasks /Create /TN LightDBBackup-Drill /XML D:\lightdb_backup\LightDBBackup-Drill.xml /F
+# 或：任务计划程序 → 操作 → 导入任务 → 选择上述 XML
+```
+
+已实测：生成的 XML 可被 `[xml]` 解析、StartBoundary 正确
+（`2026-11-30T02:00:00` / `03:00:00`）；包装命令 `run_backup.cmd` / `run_drill.cmd`
+直接执行 rc=0、备份+演练 PASS（日志 `logs\task-cmd.log`）。
