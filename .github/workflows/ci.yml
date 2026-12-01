@@ -65,6 +65,9 @@ jobs:
       - name: Verify system Python (self-hosted)
         run: python --version
 
+      - name: Workflow YAML sanity (unquoted colons break parsing)
+        run: python scripts/check_workflows.py
+
       - name: Install (editable, all extras + dev)
         shell: powershell
         timeout-minutes: 15
@@ -145,7 +148,7 @@ jobs:
             }
           }
 
-      - name: Full test suite (JUnit gate: 0 failure + 用例数下限 + skip 比例)
+      - name: "Full test suite (JUnit gate: 0 failure + 用例数下限 + skip 比例)"
         shell: powershell
         timeout-minutes: 50
         env:
@@ -178,6 +181,20 @@ jobs:
             Write-Host "::error::pytest exited $raw even though JUnit has no failures; treating as failure"
             exit $raw
           }
+          exit 0
+
+      - name: Multi-process authz e2e (must run, not skip)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Continue'
+          if (Test-Path multiproc-results.xml) { Remove-Item multiproc-results.xml -Force }
+          python -m pytest tests/test_multiproc_security_e2e.py -q -p no:cacheprovider --timeout=300 --junitxml=multiproc-results.xml
+          $raw = $LASTEXITCODE
+          # 本地受限沙箱会 skip 这组用例；CI 必须真跑（skip 比例 0 + 用例数下限）
+          python scripts/check_junit.py multiproc-results.xml --min-tests 3 --max-skip-ratio 0.0
+          $gate = $LASTEXITCODE
+          if ($gate -ne 0) { exit $gate }
+          if ($raw -ne 0) { exit $raw }
           exit 0
 
       - name: Annotate failed tests (public check-run annotations)

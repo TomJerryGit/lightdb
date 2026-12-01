@@ -10,6 +10,8 @@
 | pytest 原始退出码 | 非 0 直接失败（不再降级为 warning） | `ci.yml` |
 | 陈旧结果 | 运行前删除 `pytest-results.xml` | 同上 |
 | Qt 不可用 | GUI 文件未被收集 → `pytest.exit(2)`，除非显式 `LIGHTDB_ALLOW_NO_QT=1` | `tests/conftest.py` |
+| 多进程 e2e | 独立步骤：`test_multiproc_security_e2e.py` 必须真跑（`--max-skip-ratio 0.0`、`--min-tests 3`） | `ci.yml` |
+| 工作流可解析 | `scripts/check_workflows.py`（step name 未加引号冒号会让整个 workflow 失效） | `ci.yml` 早期步骤 |
 
 ## 为什么这样定
 

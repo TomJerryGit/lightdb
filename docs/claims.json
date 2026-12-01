@@ -201,6 +201,17 @@
         {"kind": "grep", "path": "docs/SECURITY_BASELINE.md", "pattern": "登录失败锁定"}
       ],
       "ci": true
+    },
+    {
+      "id": "C-19",
+      "claim": "CI 工作流 YAML 可解析（未加引号冒号防护）",
+      "source": "scripts/check_workflows.py",
+      "checks": [
+        {"kind": "file", "path": "scripts/check_workflows.py"},
+        {"kind": "file", "path": "tests/test_check_workflows.py"},
+        {"kind": "grep", "path": ".github/workflows/ci.yml", "pattern": "check_workflows.py"}
+      ],
+      "ci": true
     }
   ]
 }
