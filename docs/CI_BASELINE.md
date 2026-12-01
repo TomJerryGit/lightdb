@@ -35,4 +35,11 @@ python -m pytest tests --collect-only -q -p no:cacheprovider | Select-Object -La
 | 可重跑通过 | 1–2 | 顺序/资源竞争 | R1-02 |
 
 审计基线（未修复时）：`32 failed / 1791 passed / 47 skipped`；
-R0-01~R0-03 之后：`31 failed / 1796 passed / 46 skipped`（2026-12-01 14:xx）。
+R0-01~R0-06 之后（2026-12-01，分块全量）：**`30 failed / 1849 passed / 50 skipped`**，
+失败集与基线同类（26 条 `~/.lightdb_studio` 权限、3 条 `test_release_installer`
+非密闭、1 条由权限问题引发的 ImportError），**无新增失败**。
+
+> 说明：本机（受沙箱限制）单进程跑全量时，偶发进程被外部终止（exit `-1`，
+> 无 JUnit、无崩溃转储、无系统错误事件）；改为按文件分 4 块执行（每块 6–9 分钟）
+> 均正常完成。CI 运行在非沙箱 runner 上，不受此影响；门禁现在会在 JUnit
+> 缺失时直接失败（运行前删除陈旧 XML）。
