@@ -64,10 +64,23 @@ def pytest_ignore_collect(collection_path, config):
 
 def pytest_collection_finish(session):
     if _QT_IMPORT_ERROR is not None and _QT_SKIPPED_FILES:
+        allow = (os.environ.get('LIGHTDB_ALLOW_NO_QT') == '1'
+                 or os.environ.get('LIGHTDB_TEST_FORCE_NO_QT') == '1')
+        msg = (f"\n[conftest] Qt 不可用（{_QT_IMPORT_ERROR}），"
+               f"{len(_QT_SKIPPED_FILES)} 个 GUI 测试文件未被收集。")
+        if allow:
+            sys.stderr.write(
+                msg + " 已按显式配置（LIGHTDB_ALLOW_NO_QT / "
+                "LIGHTDB_TEST_FORCE_NO_QT）继续。\n")
+            return
+        # 2026-12-01 审计 P1：整文件不收集没有 skip 记录，JUnit 里连
+        # skipped 都不出现，门禁会误判为"全绿"。默认直接失败，必须显式
+        # 接受跳过才能继续（避免 GUI 覆盖静默蒸发）。
         sys.stderr.write(
-            f"\n[conftest] Qt 不可用（{_QT_IMPORT_ERROR}），已跳过 "
-            f"{len(_QT_SKIPPED_FILES)} 个 GUI 测试文件；"
-            f"请运行 scripts/bootstrap_ci_env.ps1 修复 PySide6/shiboken 版本。\n")
+            msg + " 这会让 GUI 覆盖静默消失：请修复 PySide6/shiboken，"
+            "或显式设置 LIGHTDB_ALLOW_NO_QT=1 接受跳过。\n")
+        raise pytest.exit(
+            'Qt 不可用导致 GUI 测试整文件未收集', returncode=2)
 
 
 for _stream in (sys.stdout, sys.stderr):

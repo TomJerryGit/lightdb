@@ -43,7 +43,13 @@ Step 'compileall' {
 }
 
 if (-not $SkipTests) {
-    Step 'pytest' { python -m pytest tests -q -p no:cacheprovider }
+    Step 'pytest' {
+        if (Test-Path pytest-results.xml) { Remove-Item pytest-results.xml -Force }
+        python -m pytest tests -q -p no:cacheprovider --junitxml=pytest-results.xml
+    }
+    Step 'junit gate' {
+        python scripts/check_junit.py pytest-results.xml --min-tests 1900 --max-skip-ratio 0.08
+    }
     Step 'benchmark gate' { python -m benchmarks.run --suite quick --gate }
 }
 

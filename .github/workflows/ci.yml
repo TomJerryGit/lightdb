@@ -139,7 +139,7 @@ jobs:
             }
           }
 
-      - name: Full test suite (JUnit gate; raw pytest exit logged)
+      - name: Full test suite (JUnit gate: 0 failure + 用例数下限 + skip 比例)
         shell: powershell
         timeout-minutes: 50
         env:
@@ -148,6 +148,8 @@ jobs:
           LIGHTDB_PYTEST_HARD_EXIT: "1"
         run: |
           $ErrorActionPreference = 'Continue'
+          # 删除上一次的 JUnit：否则 pytest 中途崩溃时会读到陈旧结果而误判通过
+          if (Test-Path pytest-results.xml) { Remove-Item pytest-results.xml -Force }
           $raw = 0
           try {
             python -m pytest tests -q -p no:cacheprovider --timeout=300 --timeout-method=thread --junitxml=pytest-results.xml *> pytest-console.log
@@ -158,14 +160,17 @@ jobs:
           Write-Host "pytest raw exit code: $raw"
           try { Get-Content pytest-console.log -Tail 120 -ErrorAction SilentlyContinue } catch {}
           try {
-            python scripts/check_junit.py pytest-results.xml
+            python scripts/check_junit.py pytest-results.xml --min-tests 1900 --max-skip-ratio 0.08
             $gate = $LASTEXITCODE
           } catch {
             $gate = 1
           }
           if ($gate -ne 0) { exit $gate }
+          # 2026-12-01 审计 P1：不再放行 pytest 原始非零退出码。
+          # JUnit 只能证明"写进 XML 的用例都过了"，证明不了"应该跑的用例都跑了"。
           if ($raw -ne 0) {
-            Write-Host "::warning::pytest exited $raw but JUnit shows 0 failures/errors; gate uses JUnit as the source of truth"
+            Write-Host "::error::pytest exited $raw even though JUnit has no failures; treating as failure"
+            exit $raw
           }
           exit 0
 
