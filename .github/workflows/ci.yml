@@ -117,6 +117,9 @@ jobs:
       - name: Docs consistency (version / links / release notes)
         run: python scripts/check_docs.py
 
+      - name: Claims registry (README markers <-> docs/claims.json)
+        run: python scripts/check_claims.py
+
       - name: GUI smoke (offscreen, fail fast)
         env:
           QT_QPA_PLATFORM: offscreen

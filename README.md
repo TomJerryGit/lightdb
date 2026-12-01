@@ -18,16 +18,16 @@
 ## 当前状态（2026-12-01，v4.0.1）
 
 - **定位**：免费、轻量、本地优先的 MySQL 兼容数据库 + Studio/Web 管理工具；
-  明确限制见 [LIMITS](docs/LIMITS.md) 与 [POSITIONING](docs/POSITIONING.md)。
+  明确限制见 [LIMITS](docs/LIMITS.md) 与 [POSITIONING](docs/POSITIONING.md)。<!-- claim:C-00 -->
 - **持久性**：6 场景崩溃矩阵 **18/18 PASS**；显式 COMMIT fsync，autocommit
-  掉电可丢尾部（[DURABILITY_MATRIX](docs/DURABILITY_MATRIX.md)）。
+  掉电可丢尾部（[DURABILITY_MATRIX](docs/DURABILITY_MATRIX.md)）。<!-- claim:C-02 -->
 - **备份自动化**：每日备份+校验+保留、每周恢复演练；计划任务已实机验证
-  （[BACKUP_AUTOMATION](docs/BACKUP_AUTOMATION.md)）。
+  （[BACKUP_AUTOMATION](docs/BACKUP_AUTOMATION.md)）。<!-- claim:C-12 -->
 - **客户端**：pymysql / SQLAlchemy / mysql-connector / **JDBC Connector/J** 通过；
-  Navicat 10 手工试用（未系统验收；[CLIENT_COMPATIBILITY](docs/CLIENT_COMPATIBILITY.md)）。
+  Navicat 10 手工试用（未系统验收；[CLIENT_COMPATIBILITY](docs/CLIENT_COMPATIBILITY.md)）。<!-- claim:C-03 -->
 - **CI 门禁**：0 failed + 用例数下限 1900 + skip ≤8% + benchmark + GUI perf + packaging
-  （自托管 runner；基线见 [CI_BASELINE](docs/CI_BASELINE.md)）。
-- **发布**：4.0.1 安装包/便携 zip（未签名，SHA256 见发布说明）。
+  （自托管 runner；基线见 [CI_BASELINE](docs/CI_BASELINE.md)）。<!-- claim:C-01 -->
+- **发布**：4.0.1 安装包/便携 zip（未签名，SHA256 见发布说明）。<!-- claim:C-05 -->
 
 
 ---

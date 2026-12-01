@@ -55,6 +55,7 @@ if (-not $SkipTests) {
 
 Step 'packaging check' { python scripts/check_packaging.py }
 Step 'docs check' { python scripts/check_docs.py }
+Step 'claims check' { python scripts/check_claims.py }
 
 Write-Host ''
 Write-Host 'CI: ALL CHECKS PASSED' -ForegroundColor Green

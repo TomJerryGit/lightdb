@@ -1,0 +1,138 @@
+{
+  "schema": "lightdb-claims/1",
+  "updated": "2026-12-01",
+  "notes": "对外宣称的登记表：每条必须有可复核的产物/断言。新增 README 宣称时同步加 marker 与 here。",
+  "claims": [
+    {
+      "id": "C-00",
+      "claim": "定位与明确限制（免费/轻量/本地优先/非生产定位）",
+      "source": "README.md:20",
+      "marker": "C-00",
+      "checks": [
+        {"kind": "file", "path": "docs/LIMITS.md"},
+        {"kind": "file", "path": "docs/POSITIONING.md"}
+      ],
+      "ci": true
+    },
+    {
+      "id": "C-01",
+      "claim": "CI 门禁：0 failed + 用例数下限 1900 + skip ≤8%",
+      "source": "README.md:28",
+      "marker": "C-01",
+      "checks": [
+        {"kind": "grep", "path": "docs/CI_BASELINE.md", "pattern": "--min-tests 1900"},
+        {"kind": "grep", "path": "docs/CI_BASELINE.md", "pattern": "0.08"},
+        {"kind": "file", "path": "scripts/check_junit.py"}
+      ],
+      "ci": true
+    },
+    {
+      "id": "C-02",
+      "claim": "6 场景崩溃矩阵 18/18 PASS；显式 COMMIT 持久化点",
+      "source": "README.md:22",
+      "marker": "C-02",
+      "checks": [
+        {"kind": "file", "path": "scripts/crash_matrix.py"},
+        {"kind": "file", "path": "docs/DURABILITY_MATRIX.md"},
+        {"kind": "command", "cmd": "python scripts/crash_matrix.py --quick", "note": "手动/CI 可选：约 1-2 分钟"}
+      ],
+      "ci": true
+    },
+    {
+      "id": "C-03",
+      "claim": "pymysql / SQLAlchemy / mysql-connector / JDBC 通过；Navicat 手工试用（未系统验收）",
+      "source": "README.md:26",
+      "marker": "C-03",
+      "checks": [
+        {"kind": "file", "path": "scripts/client_matrix.py"},
+        {"kind": "file", "path": "scripts/jdbc_smoke.py"},
+        {"kind": "grep", "path": "docs/CLIENT_COMPATIBILITY.md", "pattern": "Navicat"},
+        {"kind": "command", "cmd": "python scripts/client_matrix.py", "note": "手动：需要本机客户端环境"}
+      ],
+      "ci": true
+    },
+    {
+      "id": "C-05",
+      "claim": "4.0.1 安装包/便携 zip 的 SHA256 见发布说明",
+      "source": "README.md:30",
+      "marker": "C-05",
+      "checks": [
+        {"kind": "grep", "path": "docs/RELEASE_NOTES_4.0.1.md", "pattern": "[0-9a-fA-F]{64}"},
+        {"kind": "grep", "path": "docs/RELEASE_NOTES_4.0.1.md", "pattern": "LightDB-Studio-Setup-4\\.0\\.1\\.exe"},
+        {"kind": "grep", "path": "docs/RELEASE_NOTES_4.0.1.md", "pattern": "LightDB-Studio-4\\.0\\.1-win64\\.zip"}
+      ],
+      "ci": true
+    },
+    {
+      "id": "C-12",
+      "claim": "备份自动化：每日备份+校验+保留、每周恢复演练",
+      "source": "README.md:24",
+      "marker": "C-12",
+      "checks": [
+        {"kind": "file", "path": "scripts/backup_automation.py"},
+        {"kind": "file", "path": "docs/BACKUP_AUTOMATION.md"}
+      ],
+      "ci": true
+    },
+    {
+      "id": "C-06",
+      "claim": "默认只监听回环 127.0.0.1",
+      "source": "lightdb/config.py",
+      "checks": [
+        {"kind": "grep", "path": "lightdb/config.py", "pattern": "host: str = \"127.0.0.1\""}
+      ],
+      "ci": true
+    },
+    {
+      "id": "C-07",
+      "claim": "root 不再空口令：新库生成随机口令并写入 root.password",
+      "source": "lightdb/db/database.py",
+      "checks": [
+        {"kind": "grep", "path": "lightdb/db/database.py", "pattern": "root\\.password"},
+        {"kind": "file", "path": "tests/test_auth_defaults.py"}
+      ],
+      "ci": true
+    },
+    {
+      "id": "C-08",
+      "claim": "Web JWT 密钥不硬编码（env > 持久化文件 > 进程随机）",
+      "source": "web/auth.py",
+      "checks": [
+        {"kind": "grep", "path": "web/auth.py", "pattern": "LIGHTDB_WEB_SECRET"},
+        {"kind": "file", "path": "tests/test_web_security.py"}
+      ],
+      "ci": true
+    },
+    {
+      "id": "C-09",
+      "claim": "多进程模式连接准入（IP 白名单/连接上限）在 Worker 握手前执行",
+      "source": "lightdb/net/admission.py",
+      "checks": [
+        {"kind": "file", "path": "lightdb/net/admission.py"},
+        {"kind": "file", "path": "tests/test_admission.py"},
+        {"kind": "file", "path": "tests/test_multiproc_security_e2e.py"}
+      ],
+      "ci": true
+    },
+    {
+      "id": "C-10",
+      "claim": "授权矩阵：单/多进程 × 角色 × 语句",
+      "source": "docs/SECURITY_MATRIX.md",
+      "checks": [
+        {"kind": "file", "path": "docs/SECURITY_MATRIX.md"},
+        {"kind": "file", "path": "tests/test_authz_matrix.py"}
+      ],
+      "ci": true
+    },
+    {
+      "id": "C-11",
+      "claim": "Web 攻击面收敛：state_file/SSRF/导出路径/慢日志越权",
+      "source": "web/production.py",
+      "checks": [
+        {"kind": "file", "path": "tests/test_web_hardening.py"},
+        {"kind": "grep", "path": "web/production.py", "pattern": "STATE_DIR_ENV"}
+      ],
+      "ci": true
+    }
+  ]
+}
