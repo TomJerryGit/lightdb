@@ -10,6 +10,7 @@
 |---|---|---|---|
 | 单行 autocommit（默认） | WAL `flush_to_os()`（行记录 + COMMIT 记录） | ✅ 已提交行不丢（OS 缓冲仍在） | ⚠️ 可能丢最后若干条（未 fsync） |
 | 多行 `INSERT ... VALUES (...),(...)` | 语句级 flush（不 fsync） | ✅ 语句全成或全无 | ⚠️ 同上 |
+| 多行 `UPDATE` / `DELETE`（autocommit） | 语句级物理 undo + `wal.abort`（ABORT 使恢复判 loser） | ✅ 整条语句原子（失败回滚，不留部分更新） | ⚠️ 与 autocommit 档一致：可能丢尾部，但不会半条 |
 | 显式 `BEGIN ... COMMIT` | `WAL.commit()` → **fsync**；binlog 组同时 fsync | ✅ 已提交不丢；失败返回错误（不再假成功） | ✅ 已提交不丢 |
 | `CHECKPOINT` / `VACUUM FULL` / 正常关闭 | 脏页 fsync → BTree 根 fsync → WAL 截断 | — | ✅ 已完成 checkpoint 的数据不丢 |
 | `_meta.json` 更新（建/删表、DDL） | 临时文件 flush + fsync → 原子替换 → 目录 fsync | ✅ | ✅ 元数据不丢 |

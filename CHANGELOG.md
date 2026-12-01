@@ -35,6 +35,9 @@
   （Windows 跳过）；fsync 失败保留旧元数据并报错；`_meta.json` 损坏默认拒绝启动
   （`MetaCorruptionError`），仅 `LIGHTDB_META_TOLERATE_CORRUPTION=1` 可显式跳过，
   避免下一次 `save_meta` 把空状态覆盖回去造成"整库表消失"。
+- **语句级原子性**：autocommit 多行 `UPDATE`/`DELETE` 也压物理 undo；中途失败
+  （行锁超时等）整条回滚并写 `ABORT`（恢复按 loser 处理），不再留下部分更新或
+  崩溃后被重放成"部分成功"。
 - **CI 门禁**：增加用例数下限（1900）与 skip 比例上限（8%），取消 pytest 原始
   退出码放行；Qt 不可用导致 GUI 文件未收集时直接失败（`0e22ace`）。
 - **发布**：`v4.0.1` 打 tag、发布说明写入产物 SHA256、清理旧安装包（`5eb67b6`）。

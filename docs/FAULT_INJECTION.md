@@ -25,21 +25,23 @@
 | 7 | 显式逃生口 | `LIGHTDB_WAL_TOLERATE_CORRUPTION=1` | 跳过损坏记录并记 ERROR（默认不允许） | `test_corruption_tolerated_only_with_explicit_env` |
 | 8 | 元数据 fsync 失败（EIO） | `meta_fsync_error()` 替换 `database._FSYNC` | `save_meta` 抛错；旧 `_meta.json` 不变；重启仍能见表 | `test_save_meta_failure_keeps_previous_meta` |
 | 9 | `_meta.json` 损坏 | 写入半截 JSON | 拒绝启动（`MetaCorruptionError`）；仅 `LIGHTDB_META_TOLERATE_CORRUPTION=1` 可跳过 | `test_corrupted_meta_refuses_startup` |
+| 10 | autocommit 多行 UPDATE 中途锁超时 | 占住行锁 + `short_lock_timeout` | **整条语句回滚**（行值不变，重启一致） | `test_autocommit_multirow_update_rolls_back_on_lock_timeout` |
+| 11 | autocommit 多行 DELETE 中途锁超时 | 同上 | 整条语句回滚（行数不变） | `test_autocommit_multirow_delete_rolls_back_on_lock_timeout` |
 
 补充：COMMIT 失败的**客户端语义**（子进程崩溃 + 重启断言）在
 [`tests/test_commit_failure_semantics.py`](../tests/test_commit_failure_semantics.py) 单独覆盖。
 
 ## 已知缺口（不伪装通过）
 
-1. **autocommit 多条 DML 无语句级原子性**：中途行锁超时后，前面的行可能已经提交。
-   当前只保证"错误被显式返回"，不保证整条语句回滚。修复需要语句级物理 undo
-   ——实施计划见 [`design/STATEMENT_ATOMICITY_PLAN.md`](design/STATEMENT_ATOMICITY_PLAN.md)。
-2. **fsync 失败后的物理回滚是尽力而为**：`abort()` 自身也可能因磁盘故障失败，
+1. **fsync 失败后的物理回滚是尽力而为**：`abort()` 自身也可能因磁盘故障失败，
    此时只保证客户端收到错误、事务在恢复时被判 loser。
 
-> **已修复（2026-12-01）**：WAL 记录现在带 CRC32，非尾部损坏抛
-> `WalCorruptionError` 并**拒绝启动**（不再静默跳过）；掉电造成的尾部半写仍然
-> 容忍；旧格式（无 `crc` 字段）继续兼容读取。
+> **已修复 2026-12-01**：
+> - WAL 记录带 CRC32，非尾部损坏 `WalCorruptionError` 拒绝启动（尾部半写仍容忍）；
+> - **autocommit 多行 UPDATE/DELETE 语句级原子性**：也压物理 undo，失败时
+>   `abort_txn + wal.abort` 整条回滚（此前 `finally` 会写 COMMIT，留下部分更新）；
+> - `_meta.json` 写后 fsync，损坏默认拒绝启动；
+> - 显式 COMMIT 强制 binlog fsync，COMMIT 写失败统一 1105 且尽力回滚。
 
 ## 运行
 

@@ -1130,6 +1130,40 @@ class Table:
         """
         return txn_id if txn_id else _next_autocommit_tid()
 
+    def _abort_autocommit_stmt(self, tid: int):
+        """autocommit 多行语句失败：物理回滚已处理的行 + 写 ABORT。
+
+        2026-12-01 审计 P1：此前 `finally` 无条件 `_cleanup_stmt`（写 COMMIT），
+        行锁超时等中途失败时，前面已处理的行被当成"已提交"落盘 —— 语句报错
+        却留下部分更新。
+
+        这里复用与显式事务回滚同一条物理 undo 路径：
+        `abort_txn` 逐条撤销 → `wal.abort` 写 ABORT（合成事务号 + ABORT 会被
+        `WAL.analyze` 判为 loser）→ 释放锁/读视图 → 丢弃 undo。
+        """
+        restored = 0
+        try:
+            restored = self.abort_txn(tid)
+        except Exception as e:                    # pragma: no cover - 防御
+            logger.error(f"autocommit 语句回滚失败（tid={tid}）: {e}")
+        try:
+            self.wal.abort(tid)
+        except Exception as e:                    # pragma: no cover - 盘已坏
+            logger.error(f"autocommit 语句写 ABORT 失败（tid={tid}）: {e}")
+        self.lock_manager.release(tid)
+        self._read_views.pop(tid, None)
+        try:
+            self.mvcc.rollback_undo(tid)
+        except Exception:                         # pragma: no cover - 防御
+            pass
+        try:
+            self.mvcc.purge_undo(tid)
+        except Exception:                         # pragma: no cover - 防御
+            pass
+        if restored:
+            logger.warn(
+                f"autocommit 语句失败，已回滚 {restored} 行（tid={tid}）")
+
     def _cleanup_stmt(self, tid: int, txn_id: int,
                       pks=None, read_view=None):
         """
@@ -1149,18 +1183,36 @@ class Table:
         try:
             self.wal.commit_async(tid)
         except Exception as e:
-            # 不能静默：COMMIT 没落盘，崩溃后这行会被 undo。先尽力写一条
-            # ABORT（否则合成事务号会被 WAL.analyze 当成"隐式已提交"而重放），
-            # 再放锁/读视图，最后把错误抛给执行器，让客户端收到 error（审计 P0）。
-            # 已知限制（P1 follow-up）：autocommit 路径不压物理 undo，因此
-            # 同一进程内这条语句的内存改动无法回滚，只能保证"不 ACK"。
+            # 不能静默：COMMIT 没落盘，崩溃后这些行会被 undo。现在 UPDATE/
+            # DELETE 也压了 undo，所以这里尽力物理回滚整条语句，再写 ABORT，
+            # 最后把错误抛给执行器（客户端收到 error）。
+            restored = 0
+            try:
+                restored = self.abort_txn(tid)
+            except Exception:                    # pragma: no cover - 防御
+                pass
             try:
                 self.wal.abort(tid)
-            except Exception:                # pragma: no cover - 盘已坏
+            except Exception:                    # pragma: no cover - 盘已坏
                 pass
             self.lock_manager.release(tid)
             self._read_views.pop(tid, None)
-            raise CommitFailedError(f"autocommit COMMIT 落盘失败: {e}") from e
+            try:
+                self.mvcc.rollback_undo(tid)
+            except Exception:                    # pragma: no cover - 防御
+                pass
+            try:
+                self.mvcc.purge_undo(tid)
+            except Exception:                    # pragma: no cover - 防御
+                pass
+            raise CommitFailedError(
+                f"autocommit COMMIT 落盘失败"
+                f"（已回滚 {restored} 行）: {e}") from e
+        # 语句成功：UPDATE/DELETE 压入的物理 undo 不再需要
+        try:
+            self.mvcc.purge_undo(tid)
+        except Exception:                        # pragma: no cover - 防御
+            pass
         self.lock_manager.release(tid)
         self._read_views.pop(tid, None)
 
@@ -2521,7 +2573,9 @@ class Table:
         """
         with self._lock:
             tid = self._stmt_tid(txn_id)
-            owned = bool(txn_id)
+            # 2026-12-01 审计 P1：autocommit 的多行 UPDATE 也压物理 undo，
+            # 失败时才能整条语句回滚（显式事务本来就有 undo）。
+            owned = True
             if txn_id:
                 self.register_read_view(txn_id, read_view)
             ok = False
@@ -2531,7 +2585,10 @@ class Table:
                 ok = True
                 return n
             finally:
-                self._cleanup_stmt(tid, txn_id)
+                if ok or txn_id:
+                    self._cleanup_stmt(tid, txn_id)
+                else:
+                    self._abort_autocommit_stmt(tid)
                 if ok:
                     self._safe_maybe_checkpoint()
 
@@ -2660,7 +2717,8 @@ class Table:
         """
         with self._lock:
             tid = self._stmt_tid(txn_id)
-            owned = bool(txn_id)
+            # 同 update()：autocommit 的多行 DELETE 也压 undo，失败整条回滚
+            owned = True
             if txn_id:
                 self.register_read_view(txn_id, read_view)
             ok = False
@@ -2670,7 +2728,10 @@ class Table:
                 ok = True
                 return n
             finally:
-                self._cleanup_stmt(tid, txn_id)
+                if ok or txn_id:
+                    self._cleanup_stmt(tid, txn_id)
+                else:
+                    self._abort_autocommit_stmt(tid)
                 if ok:
                     self._safe_maybe_checkpoint()
 

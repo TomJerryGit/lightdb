@@ -1,7 +1,9 @@
 # 语句级原子性实施计划（autocommit 多行 DML）
 
-> 状态：**未实施**（设计稿）。对应 2026-12-01 审计 P1、`docs/FAULT_INJECTION.md`
-> "已知缺口 1"。工作量估计 **2–3 人日**（含测试与回归）。
+> 状态：**已实施（2026-12-01）**。实现位于 `lightdb/db/table.py`
+> （`_abort_autocommit_stmt` + `update/delete` 的 undo/收尾逻辑），测试
+> `tests/test_statement_atomicity.py`（5 例）；定向回归 60 + 195 例通过。
+> 对应审计 P1，`docs/FAULT_INJECTION.md` 的缺口 1 已关闭。
 
 ## 1. 问题
 
@@ -82,3 +84,14 @@ MySQL 语义是**语句级原子**：要么整条生效，要么整条不生效�
 3. 跑定向回归（txn/insert/fault/privileges）；
 4. 更新 `docs/FAULT_INJECTION.md` 与 CHANGELOG（移除"已知缺口 1"）；
 5. 全量回归（CI 为准）。
+
+## 9. 实施结果（2026-12-01）
+
+- `Table.update/delete`：autocommit 也 `owned=True` 压物理 undo；`finally` 区分
+  "成功/显式事务" 与 "autocommit 失败"——后者走 `_abort_autocommit_stmt`。
+- `_abort_autocommit_stmt`：`abort_txn`（物理回滚）+ `wal.abort`（ABORT 让恢复判
+  loser）+ 释放锁/读视图 + 丢弃 undo。
+- `_cleanup_stmt`：成功路径 `purge_undo`；COMMIT 写失败路径也尽力物理回滚。
+- 测试：`tests/test_statement_atomicity.py` 5 例（UPDATE/DELETE 锁超时整条回滚、
+  重启一致、成功路径、显式事务语义不变、单行不受影响）。
+- 回归：`txn/insert/fault/privileges/meta` 60 例 + `batch/update/delete` 195 例通过。

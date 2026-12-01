@@ -157,6 +157,17 @@
         {"kind": "grep", "path": "lightdb/storage/wal.py", "pattern": "_FSYNC"}
       ],
       "ci": true
+    },
+    {
+      "id": "C-15",
+      "claim": "autocommit 多行 UPDATE/DELETE 语句级原子性（失败整条回滚）",
+      "source": "lightdb/db/table.py",
+      "checks": [
+        {"kind": "grep", "path": "lightdb/db/table.py", "pattern": "_abort_autocommit_stmt"},
+        {"kind": "file", "path": "tests/test_statement_atomicity.py"},
+        {"kind": "grep", "path": "docs/FAULT_INJECTION.md", "pattern": "整条语句回滚"}
+      ],
+      "ci": true
     }
   ]
 }
