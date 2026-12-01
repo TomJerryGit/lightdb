@@ -2444,7 +2444,8 @@ class Database:
         strict = self._binlog_strict_active()
         if strict:
             try:
-                self._binlog_commit_txn_strict(tid)
+                # 显式 COMMIT：binlog 必须 fsync（与 WAL 的持久化点对齐）
+                self._binlog_commit_txn_strict(tid, sync=True)
             except Exception as e:
                 self._binlog_errors += 1
                 logger.error(
@@ -2518,7 +2519,9 @@ class Database:
         strict = self._binlog_strict_active()
         if strict:
             try:
-                self._binlog_commit_txn_strict(tid)
+                # 语句级（autocommit 档）：WAL 只 flush 不 fsync，
+                # binlog 也保持一致（sync=False），允许一起丢尾部
+                self._binlog_commit_txn_strict(tid, sync=False)
             except Exception as e:
                 self._binlog_errors += 1
                 logger.error(
@@ -2647,8 +2650,12 @@ class Database:
         except Exception:                        # pragma: no cover - 防御
             return False
 
-    def _binlog_commit_txn_strict(self, txn_id: int):
+    def _binlog_commit_txn_strict(self, txn_id: int, sync: bool = False):
         """严格组提交：写失败抛 `BinlogWriteError`（1180/HY000）
+
+        ``sync=True``：本次组提交 fsync —— 显式 COMMIT 用，保证
+        "WAL 已 fsync 的提交在 binlog 里也持久"（2026-12-01 审计 P1：
+        binlog 默认不 fsync，掉电后从库永久缺行）。
 
         binlog 被显式关闭（`LIGHTDB_BINLOG_ENABLED=0`）时不约束提交；
         启用但打开失败 → 视为写路径不可用，同样拒绝提交（不静默降级）。
@@ -2661,7 +2668,7 @@ class Database:
         if rec is None:
             raise BinlogWriteError(
                 'binlog 不可用（打开失败），按 strict 语义拒绝提交')
-        rec.commit_txn(txn_id)
+        rec.commit_txn(txn_id, sync=sync)
 
     def _binlog_commit_txn(self, txn_id: int):
         if self.binlog_suspended:
@@ -2670,7 +2677,8 @@ class Database:
             rec = self.binlog_log
             if rec is None:
                 return
-            rec.commit_txn(txn_id)
+            # 非 strict（排障模式）：WAL 已提交，binlog 只 flush 不 fsync
+            rec.commit_txn(txn_id, sync=False)
         except Exception as e:
             self._binlog_errors += 1
             logger.error(

@@ -519,11 +519,11 @@ def _patch_write_failure(monkeypatch, rec, times=1):
     orig = rec._write_blob
     state = {'left': times}
 
-    def failing(blob):
+    def failing(blob, sync=None):
         if state['left'] > 0:
             state['left'] -= 1
             raise BinlogWriteError('模拟磁盘写失败（测试注入）')
-        return orig(blob)
+        return orig(blob, sync=sync)
 
     monkeypatch.setattr(rec, '_write_blob', failing)
     return state

@@ -69,7 +69,9 @@ payload 含表名 + 列清单 + 行镜像）、``DDL``（结构变更 SQL）。
   失败则回滚事务并把错误返回客户端（``LIGHTDB_BINLOG_STRICT=0`` 退化为
   告警）；
 * ``fsync`` 默认关闭（与 WAL 的 autocommit 持久性档位一致），
-  ``LIGHTDB_BINLOG_FSYNC=1`` 可开启（strict 模式下 fsync 失败同样拒绝提交）。
+  ``LIGHTDB_BINLOG_FSYNC=1`` 可全局开启（strict 模式下 fsync 失败同样拒绝提交）。
+  **显式 COMMIT 例外**：`Database.commit` 强制本次组提交 fsync，保证
+  "WAL 已 fsync 的提交在 binlog 里也持久"（2026-12-01 审计 P1）。
 
 读取接口
 ========
@@ -183,7 +185,11 @@ def binlog_enabled() -> bool:
 
 
 def binlog_fsync() -> bool:
-    """组提交是否 fsync（默认关闭，与引擎 autocommit 持久性档位一致）"""
+    """组提交**默认**是否 fsync（默认关闭，与引擎 autocommit 持久性档位一致）。
+
+    显式 COMMIT 不看这个开关：`Database.commit` 会强制 `sync=True`，
+    保证 WAL 已 fsync 的提交在 binlog 里也持久。
+    """
     return env_flag('LIGHTDB_BINLOG_FSYNC', False)
 
 
@@ -683,8 +689,11 @@ class AppendOnlyBinlog:
             self._groups.pop(gid, None)
             self._group_txn.pop(gid, None)
 
-    def commit_group(self, gid) -> int:
+    def commit_group(self, gid, sync=None) -> int:
         """提交一个组：一次 write 写出 BEGIN → 事件… → COMMIT
+
+        ``sync``：None = 用实例默认（`binlog_fsync()`）；True/False 强制。
+        显式 COMMIT 传 True，保证"WAL 已 fsync 的提交在 binlog 里也持久"。
 
         返回组结束后的**文件内**字节位点（= 下一条记录的起始偏移）。
         写失败抛 ``BinlogWriteError``（strict 提交路径据此回滚事务）。
@@ -694,11 +703,11 @@ class AppendOnlyBinlog:
             txn_id = self._group_txn.pop(gid, 0)
             if not rows:
                 return self._local_pos
-            return self._append_group(rows, txn_id)
+            return self._append_group(rows, txn_id, sync=sync)
 
-    def commit_txn(self, txn_id: int) -> int:
+    def commit_txn(self, txn_id: int, sync=None) -> int:
         """Database.commit()/commit_statement() 钩子：提交真实事务的组"""
-        return self.commit_group(self.txn_group_id(txn_id))
+        return self.commit_group(self.txn_group_id(txn_id), sync=sync)
 
     def rollback_txn(self, txn_id: int) -> int:
         """Database.abort() 钩子：写 `BEGIN → ROLLBACK`（不伪造行事件）"""
@@ -730,7 +739,7 @@ class AppendOnlyBinlog:
                   'data': {'sql': str(sql or '')}, 'txn_id': txn_id}],
                 txn_id)
 
-    def _append_group(self, rows, txn_id: int) -> int:
+    def _append_group(self, rows, txn_id: int, sync=None) -> int:
         # 写前轮转：**先**确保当前文件还有余量，再写整组。这样"轮转建新文件
         # 失败"发生在写任何字节之前 → strict 提交可以干净地拒绝（不会留下
         # 半份 binlog 组）；单组本身超过阈值时允许该文件超限一组（与 MySQL
@@ -763,18 +772,22 @@ class AppendOnlyBinlog:
             TYPE_COMMIT, cur,
             {'type': 'COMMIT', 'txn_id': txn_id, 'events': len(rows)})
         blobs.append(commit)
-        self._write_blob(b''.join(blobs))
+        self._write_blob(b''.join(blobs), sync=sync)
         return self._local_pos
 
-    def _write_blob(self, blob: bytes):
-        """追加一组字节；失败抛 ``BinlogWriteError``；写满阈值后轮转"""
+    def _write_blob(self, blob: bytes, sync=None):
+        """追加一组字节；失败抛 ``BinlogWriteError``；写满阈值后轮转
+
+        ``sync``：None = 用实例默认；True/False 本次强制。
+        """
         if self._fh is None:
             raise BinlogWriteError('binlog 已关闭，无法写入',
                                    self._path.name if self._path else None)
+        do_sync = self.fsync if sync is None else bool(sync)
         try:
             self._fh.write(blob)
             self._fh.flush()
-            if self.fsync:
+            if do_sync:
                 self._sync()
         except BinlogWriteError:
             raise
