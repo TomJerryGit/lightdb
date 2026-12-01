@@ -4,13 +4,13 @@
 
 [![Python](https://img.shields.io/badge/python-3.8+-blue.svg)]()
 [![License](https://img.shields.io/badge/license-MIT-green.svg)]()
-[![Version](https://img.shields.io/badge/version-4.0.0-blue.svg)]()
+[![Version](https://img.shields.io/badge/version-4.0.1-blue.svg)]()
 [![Status](https://img.shields.io/badge/status-beta-orange.svg)]()
 
-> 📦 **4.0.0 发布材料**：[CHANGELOG](CHANGELOG.md) ·
+> 📦 **4.0.1 发布材料**：[CHANGELOG](CHANGELOG.md) ·
 > [RELEASE_NOTES](docs/RELEASE_NOTES_4.0.1.md) ·
 > [路线图完成项/backlog](docs/review/04_ROADMAP.md) ·
-> 安装包 `dist/installer/LightDB-Studio-Setup-4.0.0.exe`
+> 安装包 `dist/installer/LightDB-Studio-Setup-4.0.1.exe`
 > （未签名，SHA256 见发布说明）。
 > 下方"当前实测状态"各节写于 2026-10-19 审计基线，最新交付与实测以
 > CHANGELOG/发布说明为准。
@@ -24,8 +24,9 @@
 - **备份自动化**：每日备份+校验+保留、每周恢复演练；计划任务已实机验证
   （[BACKUP_AUTOMATION](docs/BACKUP_AUTOMATION.md)）。
 - **客户端**：pymysql / SQLAlchemy / mysql-connector / **JDBC Connector/J** 通过；
-  Navicat 10 人工验收（[CLIENT_COMPATIBILITY](docs/CLIENT_COMPATIBILITY.md)）。
-- **CI**：1871 tests / 0 failed + benchmark + GUI perf + packaging（自托管 runner）。
+  Navicat 10 手工试用（未系统验收；[CLIENT_COMPATIBILITY](docs/CLIENT_COMPATIBILITY.md)）。
+- **CI 门禁**：0 failed + 用例数下限 1900 + skip ≤8% + benchmark + GUI perf + packaging
+  （自托管 runner；基线见 [CI_BASELINE](docs/CI_BASELINE.md)）。
 - **发布**：4.0.1 安装包/便携 zip（未签名，SHA256 见发布说明）。
 
 
@@ -40,8 +41,9 @@
 > （2026-10-20 用户要求；`LIGHTDB_OLAP_DISPATCH=0` 可关闭，关闭时不加载
 > OLAP 引擎模块）。派发只走白名单语法，其余一律回退行存；当前 dispatch
 > **没有显著性能收益**（实测同 SQL 开关比 0.44–1.10x），因此**不据此宣称
-> "SQL 已加速"**；只对外引用 `benchmarks/` 里已有门禁的实测数字（并行
-> GROUP BY ≥1.2x、dispatch 对拍不一致=0）。Cython 加速层已用 Cython 3.3 +
+> "SQL 已加速"**；只引用 `benchmarks/` 里有可复跑产物的数字，其中 OLAP 的
+> 2.75x / dispatch 对拍不一致=0 与 Cython 编译基准来自 2026-10 的 quick
+> 运行，**未纳入当前 CI 门禁**（见 [benchmarks/README.md](benchmarks/README.md)）。Cython 加速层已用 Cython 3.3 +
 > Zig 在本机编译验证（见 `scripts/build_cython_zig.py`，产物不入库），
 > 实测 btree 5.9–7.0x / row_codec 2.0–3.3x / predicate ~10–19x / hash
 > ~16–21x / page ~20–33x；Windows 上 Zig/MinGW ABI 产物仅建议开发验证，
@@ -144,8 +146,8 @@
 
 - **打包可安装**：wheel 现在包含 `lightdb` 引擎包 + `lightdb_studio` + `web`；入口
   `lightdb-server`（引擎）/ `lightdb-studio`（桌面）/ `lightdb-studio-web`（Web）；
-  版本单一来源 `lightdb.__version__ = 4.0.0`；`python scripts/check_packaging.py` 验收。
-  实测：`pip install <wheel>` 后 `lightdb-server --version` → `LightDB 4.0.0`。
+  版本单一来源 `lightdb.__version__ = 4.0.1`；`python scripts/check_packaging.py` 验收。
+  实测：`pip install <wheel>` 后 `lightdb-server --version` → `LightDB 4.0.1`。
 - **CI**：`.github/workflows/ci.yml`（Windows：install → compileall → pytest → benchmark gate →
   packaging check）；本地等价命令 `scripts/ci.ps1`。
 - **Studio 死代码已删（决策 3）**：44 个模块 / 15,728 行 + 6 个死测试文件；`lightdb_studio` 从

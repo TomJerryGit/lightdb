@@ -114,6 +114,9 @@ jobs:
       - name: Compileall
         run: python -m compileall -q lightdb lightdb_studio web
 
+      - name: Docs consistency (version / links / release notes)
+        run: python scripts/check_docs.py
+
       - name: GUI smoke (offscreen, fail fast)
         env:
           QT_QPA_PLATFORM: offscreen
