@@ -96,6 +96,9 @@
   `tests/test_web_security.py`（22 例）单独验证。
 - **部署**：`docker/entrypoint*.sh` 在未提供 `LIGHTDB_ROOT_PASSWORD` / `LIGHTDB_WEB_USERS` 时生成随机口令并
   echo 一次（容器重启会变，生产请显式注入）。
+- **安全基线**：威胁模型、默认值、部署检查清单与残余风险见
+  [SECURITY_BASELINE](docs/SECURITY_BASELINE.md)；部署前运行
+  `python scripts/security_check.py --config config.json --data-dir data` 自检。
 
 > 本次修复的详细证据、复现与仍未修复项见
 > [docs/analysis_2026-10-19/05_RISK_DEEP_DIVE.md](docs/analysis_2026-10-19/05_RISK_DEEP_DIVE.md)。

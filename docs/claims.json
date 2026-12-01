@@ -133,6 +133,18 @@
         {"kind": "grep", "path": "web/production.py", "pattern": "STATE_DIR_ENV"}
       ],
       "ci": true
+    },
+    {
+      "id": "C-13",
+      "claim": "安全基线：威胁模型 + 默认值 + 部署清单 + 自检脚本",
+      "source": "docs/SECURITY_BASELINE.md",
+      "checks": [
+        {"kind": "file", "path": "docs/SECURITY_BASELINE.md"},
+        {"kind": "file", "path": "scripts/security_check.py"},
+        {"kind": "file", "path": "tests/test_security_check.py"},
+        {"kind": "grep", "path": "docs/SECURITY_BASELINE.md", "pattern": "残余风险"}
+      ],
+      "ci": true
     }
   ]
 }
