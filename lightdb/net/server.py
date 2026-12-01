@@ -1933,8 +1933,9 @@ class MySQLHandler(socketserver.BaseRequestHandler):
             'autocommit': '1' if self._session_autocommit() else '0',
             'transaction_isolation': 'READ-COMMITTED',
             'tx_isolation': 'READ-COMMITTED',
-            'max_allowed_packet': '67108864',
-            'max_connections': '151',
+            'max_allowed_packet': str(self._max_packet_bytes()),
+            'max_connections': str(getattr(
+                self.server.config, 'max_connections', 100)),
             'sql_mode': (
                 'ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES'),
             'time_zone': 'SYSTEM',
@@ -1943,7 +1944,10 @@ class MySQLHandler(socketserver.BaseRequestHandler):
             'wait_timeout': '28800',
             'interactive_timeout': '28800',
             'license': 'GPL',
-            'have_ssl': 'DISABLED',
+            # 2026-12-01：如实上报，不再写死 DISABLED
+            'have_ssl': ('YES' if getattr(self.server, 'ssl_context', None)
+                         is not None else 'DISABLED'),
+            'have_openssl': 'DISABLED',
             'protocol_version': '10',
             'port': str(self.server.config.port),
             'hostname': socket.gethostname(),
@@ -1980,10 +1984,14 @@ class MySQLHandler(socketserver.BaseRequestHandler):
             'collation_database': 'utf8mb4_general_ci',
             'collation_server': 'utf8mb4_general_ci',
             'have_innodb': 'YES',
+            'have_ssl': ('YES' if getattr(self.server, 'ssl_context', None)
+                         is not None else 'DISABLED'),
+            'have_openssl': 'DISABLED',
             'innodb_buffer_pool_size': '134217728',
             'innodb_page_size': '16384',
-            'max_allowed_packet': '67108864',
-            'max_connections': '151',
+            'max_allowed_packet': str(self._max_packet_bytes()),
+            'max_connections': str(getattr(
+                self.server.config, 'max_connections', 100)),
             'port': str(self.server.config.port),
             'protocol_version': '10',
             'query_cache_size': '0',
@@ -2020,6 +2028,18 @@ class MySQLHandler(socketserver.BaseRequestHandler):
              ("Value", mp.MYSQL_TYPE_VAR_STRING, 1024)],
             variable_rows)
 
+    def _ssl_cipher(self):
+        """`(cipher, version)`；明文连接返回 `('', '')`。"""
+        if not getattr(self, 'tls_active', False):
+            return ('', '')
+        try:
+            info = self.sock.cipher()
+            if info:
+                return (str(info[0]), str(info[1]))
+        except Exception:                     # pragma: no cover - 防御
+            pass
+        return ('', '')
+
     def _show_status(self):
         stats = getattr(self.executor, 'stats', {})
         session_count = _session_count()
@@ -2040,6 +2060,9 @@ class MySQLHandler(socketserver.BaseRequestHandler):
             ('Threads_running', str(self._threads_running())),
             ('Uptime',
              str(int(time.time() - self.server.start_time))),
+            # 2026-12-01：TLS 状态如实上报（明文连接为空）
+            ('Ssl_cipher', self._ssl_cipher()[0]),
+            ('Ssl_version', self._ssl_cipher()[1]),
         ]
         # ★ task-71：连接池真实指标（与 /metrics 的 lightdb_pool_* 同源）
         pool = getattr(self.server, 'pool', None)

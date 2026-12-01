@@ -208,3 +208,23 @@ def test_require_secure_transport_allows_tls(tls_server, monkeypatch):
 def test_require_secure_transport_defaults_off():
     from lightdb.config import Config
     assert Config().require_secure_transport is False
+
+
+def test_have_ssl_reports_yes_when_tls_enabled(tls_server):
+    """2026-12-01：`@@have_ssl` 不再恒 DISABLED，TLS 连接下报 YES。"""
+    conn = pymysql.connect(
+        host='127.0.0.1', port=PORT, user='root', password='',
+        autocommit=True, charset='utf8mb4', connect_timeout=15,
+        ssl={'check_hostname': False})
+    try:
+        cur = conn.cursor()
+        cur.execute('SELECT @@have_ssl')
+        assert cur.fetchone()[0] == 'YES'
+        cur.execute("SHOW VARIABLES LIKE 'have_ssl'")
+        assert cur.fetchone()[1] == 'YES'
+        cur.execute("SHOW STATUS")
+        status = {r[0]: r[1] for r in cur.fetchall()}
+        assert status.get('Ssl_cipher'), status.get('Ssl_cipher')
+        assert status.get('Ssl_version', '').startswith('TLS')
+    finally:
+        conn.close()

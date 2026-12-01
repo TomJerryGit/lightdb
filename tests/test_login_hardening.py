@@ -141,6 +141,20 @@ def test_unknown_user_indistinguishable_from_wrong_password(hardened_server):
     assert missing_text == wrong_text, (missing_text, wrong_text)
 
 
+def test_have_ssl_disabled_without_tls(hardened_server):
+    conn = _connect('')
+    try:
+        cur = conn.cursor()
+        cur.execute('SELECT @@have_ssl')
+        assert cur.fetchone()[0] == 'DISABLED'
+        cur.execute("SHOW STATUS")
+        status = {r[0]: r[1] for r in cur.fetchall()}
+        assert status.get('Ssl_cipher') == '', status.get('Ssl_cipher')
+        assert status.get('Ssl_version') == '', status.get('Ssl_version')
+    finally:
+        conn.close()
+
+
 # ==================== 协议包长上限 ====================
 
 def test_oversized_packet_is_rejected(hardened_server):

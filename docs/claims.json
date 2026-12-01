@@ -212,6 +212,17 @@
         {"kind": "grep", "path": ".github/workflows/ci.yml", "pattern": "check_workflows.py"}
       ],
       "ci": true
+    },
+    {
+      "id": "C-20",
+      "claim": "TLS 状态如实上报（have_ssl / Ssl_cipher / Ssl_version）",
+      "source": "lightdb/net/server.py",
+      "checks": [
+        {"kind": "grep", "path": "lightdb/net/server.py", "pattern": "Ssl_cipher"},
+        {"kind": "file", "path": "tests/test_wire_ssl.py"},
+        {"kind": "grep", "path": "docs/SECURITY_BASELINE.md", "pattern": "Ssl_cipher"}
+      ],
+      "ci": true
     }
   ]
 }

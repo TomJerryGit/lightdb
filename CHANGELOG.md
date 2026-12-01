@@ -48,6 +48,9 @@
 - **登录加固**：失败锁定（`LoginGuard`，默认 5 次/300s → 锁 60s，多进程近似）；
   不存在的用户与口令错误报文一致（`using password: YES`）并做等时哈希；
   单包上限（`LIGHTDB_MAX_PACKET`，默认 16MB，超限回 1153）。
+- **TLS 状态如实上报**：`@@have_ssl` / `SHOW VARIABLES have_ssl` 在启用 TLS 时
+  报 `YES`（不再恒 `DISABLED`）；`SHOW STATUS` 新增真实的 `Ssl_cipher` /
+  `Ssl_version`（明文连接为空串）。
 - **CI 门禁**：增加用例数下限（1900）与 skip 比例上限（8%），取消 pytest 原始
   退出码放行；Qt 不可用导致 GUI 文件未收集时直接失败（`0e22ace`）。
 - **发布**：`v4.0.1` 打 tag、发布说明写入产物 SHA256、清理旧安装包（`5eb67b6`）。
