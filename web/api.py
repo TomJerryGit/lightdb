@@ -27,6 +27,7 @@ from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 
 from .auth import require_permission, verify_token
+from . import sqlpolicy
 from lightdb_studio.db.connection import DBConnection
 from lightdb_studio.config import ConnectionInfo
 
@@ -427,9 +428,18 @@ async def execute_query(
 
     t0 = time.time()
     try:
-        up = req.sql.strip().upper()
+        # 2026-12-01 审计 P1-2.1 / P1-2.2：按**解析结果**分类，不再看字符串
+        # 前缀。`WITH x AS (...) DELETE FROM t` 的 command 是 DELETE，归 write；
+        # developer 的 DDL/DCL 也不会再因为"只查 write"而放行。未知语句
+        # 一律拒绝（fail-closed），避免"解析不了但被当成读语句执行"。
+        command = sqlpolicy.classify(req.sql)
+        if command == sqlpolicy.UNKNOWN:
+            raise HTTPException(400, '无法识别的 SQL（已拒绝执行）')
+        role = payload.get('role', 'user')
+        if not sqlpolicy.role_allowed(role, command):
+            raise HTTPException(403, f"无 {command} 权限（角色 {role}）")
 
-        if up.startswith(('SELECT', 'SHOW', 'DESC', 'EXPLAIN', 'WITH')):
+        if command == sqlpolicy.QUERY:
             cols, rows = conn.query(req.sql)
             elapsed = (time.time() - t0) * 1000
 
@@ -448,10 +458,6 @@ async def execute_query(
                 elapsed_ms=elapsed,
             )
         else:
-            # 写操作：需要额外权限
-            if not _has_perm(payload, 'write'):
-                raise HTTPException(403, "无写权限")
-
             rows_affected, err = conn.execute(req.sql)
             elapsed = (time.time() - t0) * 1000
             if err:
@@ -483,14 +489,32 @@ def _serialize_row(row):
 
 
 def _has_perm(payload, perm):
+    """兼容旧调用：把旧权限名映射到 `sqlpolicy` 的角色判定。
+
+    2026-12-01 审计后，权限判定统一收敛到 `web/sqlpolicy.py`（按语句类别，
+    而不是按字符串前缀）。这里保留薄封装，避免外部调用点失效。
+    """
     role = payload.get('role', 'user')
-    perms = {
-        'admin': {'query', 'write', 'ddl', 'admin'},
-        'developer': {'query', 'write'},
-        'analyst': {'query'},
-        'viewer': {'query'},
+    mapping = {
+        'query': sqlpolicy.QUERY,
+        'write': sqlpolicy.WRITE,
+        'ddl': sqlpolicy.DDL,
     }
-    return perm in perms.get(role, set())
+    if perm == 'admin':
+        return str(role).lower() == 'admin'
+    command = mapping.get(perm)
+    return bool(command) and sqlpolicy.role_allowed(role, command)
+
+
+def _require_sql_allowed(sql: str, payload: dict, what: str = 'SQL') -> str:
+    """报表/导出等"执行存储 SQL"的入口：先分类再按角色鉴权。"""
+    command = sqlpolicy.classify(sql)
+    if command == sqlpolicy.UNKNOWN:
+        raise HTTPException(400, f'{what} 无法识别（已拒绝执行）')
+    role = payload.get('role', 'user')
+    if not sqlpolicy.role_allowed(role, command):
+        raise HTTPException(403, f'无 {command} 权限（角色 {role}）')
+    return command
 
 
 # ==================== 表操作 ====================
@@ -677,6 +701,8 @@ async def run_report(name: str,
     tmpl = eng.get(name)
     if not tmpl:
         raise HTTPException(404, "报表不存在")
+    # 报表 SQL 是"存储起来的任意 SQL"：执行前同样按解析结果鉴权
+    _require_sql_allowed(tmpl.sql, payload, '报表 SQL')
 
     conn = _get_conn(payload['sub'], connection or tmpl.connection)
     try:
@@ -964,6 +990,7 @@ async def preview_report_template(
     except Exception as exc:                          # noqa: BLE001
         raise _err(500, f'报表引擎初始化失败: {exc}', 'reports_unavailable')
     tmpl = _load_template_or_404(eng, name)
+    _require_sql_allowed(tmpl.sql, payload, '报表 SQL')
     result = _run_report_with_params(eng, tmpl, req, token=payload['sub'])
     return {
         'ok': True,
@@ -1000,6 +1027,7 @@ async def export_report_template(
     except Exception as exc:                          # noqa: BLE001
         raise _err(500, f'报表引擎初始化失败: {exc}', 'reports_unavailable')
     tmpl = _load_template_or_404(eng, name)
+    _require_sql_allowed(tmpl.sql, payload, '报表 SQL')
     # 导出全量（不受 preview limit 截断）
     from lightdb_studio.core.reports import ReportParameterError
     params = _bound_params(tmpl, req.params)

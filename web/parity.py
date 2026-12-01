@@ -536,9 +536,11 @@ async def export_query(req: QueryExportRequest,
     fmt = (req.format or 'csv').lower()
     if fmt not in ('csv', 'sql'):
         raise _err(400, 'format 仅支持 csv/sql', 'invalid_format')
-    up = (req.sql or '').strip().upper()
-    if not up.startswith(('SELECT', 'SHOW', 'DESC', 'EXPLAIN', 'WITH')):
-        raise _err(400, '仅允许导出查询结果（SELECT/SHOW/DESC/EXPLAIN/WITH）',
+    # 2026-12-01 审计 P1-2.1：不再按字符串前缀判定只读（`WITH ... DELETE`
+    # 会被当成读语句执行）。这里复用统一分类器，仅允许真正的只读查询。
+    from . import sqlpolicy
+    if sqlpolicy.classify(req.sql or '') != sqlpolicy.QUERY:
+        raise _err(400, '仅允许导出只读查询结果（SELECT/SHOW/DESC/EXPLAIN/WITH）',
                    'unsupported_export_sql')
     if req.database:
         req.database = api._ident(req.database, '数据库名')
