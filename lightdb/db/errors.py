@@ -33,6 +33,25 @@ class DdlError(Exception):
         return str(self)
 
 
+class CommitFailedError(Exception):
+    """显式 COMMIT 的写盘/fsync 失败（默认 1105/HY000）。
+
+    2026-12-01 审计：此前 `OSError` 直接冒泡到执行器，`_storage_errno` 把
+    OS errno（如 5=EIO、28=ENOSPC）当成 MySQL 错误码发给客户端，客户端
+    无法识别。这里统一成 1105，message 保留原始原因。
+    """
+
+    def __init__(self, message: str, errno: int = 1105,
+                 sqlstate: str = 'HY000'):
+        super().__init__(str(message))
+        self.errno = int(errno)
+        self.sqlstate = str(sqlstate)
+
+    @property
+    def message(self) -> str:
+        return str(self)
+
+
 class ForeignKeyViolation(ValueError):
     """外键约束违规（写入/父表删除/父键更新）
 

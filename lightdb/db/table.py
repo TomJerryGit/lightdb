@@ -128,6 +128,7 @@ from ..storage.btree import BTree
 from ..storage.freelist import FreePageRegistry
 from ..storage.pgscan import scan_pages, prev_of, xmin_xmax
 from ..storage.wal import WAL, is_implicit_commit_tid
+from .errors import CommitFailedError
 from ..storage.lock_manager import (
     LockManager, LockType, DeadlockError)
 from ..storage.mvcc import MVCCManager, UndoAction
@@ -1159,7 +1160,7 @@ class Table:
                 pass
             self.lock_manager.release(tid)
             self._read_views.pop(tid, None)
-            raise RuntimeError(f"autocommit COMMIT 落盘失败: {e}") from e
+            raise CommitFailedError(f"autocommit COMMIT 落盘失败: {e}") from e
         self.lock_manager.release(tid)
         self._read_views.pop(tid, None)
 

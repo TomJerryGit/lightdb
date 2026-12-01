@@ -1,0 +1,52 @@
+# 故障注入矩阵（2026-12-01 审计 B-04）
+
+> 目的：把"磁盘/锁出故障时必须显式报错、不能静默成功或崩溃"变成**常驻测试**。
+> 工具：[`tests/faults.py`](../tests/faults.py)　测试：[`tests/test_fault_injection.py`](../tests/test_fault_injection.py)
+
+## 设计原则
+
+| 原则 | 做法 |
+|---|---|
+| 窄接缝 | WAL 的 fsync 走 [`wal._FSYNC`](../lightdb/storage/wal.py)（模块级可替换点）；不 patch 全局 `os.fsync`，避免误伤同进程其它线程 |
+| 可恢复 | 所有注入器是 context manager，`finally` 还原 |
+| 真实字节 | 半写/损坏用真实文件截断/翻转，不模拟文件系统 |
+| 崩溃用子进程 | 需要"重启后"语义的用例用子进程 + `os._exit(0)`，避免测试进程被污染 |
+
+## 矩阵
+
+| # | 故障 | 注入方式 | 期望 | 用例 |
+|---|---|---|---|---|
+| 1 | 显式 COMMIT 的 fsync 失败（EIO） | `fsync_error()` 替换 `wal._FSYNC` | 客户端收到 `1105`；重启后该事务不可见 | `test_commit_fsync_eio_reports_error_and_rolls_back` |
+| 2 | COMMIT 记录写失败（ENOSPC） | `wal_log_error()` 替换 `WAL.log` | 客户端收到错误；重启后不可见 | `test_commit_wal_write_failure_reports_error` |
+| 3 | WAL 尾部半写（掉电 torn write） | `truncate_tail()` 截掉最后 12 字节 | 重开不崩溃；已提交行保留；`integrity_scan` 一致；还能继续写 | `test_torn_wal_tail_is_tolerated` |
+| 4 | WAL 中段损坏 | `flip_byte()` 破坏第一条记录 | **已知缺口**：无 CRC 时会被静默跳过（xfail 记录） | `test_mid_wal_corruption_does_not_lose_committed_rows` |
+| 5 | 行锁等待超时 | `short_lock_timeout(0.2)` | 返回错误（含"锁"字样）、3 秒内返回、事务可回滚 | `test_lock_timeout_surfaces_error` |
+
+补充：COMMIT 失败的**客户端语义**（子进程崩溃 + 重启断言）在
+[`tests/test_commit_failure_semantics.py`](../tests/test_commit_failure_semantics.py) 单独覆盖。
+
+## 已知缺口（不伪装通过）
+
+1. **WAL 无 CRC/魔数**：非尾部损坏会被解析器静默跳过，可能导致已提交事务丢失。
+   用 `xfail(strict=False)` 记录；修复（加 CRC + 损坏报错）后该用例会转为 xpass。
+2. **autocommit 多条 DML 无语句级原子性**：中途行锁超时后，前面的行可能已经提交。
+   当前只保证"错误被显式返回"，不保证整条语句回滚。修复需要语句级物理 undo
+   （路线图列为 P1 后续项）。
+3. **fsync 失败后的物理回滚是尽力而为**：`abort()` 自身也可能因磁盘故障失败，
+   此时只保证客户端收到错误、事务在恢复时被判 loser。
+
+## 运行
+
+```powershell
+# 故障注入全集（约 15s）
+python -m pytest tests/test_fault_injection.py -q
+
+# 只看已知缺口
+python -m pytest tests/test_fault_injection.py -q -rxX
+
+# 崩溃语义（子进程）
+python -m pytest tests/test_commit_failure_semantics.py -q
+```
+
+CI 中这些用例随全量测试执行；`xfail` 不计失败，但会出现在 `-rxX` 摘要里，
+避免"静默通过"。

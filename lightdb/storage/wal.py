@@ -45,6 +45,11 @@ WAL_SEGMENT_BYTES_ENV = 'LIGHTDB_WAL_SEGMENT_BYTES'
 WAL_KEEP_SEGMENTS_DEFAULT = 0
 WAL_KEEP_SEGMENTS_ENV = 'LIGHTDB_WAL_KEEP_SEGMENTS'
 
+#: fsync 接缝：仅供故障注入测试替换（默认 os.fsync）。
+#: 2026-12-01 审计 B-04：测试需要证明"fsync 失败必须报错"，直接 patch
+#: 全局 os.fsync 会误伤同进程其它线程；这里留一个模块级可替换点。
+_FSYNC = os.fsync
+
 
 def is_implicit_commit_tid(txn_id: int) -> bool:
     """
@@ -391,7 +396,7 @@ class WAL:
         客户端仍收到"提交成功"，崩溃后数据丢失。持久化点不允许静默失败。
         """
         self.f.flush()
-        os.fsync(self.f.fileno())
+        _FSYNC(self.f.fileno())
 
     def flush(self):
         with self.lock:

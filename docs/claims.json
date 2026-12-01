@@ -145,6 +145,18 @@
         {"kind": "grep", "path": "docs/SECURITY_BASELINE.md", "pattern": "残余风险"}
       ],
       "ci": true
+    },
+    {
+      "id": "C-14",
+      "claim": "故障注入：fsync/写失败/半写/损坏/锁超时均有常驻用例",
+      "source": "docs/FAULT_INJECTION.md",
+      "checks": [
+        {"kind": "file", "path": "docs/FAULT_INJECTION.md"},
+        {"kind": "file", "path": "tests/faults.py"},
+        {"kind": "file", "path": "tests/test_fault_injection.py"},
+        {"kind": "grep", "path": "lightdb/storage/wal.py", "pattern": "_FSYNC"}
+      ],
+      "ci": true
     }
   ]
 }

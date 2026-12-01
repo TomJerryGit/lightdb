@@ -33,7 +33,8 @@ from ..logger import logger
 from ..storage.txn import TxnManager
 from ..storage.lock_manager import LockManager
 from ..storage.mvcc import MVCCManager
-from .errors import DdlError, ForeignKeyViolation, LegacyBTreeFormatError
+from .errors import (CommitFailedError, DdlError, ForeignKeyViolation,
+                     LegacyBTreeFormatError)
 from .table import Table, coerce
 
 
@@ -2463,7 +2464,8 @@ class Database:
                 self.abort(txn)
             except Exception as e2:          # pragma: no cover - 防御
                 logger.error(f"COMMIT 失败后回滚事务 {tid} 也失败: {e2}")
-            raise
+            # 统一成 MySQL 语义错误码（1105），不要把 OS errno 直接漏给客户端
+            raise CommitFailedError(f"COMMIT 落盘失败: {e}") from e
 
         # ② COMMIT 已持久，刷脏页 / 丢 undo。此阶段失败**不回滚**
         # （WAL 已判定提交，物理回滚会与恢复重放冲突），但必须让上层知道。
@@ -2533,7 +2535,7 @@ class Database:
                 self.abort(txn)
             except Exception as e2:          # pragma: no cover - 防御
                 logger.error(f"语句级提交失败后回滚 txn {tid} 也失败: {e2}")
-            raise
+            raise CommitFailedError(f"语句级 COMMIT 落盘失败: {e}") from e
         self.mvcc.release(tid, committed=True)
         self.lock_manager.release(tid)
         for tbl in tables:
