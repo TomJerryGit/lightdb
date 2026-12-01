@@ -386,6 +386,19 @@ class MySQLHandler(socketserver.BaseRequestHandler):
             # 会话表里的 db 列与真实会话状态保持一致
             self._update_session(db=resolved)
 
+        # 2026-12-01 审计：require_secure_transport —— 认证通过但连接是明文
+        # 时返回 3159（与 MySQL 一致）。放在认证之后，避免把"服务存在"泄露给
+        # 未认证客户端。
+        if (getattr(self.server, 'require_secure_transport', False)
+                and not getattr(self, 'tls_active', False)):
+            self._send_packet(mp.make_err_packet(
+                3159, 'HY000',
+                'Connections using insecure transport are prohibited '
+                'while require_secure_transport=ON'))
+            logger.warn(
+                f"拒绝明文连接（require_secure_transport=ON）: "
+                f"user={self.user} sid={self.server_id}")
+            return False
         self._send_packet(self._ok_packet())
         logger.info(
             f"用户 {self.user} 从 {self.client_address[0]} "
@@ -2885,6 +2898,9 @@ class MySQLServer(socketserver.ThreadingTCPServer):
         self.ssl_enabled = False
         self.ssl_context = None
         self._init_ssl_context()
+        #: 2026-12-01 审计：要求所有连接必须 TLS（MySQL require_secure_transport）
+        self.require_secure_transport = bool(
+            getattr(config, 'require_secure_transport', False))
 
         # ★ task-70：真实运行期指标（连接/QPS/错误码/慢查询由执行器侧采集）
         self.runtime_metrics = ServerRuntimeMetrics()

@@ -69,6 +69,7 @@ LightDB 的定位是**单机、本地优先、单人/小团队**的 MySQL 兼容
 | 连接上限 | `max_connections=100`、`max_conn_per_ip=20` | 单进程与多进程均生效（R0-03） | `tests/test_admission.py` |
 | IP 白名单 | 关闭；启用后 fail-closed | 对外暴露时应启用 | `python scripts/security_check.py` |
 | TLS | 关闭 | 对外暴露必须启用；启用时证书缺失即启动失败 | 同上（`tls.cert`） |
+| 强制 TLS | 关闭（`require_secure_transport=false`） | 开启后明文连接在认证后返回 3159；需同时 `ssl_enabled=true` | `security_check.py`（`tls.required`）、`tests/test_wire_ssl.py` |
 | Web 监听 | `127.0.0.1` | 对外需显式 `--host` + 反代/TLS | `web/start.py` |
 | Web JWT 密钥 | env > `~/.lightdb_studio/web_secret`(0600) > 进程随机 | 不硬编码 | `tests/test_web_security.py` |
 | Web 用户 | `LIGHTDB_WEB_USERS` / `--admin-password` / 自动随机 admin 文件 | 不内置默认账号 | 同上 |
@@ -105,6 +106,7 @@ python -m lightdb.main --version
 - [ ] 默认只监听 `127.0.0.1`；确需对外时：
   - [ ] 启用 TLS（`ssl_enabled=true` + 证书/私钥）；
   - [ ] 启用 IP 白名单（`ip_whitelist_enabled=true` + 非空规则）；
+  - [ ] 设置 `LIGHTDB_REQUIRE_SECURE_TRANSPORT=1`，拒绝明文客户端（3159）；
   - [ ] 防火墙仅放行必要来源；
   - [ ] 确认实际监听：`Get-NetTCPConnection -LocalPort 8888 -State Listen`。
 - [ ] 跨主机复制启用 TLS（`LIGHTDB_REPLICA_TLS=1` + `LIGHTDB_REPLICA_TLS_CA`），
@@ -157,7 +159,7 @@ python -m lightdb.main --version
 | 协议包长度无上限、无 16MB 分包 | 低 | 未修复 | 仅在受信网络暴露 |
 | 审计日志可能记录 DCL 口令原文 | 低 | 未修复 | 限制审计日志读取权限；定期清理 |
 | `root.password` 在 Windows 上非严格 0600 | 低 | 已知 | 使用专用服务账号 + 目录 ACL |
-| 单进程 TLS 可被客户端降级、`@@have_ssl` 恒 DISABLED | 低 | 未修复 | 用反向代理终止 TLS，或强制客户端配置 |
+| 单进程 TLS 可被客户端降级、`@@have_ssl` 恒 DISABLED | 低 | 已支持 `require_secure_transport` 拒绝明文（3159）；`@@have_ssl` 仍未如实上报 | 对外暴露时开启强制 TLS；客户端按 `SHOW STATUS LIKE 'Ssl_cipher'` 自检 |
 | Web `/history`、`/docs`、`/metrics` 的可见性 | 低 | `/docs`/`/metrics` 未鉴权；history 跨用户 | 反代层限制；不要对不可信网络开放 |
 | 备份未加密 | 中 | 设计如此 | 依赖存储层加密与访问控制 |
 

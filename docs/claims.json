@@ -179,6 +179,17 @@
         {"kind": "grep", "path": "docs/SECURITY_BASELINE.md", "pattern": "LIGHTDB_REPLICA_REQUIRE_TLS"}
       ],
       "ci": true
+    },
+    {
+      "id": "C-17",
+      "claim": "强制客户端 TLS（require_secure_transport，明文连接 3159）",
+      "source": "lightdb/net/server.py",
+      "checks": [
+        {"kind": "grep", "path": "lightdb/net/server.py", "pattern": "require_secure_transport"},
+        {"kind": "file", "path": "tests/test_wire_ssl.py"},
+        {"kind": "grep", "path": "docs/SECURITY_BASELINE.md", "pattern": "require_secure_transport"}
+      ],
+      "ci": true
     }
   ]
 }

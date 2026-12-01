@@ -105,6 +105,17 @@ def run_checks(config, data_dir: Path | None, env=None) -> list:
     else:
         add('tls.cert', 'PASS', '仅回环，未启用 TLS（可接受）')
 
+    # 5b) 强制 TLS（MySQL require_secure_transport）
+    require_tls = bool(getattr(config, 'require_secure_transport', False))
+    if require_tls and not ssl_enabled:
+        add('tls.required', 'FAIL',
+            'require_secure_transport=true 但 ssl_enabled=false：'
+            '所有连接都会被 3159 拒绝，服务不可用')
+    elif require_tls:
+        add('tls.required', 'PASS', '要求所有连接必须 TLS（明文连接 3159）')
+    else:
+        add('tls.required', 'PASS', '未强制（TLS 为可选；对外暴露需启用 TLS）')
+
     # 6) Web JWT 密钥
     if env.get('LIGHTDB_WEB_SECRET'):
         add('web.secret', 'PASS', '由 LIGHTDB_WEB_SECRET 提供')

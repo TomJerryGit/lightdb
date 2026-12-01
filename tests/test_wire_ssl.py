@@ -102,6 +102,10 @@ def tls_server(tmp_path):
         except Exception:                    # noqa: BLE001
             pass
         try:
+            srv.server_close()               # 释放监听端口，避免下一个 fixture
+        except Exception:                    # noqa: BLE001
+            pass
+        try:
             db.shutdown()
         except Exception:                    # noqa: BLE001
             pass
@@ -170,3 +174,37 @@ def test_ssl_enabled_with_bad_cert_fails_explicitly(tmp_path):
         assert '证书' in str(ei.value) or 'ssl_enabled' in str(ei.value)
     finally:
         db.shutdown()
+
+
+def test_require_secure_transport_rejects_plaintext(tls_server, monkeypatch):
+    """2026-12-01：require_secure_transport=ON 时明文连接返回 3159。"""
+    srv, _db = tls_server
+    monkeypatch.setattr(srv, 'require_secure_transport', True)
+    with pytest.raises(pymysql.err.OperationalError) as excinfo:
+        # pymysql 1.1.2 默认 PREFERRED SSL（服务端支持就自动 TLS），
+        # 这里必须显式 ssl_disabled 才是真正的明文连接。
+        pymysql.connect(host='127.0.0.1', port=PORT, user='root',
+                        password='', autocommit=True, charset='utf8mb4',
+                        connect_timeout=15, ssl_disabled=True)
+    assert int(excinfo.value.args[0]) == 3159, excinfo.value
+    assert 'secure transport' in str(excinfo.value)
+
+
+def test_require_secure_transport_allows_tls(tls_server, monkeypatch):
+    srv, _db = tls_server
+    monkeypatch.setattr(srv, 'require_secure_transport', True)
+    conn = pymysql.connect(
+        host='127.0.0.1', port=PORT, user='root', password='',
+        autocommit=True, charset='utf8mb4', connect_timeout=15,
+        ssl={'check_hostname': False})
+    try:
+        cur = conn.cursor()
+        cur.execute('SELECT 7')
+        assert cur.fetchone() == (7,)
+    finally:
+        conn.close()
+
+
+def test_require_secure_transport_defaults_off():
+    from lightdb.config import Config
+    assert Config().require_secure_transport is False

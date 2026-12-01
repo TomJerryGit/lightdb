@@ -12,7 +12,10 @@ SCRIPT = ROOT / 'scripts' / 'security_check.py'
 def _clean_env(extra=None):
     env = {k: v for k, v in os.environ.items()
            if not k.startswith('LIGHTDB_')}
-    env.update({'PYTHONUTF8': '1', 'PYTHONIOENCODING': 'utf-8'})
+    env.update({'PYTHONUTF8': '1', 'PYTHONIOENCODING': 'utf-8',
+                # 子进程 cwd 是 tmp_path；显式指向仓库根，避免导入
+                # site-packages 里的旧 lightdb（缺新配置字段）
+                'PYTHONPATH': str(ROOT)})
     env.update(extra or {})
     return env
 
@@ -75,6 +78,25 @@ def test_ssl_enabled_without_cert_fails(tmp_path):
     proc = _run(tmp_path)
     assert proc.returncode == 1
     assert '[FAIL] tls.cert' in proc.stdout
+
+
+def test_require_secure_transport_without_tls_fails(tmp_path):
+    _write_config(tmp_path, require_secure_transport=True)
+    proc = _run(tmp_path)
+    assert proc.returncode == 1
+    assert '[FAIL] tls.required' in proc.stdout
+
+
+def test_require_secure_transport_with_tls_passes(tmp_path):
+    cert = tmp_path / 'server.crt'
+    key = tmp_path / 'server.key'
+    cert.write_text('cert', encoding='utf-8')
+    key.write_text('key', encoding='utf-8')
+    _write_config(tmp_path, ssl_enabled=True, require_secure_transport=True,
+                  ssl_cert=str(cert), ssl_key=str(key))
+    proc = _run(tmp_path)
+    assert proc.returncode == 0, proc.stdout
+    assert '[PASS] tls.required' in proc.stdout
 
 
 def test_json_output_shape(tmp_path):

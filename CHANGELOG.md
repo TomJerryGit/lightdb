@@ -42,6 +42,9 @@
   （`LIGHTDB_REPLICA_TLS*`，CLI `--tls/--tls-ca/--tls-cert/--tls-key`）；
   `export`（pymysql）与 `protocol`（COM_BINLOG_DUMP）共用同一 SSLContext；
   主库 `LIGHTDB_REPLICA_REQUIRE_TLS=1` 拒绝明文复制（MySQL 3159），防降级。
+- **强制客户端 TLS**：`require_secure_transport`（`LIGHTDB_REQUIRE_SECURE_TRANSPORT=1`）
+  开启后，未使用 TLS 的客户端在认证后收到 3159；`security_check.py` 校验
+  "强制 TLS 但未启用 ssl_enabled" 为 FAIL。
 - **CI 门禁**：增加用例数下限（1900）与 skip 比例上限（8%），取消 pytest 原始
   退出码放行；Qt 不可用导致 GUI 文件未收集时直接失败（`0e22ace`）。
 - **发布**：`v4.0.1` 打 tag、发布说明写入产物 SHA256、清理旧安装包（`5eb67b6`）。

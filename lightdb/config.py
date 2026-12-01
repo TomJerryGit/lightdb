@@ -46,6 +46,8 @@ _ENV_MAP = {
     'LIGHTDB_SSL_ENABLED': ('ssl_enabled', bool),
     'LIGHTDB_SSL_CERT': ('ssl_cert', str),
     'LIGHTDB_SSL_KEY': ('ssl_key', str),
+    # 2026-12-01：要求所有客户端连接必须 TLS（MySQL require_secure_transport）
+    'LIGHTDB_REQUIRE_SECURE_TRANSPORT': ('require_secure_transport', bool),
     'LIGHTDB_AUDIT_LEVEL': ('audit_level', str),
     'LIGHTDB_MAX_CONN_PER_IP': ('max_conn_per_ip', int),
     'LIGHTDB_IP_WHITELIST_ENABLED': ('ip_whitelist_enabled', bool),
@@ -137,6 +139,10 @@ class Config:
     #: （SSLManager）；两者都不可用 → 启动时显式报错（绝不静默降级为明文）。
     ssl_cert: str = ""
     ssl_key: str = ""
+    #: 要求所有客户端连接必须 TLS（MySQL `require_secure_transport`）。
+    #: 启用但 ssl_enabled=False → `security_check.py` 报 FAIL；服务端启动时
+    #: 仍以配置为准（明文连接在认证后返回 3159）。
+    require_secure_transport: bool = False
     audit_level: str = "DDL"
     # 决策 D 阶段 2：半同步复制**不实现**（死代码已移除，不再有该配置项）。
 
