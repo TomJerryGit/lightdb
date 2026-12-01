@@ -75,6 +75,15 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument('--protocol', action='store_true',
                     help='经 MySQL 协议 COM_BINLOG_DUMP 拉取事件（默认内部导出；'
                          '本引擎协议流为自定义 JSON，见 docs）')
+    ap.add_argument('--tls', action='store_true',
+                    help='复制通道启用 TLS（等价 LIGHTDB_REPLICA_TLS=1）')
+    ap.add_argument('--tls-ca', default=None,
+                    help='主库证书的 CA 文件（默认系统 CA）')
+    ap.add_argument('--tls-cert', default=None,
+                    help='客户端证书文件（双向 TLS 时用）')
+    ap.add_argument('--tls-key', default=None, help='客户端私钥文件')
+    ap.add_argument('--tls-no-verify', action='store_true',
+                    help='跳过证书/主机名校验（仅开发环境）')
     ap.add_argument('--interval', type=float, default=0.2,
                     help='follow 模式空闲轮询间隔秒（默认 0.2）')
     ap.add_argument('--retry-backoff', type=float, default=0.5,
@@ -133,6 +142,24 @@ def main(argv=None) -> int:
         ReplicaBinlogGap, ReplicaError, ReplicaPrototype,
         read_replica_statuses)
 
+    # 2026-12-01 审计 P1：复制通道 TLS（默认读环境变量；命令行可覆盖）
+    ssl_context = None
+    if (args.tls or args.tls_ca or args.tls_cert
+            or args.tls_key or args.tls_no_verify):
+        from lightdb.net.replica_tls import make_ssl_context
+        try:
+            ssl_context = make_ssl_context({
+                'enabled': True,
+                'ca': args.tls_ca or '',
+                'cert': args.tls_cert or '',
+                'key': args.tls_key or '',
+                'verify': not args.tls_no_verify,
+                'server_hostname': '',
+            })
+        except Exception as e:
+            print(f'[error] 复制 TLS 配置失败: {e}', file=sys.stderr)
+            return 2
+
     # ★ task-91：多副本列表（不启动复制；空结果显式 empty=true）
     if args.list_replicas:
         status_dir = os.path.abspath(
@@ -188,7 +215,8 @@ def main(argv=None) -> int:
             replica_id=args.replica_id,
             status_dir=(os.path.abspath(args.status_dir)
                         if args.status_dir else None),
-            history_size=args.history)
+            history_size=args.history,
+            ssl_context=ssl_context)
     except Exception as e:
         print(f'[error] 初始化复制原型失败: {e}', file=sys.stderr)
         if target_db is not None:

@@ -168,6 +168,17 @@
         {"kind": "grep", "path": "docs/FAULT_INJECTION.md", "pattern": "整条语句回滚"}
       ],
       "ci": true
+    },
+    {
+      "id": "C-16",
+      "claim": "复制通道 TLS 与主库证书校验（可选启用，可强制拒绝明文）",
+      "source": "lightdb/net/replica_tls.py",
+      "checks": [
+        {"kind": "file", "path": "tests/test_replica_tls.py"},
+        {"kind": "grep", "path": "lightdb/net/replica_proto.py", "pattern": "ssl_context"},
+        {"kind": "grep", "path": "docs/SECURITY_BASELINE.md", "pattern": "LIGHTDB_REPLICA_REQUIRE_TLS"}
+      ],
+      "ci": true
     }
   ]
 }

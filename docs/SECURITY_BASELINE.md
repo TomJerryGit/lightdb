@@ -46,7 +46,7 @@ LightDB 的定位是**单机、本地优先、单人/小团队**的 MySQL 兼容
 | MySQL 网络客户端（未认证） | 仅握手 | 握手前拒绝（白名单/连接上限） |
 | Web 用户（已认证） | HTTP API、按角色受限 | JWT + `web/sqlpolicy.py` 语句分类 |
 | Web 匿名 | `/health`、`/login`、`/metrics`、`/docs` | 无数据面 |
-| 复制对端 | 推送 binlog 事件 | **当前无 TLS/无主库认证**（见 §5） |
+| 复制对端 | 推送 binlog 事件 | MySQL 认证 + **可选 TLS**（CA 校验主库证书；`LIGHTDB_REPLICA_REQUIRE_TLS=1` 可强制）；未启用 TLS 时为明文（见 §5） |
 | 更新源 | 提供安装包 | **无签名锚点**（见 §5） |
 
 ### 2.3 典型攻击面
@@ -107,6 +107,8 @@ python -m lightdb.main --version
   - [ ] 启用 IP 白名单（`ip_whitelist_enabled=true` + 非空规则）；
   - [ ] 防火墙仅放行必要来源；
   - [ ] 确认实际监听：`Get-NetTCPConnection -LocalPort 8888 -State Listen`。
+- [ ] 跨主机复制启用 TLS（`LIGHTDB_REPLICA_TLS=1` + `LIGHTDB_REPLICA_TLS_CA`），
+  主库加 `LIGHTDB_REPLICA_REQUIRE_TLS=1` 防降级；双向 TLS 用客户端证书；
 - [ ] Web 端通过反向代理暴露时，代理层加 TLS 与访问控制，并限制 `/docs`；
 - [ ] `/metrics` 若对外，确认只暴露给监控系统（无鉴权端点）。
 
@@ -144,7 +146,7 @@ python -m lightdb.main --version
 
 | 风险 | 级别 | 现状 | 缓解 |
 |---|---|---|---|
-| 复制通道无 TLS、从库不认证主库，DDL 以内部身份执行 | **高** | 未修复（规划中） | 只在受信网络使用复制；不要跨公网；从库仅接可信主库 |
+| 复制通道默认明文、从库 DDL 以内部身份执行 | 中 | 已支持 TLS + 主库证书校验（`LIGHTDB_REPLICA_TLS*`）与 `REQUIRE_TLS` 强制；**默认未启用** | 复制只在受信网络；按 §4 启用 TLS；高安全场景用双向 TLS（客户端证书） |
 | WAL / `_meta.json` 损坏导致数据不可恢复 | 中 | 已加 CRC32 与损坏拒绝启动（不再静默跳过/降级） | 坚持定期备份 + 恢复演练；检测不是备份 |
 | binlog 掉电丢尾部导致从库缺行 | 中 | 显式 COMMIT 已强制 binlog fsync；autocommit 档仍可能丢尾部 | 复制只用于受信网络/非关键场景；从库定期校验行数 |
 | 安装包未签名（Authenticode: NotSigned） | 中 | 已知 | 用发布说明中的 SHA256 校验；从官方渠道下载 |

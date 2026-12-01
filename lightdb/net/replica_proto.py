@@ -59,12 +59,16 @@
 * 事件时间戳不在导出接口里：`lag_seconds` 是**落后时距上次成功 apply 的
   秒数**（追平恒 0），不是 MySQL 按事件时间戳算的 `Seconds_Behind_Master`；
   `lag_lsn` 是主库最大 lsn 与已应用 lsn 的**真实字节差**；
-* 不加密、不压缩、不做 binlog 位点校验和（CRC 已由主库读取端校验）。
+* **默认不加密**：复制通道可用 TLS（`LIGHTDB_REPLICA_TLS=1` + CA/
+  客户端证书），从库默认校验主库证书与主机名；主库可用
+  `LIGHTDB_REPLICA_REQUIRE_TLS=1` 拒绝明文 `COM_BINLOG_DUMP`（3159）。
+  未启用 TLS 时是明文，只能在受信网络使用；见 `docs/SECURITY_BASELINE.md`。
 """
 import hashlib
 import json
 import os
 import socket
+import ssl
 import struct
 import threading
 import time
@@ -160,13 +164,16 @@ class BinlogDumpClient:
 
     def __init__(self, host: str, port: int, user: str = 'root',
                  password: str = '', connect_timeout: float = 5.0,
-                 read_timeout: float = 60.0):
+                 read_timeout: float = 60.0, ssl_context=None):
         self.host = str(host)
         self.port = int(port)
         self.user = user
         self.password = password
         self.connect_timeout = float(connect_timeout)
         self.read_timeout = float(read_timeout)
+        #: 复制通道 TLS：None = 明文（主库要求 TLS 时会被拒绝）
+        self.ssl_context = ssl_context
+        self.tls = False
         self.sock = None
         self.server_id = 0
         self.server_version = ''
@@ -197,6 +204,16 @@ class BinlogDumpClient:
         self.sock.sendall(header + payload)
 
     # ---------- 连接/认证 ----------
+    @staticmethod
+    def _ssl_request_payload() -> bytes:
+        """MySQL SSLRequest：32 字节，声明 CLIENT_SSL 后开始 TLS。"""
+        caps = (mp.CLIENT_LONG_PASSWORD | mp.CLIENT_PROTOCOL_41
+                | mp.CLIENT_SECURE_CONNECTION | mp.CLIENT_PLUGIN_AUTH
+                | mp.CLIENT_TRANSACTIONS | mp.CLIENT_MULTI_RESULTS
+                | mp.CLIENT_SSL)
+        return struct.pack('<IIB23x', caps, 16 * 1024 * 1024,
+                           mp.CHARSET_UTF8MB4)
+
     def connect(self):
         if self.sock is not None:
             return self
@@ -215,8 +232,25 @@ class BinlogDumpClient:
             self.server_version = str(info.get('server_version') or '')
             response = mp.make_handshake_response(
                 self.user, self.password, info['auth_seed'])
-            self._send_packet(response, 1)
+            if self.ssl_context is not None:
+                # MySQL TLS 协商：先发明文 SSLRequest（32B），再在 TLS 里发
+                # 真正的 HandshakeResponse；服务端据此 wrap_socket 并校验。
+                self._send_packet(self._ssl_request_payload(), 1)
+                self.sock = self.ssl_context.wrap_socket(
+                    self.sock, server_hostname=self.host)
+                self.tls = True
+                self.sock.settimeout(self.read_timeout)
+                caps = struct.unpack('<I', response[:4])[0] | mp.CLIENT_SSL
+                response = struct.pack('<I', caps) + response[4:]
+                self._send_packet(response, 2)
+            else:
+                self._send_packet(response, 1)
             auth = self._read_packet()
+        except ssl.SSLError as exc:
+            self.close()
+            raise ReplicaError(
+                f'主库 TLS 握手/证书校验失败 {self.host}:{self.port}: {exc}'
+            ) from exc
         except ReplicaError:
             self.close()
             raise
@@ -352,13 +386,19 @@ class ReplicaPrototype:
                  read_timeout: float = 60.0, target_executor=None,
                  auto_register: bool = True, source: str = 'export',
                  replica_id: str = 'default', status_dir: str = None,
-                 history_size: int = None, write_status: bool = True):
+                 history_size: int = None, write_status: bool = True,
+                 ssl_context=None):
         self.master_host = str(master_host)
         self.master_port = int(master_port)
         self.user = user
         self.password = password
         self.connect_timeout = float(connect_timeout)
         self.read_timeout = float(read_timeout)
+        #: 复制通道 TLS；None = 明文。默认读 LIGHTDB_REPLICA_TLS* 环境变量。
+        if ssl_context is None:
+            from .replica_tls import make_ssl_context
+            ssl_context = make_ssl_context()
+        self.ssl_context = ssl_context
         self.target_db = target_db
         self._executor = target_executor
         #: 拉取方式：``export``=内部导出（__BINLOG_FETCH__），
@@ -682,7 +722,8 @@ class ReplicaPrototype:
                 host=self.master_host, port=self.master_port,
                 user=self.user, password=self.password,
                 connect_timeout=self.connect_timeout,
-                read_timeout=self.read_timeout, autocommit=True)
+                read_timeout=self.read_timeout, autocommit=True,
+                ssl=self.ssl_context)
         except pymysql.MySQLError as e:
             raise self._classify_link_error(e)
         except Exception as e:
@@ -843,7 +884,7 @@ class ReplicaPrototype:
         client = BinlogDumpClient(
             self.master_host, self.master_port, user=self.user,
             password=self.password, connect_timeout=self.connect_timeout,
-            read_timeout=self.read_timeout)
+            read_timeout=self.read_timeout, ssl_context=self.ssl_context)
         try:
             batch = client.dump(start_file, start_pos,
                                 max_events=max(1, int(limit)))

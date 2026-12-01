@@ -1065,6 +1065,15 @@ class MySQLHandler(socketserver.BaseRequestHandler):
         """
         from ..replication.append_only_binlog import (
             DATA_TYPES, FILE_HEADER_SIZE, BinlogError, binlog_enabled)
+        # 2026-12-01 审计 P1：只读复制连接也走 MySQL 协议；主库可要求
+        # TLS，防止客户端/中间人降级成明文（MySQL 3159）。
+        from .replica_tls import require_tls
+        if require_tls() and not getattr(self, 'tls_active', False):
+            self._binlog_dump_err(
+                3159, 'HY000',
+                'Replication requires secure transport: 主库已启用 '
+                'LIGHTDB_REPLICA_REQUIRE_TLS=1，请对从库配置 TLS')
+            return
         # ---------- 参数校验 ----------
         if len(body) < 10:
             self._binlog_dump_err(

@@ -300,6 +300,22 @@ python -m compileall -q lightdb tests/test_production_metrics.py \
 代码：`lightdb/net/replica_proto.py::ReplicaPrototype`；CLI：
 `scripts/replica_apply.py`。
 
+**复制通道 TLS（2026-12-01 审计 P1）**：从库默认校验主库证书与主机名，
+`export`（pymysql）与 `protocol`（COM_BINLOG_DUMP）共用同一 SSLContext：
+
+```bash
+# 从库：启用 TLS 并用主库 CA 校验证书
+set LIGHTDB_REPLICA_TLS=1            # 或 CLI --tls
+set LIGHTDB_REPLICA_TLS_CA=C:\pki\ca.pem
+python scripts/replica_apply.py --tls --tls-ca C:\pki\ca.pem ...
+
+# 主库：拒绝明文复制（防止降级），返回 MySQL 3159
+set LIGHTDB_REPLICA_REQUIRE_TLS=1
+```
+
+客户端证书（双向 TLS）用 `--tls-cert/--tls-key`；`--tls-no-verify` 仅供开发。
+未启用 TLS 时通道是明文，只能在受信网络使用。
+
 ```bash
 # 一次性追平（无新事件则 0 事件退出；退出码 0/1/2）
 python scripts/replica_apply.py --master-host 127.0.0.1 --master-port 8899 \
