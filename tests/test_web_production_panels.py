@@ -63,6 +63,8 @@ def use_fake(monkeypatch, fake):
 
 def test_replication_status_api_and_state_file(client, monkeypatch, tmp_path):
     headers = auth(client)
+    # 2026-12-01 审计 R1-01：状态文件必须在允许目录内
+    monkeypatch.setenv('LIGHTDB_REPLICA_STATE_DIR', str(tmp_path))
     use_fake(monkeypatch, FakeReplConn())
     r = client.get('/api/v1/replication/status', headers=headers)
     assert r.status_code == 200, r.text
@@ -100,6 +102,8 @@ def test_replication_status_api_and_state_file(client, monkeypatch, tmp_path):
 def test_metrics_summary_api_parse_unreachable_retry(client, monkeypatch):
     import web.production as prod
     headers = auth(client)
+    # 2026-12-01 审计 R1-01：显式 url 必须命中主机白名单
+    monkeypatch.setenv('LIGHTDB_WEB_ALLOWED_HOSTS', 'metrics.local')
     sample = ('lightdb_queries_per_second 12.5\n'
               'lightdb_connections_current 7\n'
               'lightdb_errors_total 3\n'

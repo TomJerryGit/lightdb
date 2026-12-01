@@ -18,7 +18,9 @@ import os
 import re
 import tempfile
 import time
+import uuid
 from dataclasses import asdict
+from pathlib import Path
 from typing import Dict, List, Optional, Union
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
@@ -979,6 +981,26 @@ def _run_report_with_params(eng, tmpl, req, token=None):
     return result
 
 
+def _safe_attachment_name(name: str, ext: str) -> str:
+    """下载文件名：只保留安全字符（防 CRLF/路径分割），与磁盘路径无关。"""
+    base = re.sub(r'[^A-Za-z0-9._-]+', '_', str(name or '')).strip('._-')
+    return f'{(base or "report")}.{ext}'
+
+
+def _report_tmp_path(tmpdir: str, ext: str) -> str:
+    """报表导出落盘路径：UUID 文件名 + 必须位于 tmpdir 内。
+
+    2026-12-01 审计 P1：此前用模板名拼路径，`..\\x.csv` / 盘符绝对路径
+    可越界覆盖（随后被 cleanup 删除）任意 .csv/.html/.xlsx 文件。
+    """
+    path = os.path.join(tmpdir, f'{uuid.uuid4().hex}.{ext}')
+    root = Path(tmpdir).resolve()
+    target = Path(path).resolve()
+    if target.parent != root:
+        raise _err(500, '导出路径校验失败', 'export_path_invalid')
+    return path
+
+
 @router.post('/reports/templates/{name}/preview')
 async def preview_report_template(
         name: str,
@@ -1046,7 +1068,7 @@ async def export_report_template(
 
     tmpdir = tempfile.mkdtemp(prefix='lightdb_web_report_')
     ext = _EXPORT_TYPES[fmt][1]
-    filepath = os.path.join(tmpdir, f'{tmpl.name}.{ext}')
+    filepath = _report_tmp_path(tmpdir, ext)
     try:
         eng.export_data(cols, rows, filepath, fmt=fmt, title=tmpl.name)
     except Exception as exc:                          # noqa: BLE001
@@ -1066,7 +1088,7 @@ async def export_report_template(
             pass
 
     return FileResponse(filepath, media_type=media_type,
-                        filename=f'{tmpl.name}.{ext}',
+                        filename=_safe_attachment_name(tmpl.name, ext),
                         background=BackgroundTask(_cleanup))
 
 

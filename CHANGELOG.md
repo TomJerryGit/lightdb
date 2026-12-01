@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased（2026-12-01 审计整改）
+
+### Security
+
+- **多进程连接准入真正生效**：`--mode multi` 下 IP 白名单 / `max_connections` /
+  `max_conn_per_ip` 此前完全不生效；现在由 Worker 在握手前执行，计数跨进程共享。
+  Worker 内置命令（PROCESSLIST/KILL/元数据）经 RPC 复用 Master 权限模型，缺失时
+  fail-closed；`ssl_enabled` 不再被硬编码忽略（`820602e`）。
+- **Web 按解析结果鉴权**：`/query` 与 `/query/export` 不再用字符串前缀判断只读，
+  `WITH ... DELETE/UPDATE` 不再被当作查询执行；`developer` 的 DDL/DCL 被拒绝（`01f25bf`）。
+- **Web 攻击面收敛**（本提交）：
+  - `/replication/status?state_file=` 只允许 `LIGHTDB_REPLICA_STATE` 或
+    `LIGHTDB_REPLICA_STATE_DIR` 内的文件，响应不再回显原始 JSON；
+  - `/metrics/summary?url=` 显式 URL 必须命中 `LIGHTDB_WEB_ALLOWED_HOSTS`，仅
+    http/https，抓取不跟随重定向、不使用环境代理；
+  - 报表导出使用 UUID 落盘文件名并校验位于临时目录内，下载名做字符白名单；
+  - `SELECT * FROM __SLOW_QUERY_LOG__` 非 admin 只返回本人的行。
+- **行为变更**：未配置上述目录/白名单时，`state_file` 返回 400、显式 `url` 返回 403。
+
+### Fixed
+
+- **持久性 P0**：显式 COMMIT 的写盘/`fsync` 失败不再被吞掉，客户端会收到错误；
+  autocommit 语句的 COMMIT 失败同样上抛，并尽力写 ABORT 让恢复按 loser 处理（`f09939b`）。
+- **CI 门禁**：增加用例数下限（1900）与 skip 比例上限（8%），取消 pytest 原始
+  退出码放行；Qt 不可用导致 GUI 文件未收集时直接失败（`0e22ace`）。
+- **发布**：`v4.0.1` 打 tag、发布说明写入产物 SHA256、清理旧安装包（`5eb67b6`）。
+
 ## v4.0.1（2026-12-01）— 持久性 / 备份自动化 / 客户端兼容
 
 > 4.0.0 免费轻量版基础上的**修复与收尾版**：引擎修复崩溃一致性问题，

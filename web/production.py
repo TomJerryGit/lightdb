@@ -28,6 +28,49 @@ router = APIRouter(prefix="/api/v1", tags=["production"])
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_STATE_FILE = os.environ.get('LIGHTDB_REPLICA_STATE', '')
 DEFAULT_METRICS_URL = os.environ.get('LIGHTDB_METRICS_URL', '')
+#: 复制状态文件允许目录（2026-12-01 审计 P1：此前 state_file 可读任意 JSON）
+STATE_DIR_ENV = 'LIGHTDB_REPLICA_STATE_DIR'
+
+
+def _state_file_roots() -> list:
+    roots = []
+    env_dir = (os.environ.get(STATE_DIR_ENV) or '').strip()
+    if env_dir:
+        try:
+            roots.append(Path(env_dir).expanduser().resolve())
+        except OSError:
+            pass
+    if DEFAULT_STATE_FILE:
+        try:
+            roots.append(Path(DEFAULT_STATE_FILE).expanduser().resolve())
+        except OSError:
+            pass
+    return roots
+
+
+def _resolve_state_file(path: str):
+    """把请求里的 state_file 解析成**允许读取**的真实路径。
+
+    返回 (Path, '') 或 (None, 错误文案)。允许范围只有显式配置的
+    `LIGHTDB_REPLICA_STATE`（单个文件）与 `LIGHTDB_REPLICA_STATE_DIR`
+    （目录）—— 未配置时该能力整体关闭，避免任意 JSON 读取。
+    """
+    raw = str(path or '').strip()
+    if not raw:
+        return None, '未配置复制状态文件（LIGHTDB_REPLICA_STATE）'
+    try:
+        p = Path(raw).expanduser().resolve()
+    except OSError:
+        return None, '复制状态文件路径非法'
+    roots = _state_file_roots()
+    if not roots:
+        return None, (f'复制状态文件能力未启用：请设置 {STATE_DIR_ENV} '
+                      '或 LIGHTDB_REPLICA_STATE')
+    if not any(p == r or r in p.parents for r in roots):
+        return None, '复制状态文件不在允许目录内'
+    if not p.is_file():
+        return None, '复制状态文件不存在或不可读'
+    return p, ''
 
 
 def _err(status, message, code, **extra):
@@ -85,14 +128,49 @@ def parse_prometheus(text: str) -> dict:
     return summary
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """拒绝跟随重定向：防止白名单主机 302 到内网/云元数据地址。"""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def fetch_metrics(url: str, timeout: float = 5.0) -> str:
     parsed = urllib.parse.urlparse(url or '')
     if parsed.scheme not in ('http', 'https') or not parsed.netloc:
         raise ValueError(f'非法 metrics URL（仅 http/https）: {url!r}')
     req = urllib.request.Request(url, headers={'Accept': 'text/plain'})
-    with urllib.request.urlopen(req, timeout=float(timeout)) as resp:
+    # 不跟随重定向、不使用环境代理：目标必须是显式配置/白名单里的地址
+    opener = urllib.request.build_opener(
+        urllib.request.ProxyHandler({}), _NoRedirect())
+    with opener.open(req, timeout=float(timeout)) as resp:
         raw = resp.read(2 * 1024 * 1024)
         return raw.decode('utf-8', errors='replace')
+
+
+def _require_metrics_url_allowed(url: str) -> None:
+    """客户端显式传入的 metrics URL 必须命中 `LIGHTDB_WEB_ALLOWED_HOSTS`。
+
+    2026-12-01 审计 P1：此前只有 `/connections/test` 校验白名单，
+    `/metrics/summary?url=` 可被任意登录用户用来探测内网/云元数据。
+    """
+    parsed = urllib.parse.urlparse(url or '')
+    if parsed.scheme not in ('http', 'https'):
+        raise _err(400, f'metrics URL 仅支持 http/https: {parsed.scheme!r}',
+                   'metrics_url_invalid')
+    host = (parsed.hostname or '').strip().lower()
+    if not host:
+        raise _err(400, 'metrics URL 缺少主机名', 'metrics_url_invalid')
+    allowed = api._allowed_hosts()          # 与 /connections/test 同一份配置
+    if not allowed:
+        raise _err(
+            403, f'拒绝访问未配置白名单的 metrics URL：请设置 '
+                 f'LIGHTDB_WEB_ALLOWED_HOSTS（含 {host!r}）',
+            'metrics_url_not_allowed')
+    if host not in allowed:
+        raise _err(403,
+                   f'主机 {host!r} 不在 LIGHTDB_WEB_ALLOWED_HOSTS 白名单内',
+                   'metrics_url_not_allowed')
 
 
 # ==================== 复制状态 ====================
@@ -122,15 +200,13 @@ def _show_slave_status(conn):
 
 
 def _state_file_status(path: str):
-    if not path:
-        return None, '未配置 LIGHTDB_REPLICA_STATE / state_file'
-    p = Path(path)
-    if not p.exists():
-        return None, f'复制状态文件不存在: {path}'
+    p, error = _resolve_state_file(path)
+    if p is None:
+        return None, error
     try:
         raw = json.loads(p.read_text(encoding='utf-8'))
-    except Exception as exc:                          # noqa: BLE001
-        return None, f'复制状态文件无法解析: {exc}'
+    except Exception:                          # noqa: BLE001
+        return None, '复制状态文件无法解析'
     if not isinstance(raw, dict):
         return None, '复制状态文件格式非法（应为对象）'
     fields = {
@@ -153,7 +229,7 @@ def _state_file_status(path: str):
         'errors': raw.get('errors'),
         'state_path': str(p),
     }
-    return {'fields': fields, 'raw': raw,
+    return {'fields': fields,
             'unknown_keys': sorted(set(raw) - set(fields))}, ''
 
 
@@ -172,9 +248,8 @@ def replication_status(conn=None, state_file: str = '') -> dict:
         extra = {}
     elif state:
         fields = state['fields']
-        source = 'state_file:' + fields.get('state_path', '')
-        extra = {'unknown_keys': state.get('unknown_keys', []),
-                 'state_raw': state.get('raw')}
+        source = 'state_file'
+        extra = {'unknown_keys': state.get('unknown_keys', [])}
     else:
         return {'ok': True, 'configured': False,
                 'source': None,
@@ -205,6 +280,12 @@ async def get_replication_status(
         connection: Optional[str] = None,
         state_file: str = '',
         payload: dict = Depends(verify_token)):
+    # 2026-12-01 审计 P1：显式传入的状态文件必须在允许目录内，
+    # 非法/越界路径直接 400，不参与后续读取。
+    if state_file:
+        _resolved, reason = _resolve_state_file(state_file)
+        if _resolved is None:
+            raise _err(400, reason, 'state_file_rejected')
     conn = api._get_conn(payload['sub'], connection)
     try:
         return replication_status(conn, state_file)
@@ -219,6 +300,9 @@ async def get_metrics_summary(
         timeout: float = Query(5.0, ge=0.5, le=30),
         payload: dict = Depends(verify_token)):
     target = (url or DEFAULT_METRICS_URL).strip()
+    if url:
+        # 只有客户端显式给的 URL 需要白名单；默认值来自服务端配置/连接
+        _require_metrics_url_allowed(target)
     if not target:
         # 未显式配置时允许用连接的 host/port 推导（引擎 metrics 端口通常
         # 独立；推导失败/不可达会显式报错，不伪造数据）

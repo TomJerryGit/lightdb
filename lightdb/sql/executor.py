@@ -3104,8 +3104,10 @@ class Executor:
         # ★ task-70：慢查询日志虚拟表（只读，数据来自执行器的
         #   SlowQueryLog 环形缓冲；口径见 net/observability.py 模块头）。
         if str(p.get('table') or '').upper() == '__SLOW_QUERY_LOG__':
+            # 2026-12-01 审计 P1：此前返回全局缓冲，任意受限账户可读
+            # 其他用户（含 root）的慢 SQL 原文；非 admin 只看自己的行。
             return self._select_from_relation(p, s,
-                                              self._slow_query_relation())
+                                              self._slow_query_relation(s))
 
         # 全文谓词 `MATCH(列) AGAINST('词')`：先用表上的倒排索引真算命中主键，
         # 再改写为 `主键 IN (...)` 交给既有下推/求值路径（含 JOIN 之外的
@@ -8211,7 +8213,7 @@ class Executor:
         rows = rec.fetch_rows(0)
         return _CTERelation('__BINLOG_FETCH__', cols, rows)
 
-    def _slow_query_relation(self):
+    def _slow_query_relation(self, session=None):
         """`__SLOW_QUERY_LOG__` 虚拟表（task-70）
 
         数据源 = 执行器自己的 `SlowQueryLog` 环形缓冲（与指标 top 榜、
@@ -8233,9 +8235,17 @@ class Executor:
         slowlog = getattr(self, 'slowlog', None)
         if slowlog is None:
             return _CTERelation('__SLOW_QUERY_LOG__', cols, [])
+        # 2026-12-01 审计 P1：非 admin 只能看到自己的慢查询，
+        # 避免任意受限账户读其他用户（含 root）的 SQL 原文。
+        if session is None or self.is_admin_session(session):
+            scope_user = None
+        else:
+            scope_user = str(self._session_user(session) or '')
         rows = []
         for ts, user, elapsed_ms, cmd, success, errno, sql in \
                 slowlog.rows():
+            if scope_user is not None and str(user or '') != scope_user:
+                continue
             rows.append((ts, user, elapsed_ms, cmd, success, errno,
                          _sqlstate_for(errno), sql))
         return _CTERelation('__SLOW_QUERY_LOG__', cols, rows)
