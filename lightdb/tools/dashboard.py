@@ -2,8 +2,6 @@
 Grafana Dashboard 生成器
 """
 import json
-import os
-import sys
 from pathlib import Path
 
 

@@ -1,9 +1,6 @@
 """v3.0 Batch 5 测试 - 运维与监控"""
 import os
 import sys
-import time
-import json
-from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
