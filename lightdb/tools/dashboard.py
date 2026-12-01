@@ -257,8 +257,16 @@ def gen_innodb() -> dict:
     }
 
 
-def generate_all():
-    """生成所有 Dashboard"""
+def generate_all(out_dir=None):
+    """生成所有 Dashboard。
+
+    ``out_dir`` 为空时写到仓库的 ``dashboards/``（CLI 的默认行为）；
+    测试必须传入临时目录 —— 否则会覆盖仓库里手工维护的 Dashboard
+    （2026-12-01 审计发现：``test_dashboard_generation`` 运行时把 4 个
+    文件改成了简化版，工作区因此长期带 4 个"已修改"文件）。
+    """
+    target = Path(out_dir) if out_dir else DASHBOARDS_DIR
+    target.mkdir(parents=True, exist_ok=True)
     dashboards = {
         'lightdb_overview.json': gen_overview(),
         'lightdb_performance.json': gen_performance(),
@@ -267,13 +275,13 @@ def generate_all():
     }
 
     for name, data in dashboards.items():
-        path = DASHBOARDS_DIR / name
+        path = target / name
         with open(path, 'w', encoding='utf-8') as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
         print(f"  ✓ {name}")
 
     print(f"\n✅ 已生成 {len(dashboards)} 个 Dashboard")
-    print(f"📁 目录: {DASHBOARDS_DIR}")
+    print(f"📁 目录: {target}")
     print()
     print("导入 Grafana:")
     print("  1. Grafana → Dashboards → Import")

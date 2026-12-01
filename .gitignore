@@ -93,3 +93,12 @@ _acl_recovery/
 _analysis_tmp/
 docs/analysis_2026-10-19/logs/
 docs/analysis_2026-10-19/tmp/
+
+# ---------- 2026-12-01 独立审计（暂不入库）----------
+# 审计原始证据（复现脚本 / 日志 / 探针输出）：含可利用路径细节，
+# 在 P0/P1 修复落地前不随仓库分发。
+_audit_notes/
+_audit_*.xml
+# 审计报告全文：修复完成（M1）后随修复一起提交。
+# 仓库内只保留 docs/SECURITY_AUDIT_2026-12.md 的摘要与处置状态。
+docs/audit_2026-12-01/

@@ -5,22 +5,7 @@ import time
 import json
 from pathlib import Path
 
-import pytest
-
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
-
-
-def _dashboards_dir_writable() -> bool:
-    """探测仓库 dashboards/ 是否可写（受限 ACL 下不可写，属环境限制）。"""
-    probe = Path(__file__).resolve().parent.parent / 'dashboards'
-    try:
-        probe.mkdir(parents=True, exist_ok=True)
-        f = probe / '.write_probe'
-        f.write_text('x', encoding='utf-8')
-        f.unlink()
-        return True
-    except OSError:
-        return False
 
 
 class FakeConn:
@@ -264,11 +249,7 @@ def test_health_checker():
     print(f"  ✅ 报告生成")
 
 
-@pytest.mark.skipif(
-    not _dashboards_dir_writable(),
-    reason="环境限制：仓库 dashboards/ 目录不可写（受限 ACL）——"
-           "用例本身在正常用户下通过")
-def test_dashboard_generation():
+def test_dashboard_generation(tmp_path):
     """测试6: Grafana Dashboard"""
     print("\n【测试6】Grafana Dashboard")
     from lightdb.tools.dashboard import (
@@ -286,14 +267,15 @@ def test_dashboard_generation():
         assert len(d['panels']) >= 3
         print(f"  ✅ {name}: {len(d['panels'])} 面板")
 
-    # 生成文件
+    # 生成文件（写临时目录：绝不能覆盖仓库里手工维护的 dashboards/）
     from lightdb.tools.dashboard import generate_all
     import io, contextlib
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
-        generate_all()
+        generate_all(tmp_path)
     output = buf.getvalue()
     assert 'Dashboard' in output
+    assert (tmp_path / 'lightdb_overview.json').is_file()
     print(f"  ✅ 文件生成完毕")
 
 
