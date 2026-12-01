@@ -32,10 +32,21 @@
 
 ## 校验
 
+| 产物 | 大小 | SHA256 |
+|---|---|---|
+| `dist/installer/LightDB-Studio-Setup-4.0.1.exe` | 63,005,124 B | `53B3A98617B30BA55A8AA1D5A7C94911872A5F034E61C012915C5B93231C0D81` |
+| `dist/release/LightDB-Studio-4.0.1-win64.zip` | 87,809,696 B | `20D34BA54A8F9A65B7BC28B029DED888FF9E0FD81F54B289C68D4401E3167FF0` |
+
+本地复算：
+
 ```powershell
 Get-FileHash .\dist\installer\LightDB-Studio-Setup-4.0.1.exe -Algorithm SHA256
 Get-FileHash .\dist\release\LightDB-Studio-4.0.1-win64.zip -Algorithm SHA256
 ```
+
+哈希同时写入 `dist/release/SHA256SUMS` 与 `dist/release/release_manifest.json`
+（`dist/` 不入库）；可用 `python scripts/verify_release.py --release-dir dist/release --version 4.0.1 --no-authenticode` 复验。
+安装包**未签名**（Authenticode: NotSigned），SmartScreen 可能提示。
 
 ## 已知限制（节选）
 
