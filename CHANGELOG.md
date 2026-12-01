@@ -23,6 +23,11 @@
 
 - **持久性 P0**：显式 COMMIT 的写盘/`fsync` 失败不再被吞掉，客户端会收到错误；
   autocommit 语句的 COMMIT 失败同样上抛，并尽力写 ABORT 让恢复按 loser 处理（`f09939b`）。
+- **WAL 记录 CRC32**：每条记录带校验和；非尾部损坏抛 `WalCorruptionError` 并拒绝
+  启动（不再静默跳过导致已提交数据永久丢失）；掉电半写的尾部记录仍容忍；旧格式
+  （无 `crc`）兼容读取，显式 `LIGHTDB_WAL_TOLERATE_CORRUPTION=1` 可跳过。
+- **COMMIT 错误码**：写盘失败统一为 `1105/HY000`，不再把 OS errno（5/28）当 MySQL
+  错误码返回给客户端。
 - **CI 门禁**：增加用例数下限（1900）与 skip 比例上限（8%），取消 pytest 原始
   退出码放行；Qt 不可用导致 GUI 文件未收集时直接失败（`0e22ace`）。
 - **发布**：`v4.0.1` 打 tag、发布说明写入产物 SHA256、清理旧安装包（`5eb67b6`）。

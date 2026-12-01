@@ -31,6 +31,9 @@ import os
 import re
 import struct
 import threading
+import zlib
+
+from ..logger import logger
 
 # 合成 autocommit 事务号下界（必须与 storage/mvcc.py 的 ReadView 判定一致）。
 try:
@@ -124,17 +127,60 @@ class WALRecord:
         self.data = data
 
     def to_json(self):
-        return json.dumps({
+        obj = {
             'lsn': self.lsn,
             'txn_id': self.txn_id,
             'type': self.type,
             'data': self.data,
-        }, ensure_ascii=False, default=str)
+        }
+        obj['crc'] = _record_crc(obj)
+        return json.dumps(obj, ensure_ascii=False, default=str)
 
     @classmethod
     def from_json(cls, line):
         o = json.loads(line)
-        return cls(o['lsn'], o['txn_id'], o['type'], o['data'])
+        expected = o.get('crc')
+        if expected is not None and str(expected) != _record_crc(o):
+            raise ValueError(
+                f'WAL CRC 校验失败（lsn={o.get("lsn")!r}）')
+        return cls(o['lsn'], o['txn_id'], o['type'], o.get('data') or {})
+
+
+#: 兼容不可序列化 data 的 CRC 计算（与 to_json 使用同一 dump 参数）
+def _record_crc(obj: dict) -> str:
+    payload = {
+        'lsn': obj.get('lsn'),
+        'txn_id': obj.get('txn_id'),
+        'type': obj.get('type'),
+        'data': obj.get('data'),
+    }
+    text = json.dumps(payload, ensure_ascii=False, default=str)
+    return f'{zlib.crc32(text.encode("utf-8")) & 0xFFFFFFFF:08x}'
+
+
+def tolerate_corruption() -> bool:
+    """显式逃生口：允许跳过损坏的 WAL 记录（默认关闭，绝不静默跳过）。"""
+    raw = str(os.environ.get('LIGHTDB_WAL_TOLERATE_CORRUPTION', '') or '')
+    return raw.strip().lower() in ('1', 'true', 'yes', 'on')
+
+
+class WalCorruptionError(Exception):
+    """WAL 非尾部记录损坏：拒绝启动，避免静默丢失已提交数据。
+
+    2026-12-01 审计 P1：此前无 CRC、解析失败的行被静默跳过，且恢复仍会
+    退休 WAL，导致中段损坏 = 已提交事务永久消失。现在记录带 CRC32；
+    只有**最后一行**（掉电半写）允许丢弃，其余损坏一律显式报错。
+    """
+
+    def __init__(self, path: str, problems):
+        self.path = str(path)
+        self.problems = list(problems or [])
+        first = self.problems[0] if self.problems else ''
+        super().__init__(
+            f'WAL 损坏: {self.path}（{len(self.problems)} 处）；'
+            f'为避免静默丢失已提交数据，拒绝启动。请先备份数据目录并'
+            f'从备份恢复；确需跳过可设置 LIGHTDB_WAL_TOLERATE_CORRUPTION=1'
+            f'（不推荐）。首个问题: {first}')
 
 
 def _env_int(name, default):
@@ -214,19 +260,56 @@ class WAL:
 
     @staticmethod
     def _read_file_records(path: str):
+        """读一个 WAL 文件的记录；损坏按"尾部可容、其余显式报错"处理。
+
+        2026-12-01 审计 P1：此前 `except Exception: continue` 会静默跳过任何
+        坏行，恢复照常退休 WAL —— 中段损坏 = 已提交事务永久丢失。
+        现在：只有**最后一条非空行**（掉电半写）允许丢弃；其余损坏抛
+        :class:`WalCorruptionError`，除非显式设置逃生口环境变量。
+        """
         out = []
         try:
-            with open(path, 'r', encoding='utf-8') as f:
-                for line in f:
-                    line = line.strip()
-                    if not line:
-                        continue
-                    try:
-                        out.append(WALRecord.from_json(line))
-                    except Exception:
-                        continue
+            with open(path, 'rb') as f:
+                raw_lines = f.read().splitlines()
         except FileNotFoundError:
             return out
+        except OSError:
+            return out
+        # 损坏可能落在多字节字符中间：按 replace 解码，让后续 JSON/CRC
+        # 校验把它识别为"损坏记录"，而不是让 UnicodeDecodeError 冒泡。
+        lines = [b.decode('utf-8', errors='replace') for b in raw_lines]
+
+        last_idx = -1
+        for idx, raw in enumerate(lines):
+            if raw.strip():
+                last_idx = idx
+
+        problems = []
+        for idx, raw in enumerate(lines):
+            line = raw.strip()
+            if not line:
+                continue
+            try:
+                rec = WALRecord.from_json(line)
+            except Exception as e:                # noqa: BLE001
+                if idx == last_idx:
+                    # 掉电半写：最后一行不完整是常态，丢弃该条
+                    # （它的事务会按 loser 处理，不会静默提交）。
+                    logger.warn(
+                        f'WAL 尾部记录不完整，已忽略: {path}:{idx + 1} ({e})')
+                    continue
+                problems.append(f'第 {idx + 1} 行: {e}')
+                continue
+            out.append(rec)
+
+        if problems:
+            if tolerate_corruption():
+                logger.error(
+                    f'WAL 损坏但已显式设置 LIGHTDB_WAL_TOLERATE_CORRUPTION=1，'
+                    f'跳过 {len(problems)} 条坏记录: {path}；'
+                    f'首个问题: {problems[0]}')
+                return out
+            raise WalCorruptionError(path, problems)
         return out
 
     def _load_existing_segments(self):

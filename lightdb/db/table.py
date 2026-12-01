@@ -127,7 +127,7 @@ from ..storage.buffer_pool import BufferPool
 from ..storage.btree import BTree
 from ..storage.freelist import FreePageRegistry
 from ..storage.pgscan import scan_pages, prev_of, xmin_xmax
-from ..storage.wal import WAL, is_implicit_commit_tid
+from ..storage.wal import WAL, WalCorruptionError, is_implicit_commit_tid
 from .errors import CommitFailedError
 from ..storage.lock_manager import (
     LockManager, LockType, DeadlockError)
@@ -3592,6 +3592,9 @@ class Table:
         """
         try:
             committed_ops, loser_ops = self.wal.analyze()
+        except WalCorruptionError:
+            # 2026-12-01 审计 P1：损坏不允许"跳过恢复"（那会静默丢已提交行）
+            raise
         except Exception as e:
             logger.warn(f"WAL 分析失败，跳过恢复 {self.name}: {e}")
             return 0

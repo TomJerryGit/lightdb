@@ -19,21 +19,25 @@
 | 1 | 显式 COMMIT 的 fsync 失败（EIO） | `fsync_error()` 替换 `wal._FSYNC` | 客户端收到 `1105`；重启后该事务不可见 | `test_commit_fsync_eio_reports_error_and_rolls_back` |
 | 2 | COMMIT 记录写失败（ENOSPC） | `wal_log_error()` 替换 `WAL.log` | 客户端收到错误；重启后不可见 | `test_commit_wal_write_failure_reports_error` |
 | 3 | WAL 尾部半写（掉电 torn write） | `truncate_tail()` 截掉最后 12 字节 | 重开不崩溃；已提交行保留；`integrity_scan` 一致；还能继续写 | `test_torn_wal_tail_is_tolerated` |
-| 4 | WAL 中段损坏 | `flip_byte()` 破坏第一条记录 | **已知缺口**：无 CRC 时会被静默跳过（xfail 记录） | `test_mid_wal_corruption_does_not_lose_committed_rows` |
+| 4 | WAL 非尾部损坏 | `flip_byte()` 破坏第一条记录 | **拒绝启动**（`WalCorruptionError`），不静默跳过 | `test_mid_wal_corruption_refuses_startup` |
 | 5 | 行锁等待超时 | `short_lock_timeout(0.2)` | 返回错误（含"锁"字样）、3 秒内返回、事务可回滚 | `test_lock_timeout_surfaces_error` |
+| 6 | 旧格式 WAL（无 crc 字段） | 删除记录中的 crc | 兼容读取，不因升级拒绝启动 | `test_legacy_wal_without_crc_is_accepted` |
+| 7 | 显式逃生口 | `LIGHTDB_WAL_TOLERATE_CORRUPTION=1` | 跳过损坏记录并记 ERROR（默认不允许） | `test_corruption_tolerated_only_with_explicit_env` |
 
 补充：COMMIT 失败的**客户端语义**（子进程崩溃 + 重启断言）在
 [`tests/test_commit_failure_semantics.py`](../tests/test_commit_failure_semantics.py) 单独覆盖。
 
 ## 已知缺口（不伪装通过）
 
-1. **WAL 无 CRC/魔数**：非尾部损坏会被解析器静默跳过，可能导致已提交事务丢失。
-   用 `xfail(strict=False)` 记录；修复（加 CRC + 损坏报错）后该用例会转为 xpass。
-2. **autocommit 多条 DML 无语句级原子性**：中途行锁超时后，前面的行可能已经提交。
+1. **autocommit 多条 DML 无语句级原子性**：中途行锁超时后，前面的行可能已经提交。
    当前只保证"错误被显式返回"，不保证整条语句回滚。修复需要语句级物理 undo
    （路线图列为 P1 后续项）。
-3. **fsync 失败后的物理回滚是尽力而为**：`abort()` 自身也可能因磁盘故障失败，
+2. **fsync 失败后的物理回滚是尽力而为**：`abort()` 自身也可能因磁盘故障失败，
    此时只保证客户端收到错误、事务在恢复时被判 loser。
+
+> **已修复（2026-12-01）**：WAL 记录现在带 CRC32，非尾部损坏抛
+> `WalCorruptionError` 并**拒绝启动**（不再静默跳过）；掉电造成的尾部半写仍然
+> 容忍；旧格式（无 `crc` 字段）继续兼容读取。
 
 ## 运行
 

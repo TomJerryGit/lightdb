@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Dict, List
 
 from ..logger import logger
+from ..storage.wal import WalCorruptionError
 from ..storage.txn import TxnManager
 from ..storage.lock_manager import LockManager
 from ..storage.mvcc import MVCCManager
@@ -648,6 +649,9 @@ class Database:
                                     (vinfo.get('columns') or [])],
                     }
             self._pending_ddl = meta.get('pending_ddl')
+        except WalCorruptionError:
+            # WAL 损坏必须让启动失败（不能吞掉后带着残缺表继续跑）
+            raise
         except Exception as e:
             logger.error(f"加载元数据失败: {e}")
 
@@ -656,6 +660,8 @@ class Database:
         for tbl in list(self.tables.values()):
             try:
                 total += tbl.recover_from_wal()
+            except WalCorruptionError:
+                raise
             except Exception as e:
                 logger.warn(f"恢复 {tbl.name} 失败: {e}")
         if total:

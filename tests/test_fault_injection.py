@@ -5,10 +5,13 @@
 语义**，这里验证**故障类型覆盖**（fsync/写/半写/损坏/锁超时）。
 
 已知缺口（用 xfail 记录，不伪装通过）：
-* WAL 无 CRC/魔数，中段损坏会被静默跳过（审计 P1）；
 * autocommit 多条 DML 没有语句级原子性（审计 P1，单行锁超时后前几行可能已提交）。
+
+WAL 中段损坏已有 CRC 保护：非尾部损坏会拒绝启动（见
+`test_mid_wal_corruption_refuses_startup`）。
 """
 import os
+import re
 import subprocess
 import sys
 import textwrap
@@ -138,22 +141,54 @@ def test_torn_wal_tail_is_tolerated(tmp_path):
         db.shutdown()
 
 
-# ==================== 4. WAL 中段损坏（已知缺口） ====================
+# ==================== 4. WAL 中段损坏：拒绝启动 ====================
 
-@pytest.mark.xfail(
-    strict=False,
-    reason='已知：WAL 无 CRC/魔数，非尾部损坏被静默跳过（审计 P1，待修复）')
-def test_mid_wal_corruption_does_not_lose_committed_rows(tmp_path):
+def test_mid_wal_corruption_refuses_startup(tmp_path):
+    """非尾部损坏必须显式拒绝启动，不能静默跳过（审计 P1 已用 CRC 修复）。"""
+    from lightdb.storage.wal import WalCorruptionError
+
     _crash_insert(tmp_path, rows=2)
     wals = [p for p in wal_files(tmp_path / 'data')
             if p.name.startswith('t.')]
     wal = max(wals, key=lambda p: p.stat().st_size)
-    flip_byte(wal, 8)                      # 破坏第一条记录
+    flip_byte(wal, 8)                      # 破坏第一条记录（非尾部）
+
+    with pytest.raises(WalCorruptionError):
+        _make_db(tmp_path)
+
+
+def test_legacy_wal_without_crc_is_accepted(tmp_path):
+    """升级兼容：没有 crc 字段的旧 WAL 记录仍可读（不因升级而拒绝启动）。"""
+    _crash_insert(tmp_path, rows=2)
+    wals = [p for p in wal_files(tmp_path / 'data')
+            if p.name.startswith('t.')]
+    wal = max(wals, key=lambda p: p.stat().st_size)
+    text = wal.read_text(encoding='utf-8')
+    legacy = re.sub(r',\s*"crc":\s*"[0-9a-f]{8}"', '', text)
+    assert legacy != text
+    wal.write_text(legacy, encoding='utf-8')
 
     db, ex = _make_db(tmp_path)
     try:
         count = ex.execute_sql('SELECT COUNT(*) FROM t', {})['rows'][0][0]
-        assert count == 2, f'中段损坏后已提交行丢失: {count}'
+        assert count == 2, f'旧格式 WAL 未被接受: count={count}'
+    finally:
+        db.shutdown()
+
+
+def test_corruption_tolerated_only_with_explicit_env(tmp_path, monkeypatch):
+    """逃生口：显式设置 env 才跳过损坏记录（默认拒绝启动）。"""
+    _crash_insert(tmp_path, rows=2)
+    wals = [p for p in wal_files(tmp_path / 'data')
+            if p.name.startswith('t.')]
+    wal = max(wals, key=lambda p: p.stat().st_size)
+    flip_byte(wal, 8)
+    monkeypatch.setenv('LIGHTDB_WAL_TOLERATE_CORRUPTION', '1')
+
+    db, ex = _make_db(tmp_path)
+    try:
+        count = ex.execute_sql('SELECT COUNT(*) FROM t', {})['rows'][0][0]
+        assert 0 <= count <= 2
     finally:
         db.shutdown()
 
