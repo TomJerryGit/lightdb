@@ -190,6 +190,17 @@
         {"kind": "grep", "path": "docs/SECURITY_BASELINE.md", "pattern": "require_secure_transport"}
       ],
       "ci": true
+    },
+    {
+      "id": "C-18",
+      "claim": "登录加固：失败锁定 / 用户名枚举 / 协议包长上限",
+      "source": "lightdb/net/login_guard.py",
+      "checks": [
+        {"kind": "file", "path": "tests/test_login_hardening.py"},
+        {"kind": "grep", "path": "lightdb/net/server.py", "pattern": "login_guard"},
+        {"kind": "grep", "path": "docs/SECURITY_BASELINE.md", "pattern": "登录失败锁定"}
+      ],
+      "ci": true
     }
   ]
 }

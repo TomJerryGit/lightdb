@@ -8,6 +8,7 @@ LightDB MySQL 兼容服务器（修复版）
 - SHOW STATUS / SHOW VARIABLES / SHOW PROCESSLIST / KILL
 - 查询语句识别更严谨
 """
+import hashlib
 import math
 import json
 import os
@@ -28,6 +29,10 @@ from ..logger import logger
 # 实现（db/database.py），避免三条路径各编一套元数据。
 from ..db.database import describe_columns
 from . import mysql_protocol as mp
+from .login_guard import LoginGuard
+
+#: 不存在的用户也做一次等价哈希运算，避免用响应时间枚举用户名
+_DUMMY_AUTH_HASH = hashlib.sha1(b'lightdb-dummy-auth').digest()
 # ★ 生产可观测性（task-70）：真实运行期指标 + 内嵌 /metrics 端点
 from .observability import ServerRuntimeMetrics
 from .metrics_server import maybe_start_metrics
@@ -183,6 +188,7 @@ class MySQLHandler(socketserver.BaseRequestHandler):
 
         self.seq = 0
         self.user = None
+        self._login_key = None
         # 未指定库时为 None（`SELECT DATABASE()` 因此返回 SQL NULL）。
         # 旧实现默认 `"default"`，把"没选库"伪装成"选了 default"。
         self.database = None
@@ -239,12 +245,37 @@ class MySQLHandler(socketserver.BaseRequestHandler):
             data += chunk
         return data
 
+    def _max_packet_bytes(self) -> int:
+        """单包上限：`LIGHTDB_MAX_PACKET` > 配置 `max_allowed_packet` > 16MB。"""
+        try:
+            limit = int(os.environ.get('LIGHTDB_MAX_PACKET', '') or 0)
+        except (TypeError, ValueError):
+            limit = 0
+        if limit <= 0:
+            try:
+                limit = int(getattr(self.server.config, 'max_allowed_packet', 0)
+                            or 0)
+            except (TypeError, ValueError):
+                limit = 0
+        return limit if limit > 0 else 16 * 1024 * 1024
+
     def _read_packet(self):
         header = self._recv_exact(4)
         if not header:
             return None
         length = struct.unpack('<I', header[:3] + b'\x00')[0]
         self.seq = (header[3] + 1) & 0xff
+        limit = self._max_packet_bytes()
+        if length > limit:
+            # 2026-12-01 P2：协议包长上限，避免超大包拖垮内存/连接
+            self._send_packet(mp.make_err_packet(
+                1153, '08S01',
+                f'Got a packet bigger than max_allowed_packet bytes '
+                f'({limit})'))
+            logger.warn(
+                f"拒绝超大协议包: length={length} > {limit} "
+                f"(sid={self.server_id})")
+            return None
         if length == 0:
             return b''
         return self._recv_exact(length)
@@ -319,12 +350,30 @@ class MySQLHandler(socketserver.BaseRequestHandler):
             self.session['host'] = '%'
 
         # 用户校验
+        # 登录失败锁定（P2）：同一 user+ip 在窗口内失败过多 → 暂时拒绝。
+        # 放在用户查询之前，锁定期间连"用户是否存在"都不再判断。
+        self._login_key = (str(self.user or ''), str(self.client_address[0]))
+        guard = getattr(self.server, 'login_guard', None)
+        if guard is not None:
+            remaining = guard.check(self._login_key)
+            if remaining > 0:
+                return self._auth_failure(
+                    1045, '28000',
+                    f"Access denied for user '{self.user}'@"
+                    f"'{self.client_address[0]}' "
+                    f"(login temporarily locked, retry in "
+                    f"{int(remaining) + 1}s)")
+
         user_info = self.db.users.get(self.user)
         if not user_info:
+            # 2026-12-01 P2：不暴露"用户是否存在"——报文与口令错误一致，
+            # 并做一次等价哈希运算，避免响应时间差异被用来枚举用户名。
+            mp.mysql_native_password(
+                resp.auth_response, self.auth_seed, _DUMMY_AUTH_HASH)
             return self._auth_failure(
                 1045, "28000",
                 f"Access denied for user '{self.user}'@"
-                f"'{self.client_address[0]}'")
+                f"'{self.client_address[0]}' (using password: YES)")
 
         # 密码校验
         stored_hash = b''
@@ -399,6 +448,8 @@ class MySQLHandler(socketserver.BaseRequestHandler):
                 f"拒绝明文连接（require_secure_transport=ON）: "
                 f"user={self.user} sid={self.server_id}")
             return False
+        if guard is not None:
+            guard.success(self._login_key)
         self._send_packet(self._ok_packet())
         logger.info(
             f"用户 {self.user} 从 {self.client_address[0]} "
@@ -411,6 +462,11 @@ class MySQLHandler(socketserver.BaseRequestHandler):
         延迟只发生在失败路径（`LOGIN_FAILURE_DELAY`），正确登录的耗时
         完全不变；日志里带来源 IP，方便发现口令扫描。
         """
+        guard = getattr(self.server, 'login_guard', None)
+        if guard is not None and getattr(self, '_login_key', None):
+            # 已处于锁定中的拒绝不再累加（否则锁到期后立刻又被锁）
+            if guard.check(self._login_key) <= 0:
+                guard.failure(self._login_key)
         self._send_packet(mp.make_err_packet(code, sql_state, message))
         try:
             # ★ task-70：失败计数（真实登录失败次数，不含准入拒绝）
@@ -2901,6 +2957,8 @@ class MySQLServer(socketserver.ThreadingTCPServer):
         #: 2026-12-01 审计：要求所有连接必须 TLS（MySQL require_secure_transport）
         self.require_secure_transport = bool(
             getattr(config, 'require_secure_transport', False))
+        #: 登录失败锁定（按 user+ip 计数；多进程下每 worker 一份近似生效）
+        self.login_guard = LoginGuard.from_env()
 
         # ★ task-70：真实运行期指标（连接/QPS/错误码/慢查询由执行器侧采集）
         self.runtime_metrics = ServerRuntimeMetrics()

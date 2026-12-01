@@ -45,6 +45,9 @@
 - **强制客户端 TLS**：`require_secure_transport`（`LIGHTDB_REQUIRE_SECURE_TRANSPORT=1`）
   开启后，未使用 TLS 的客户端在认证后收到 3159；`security_check.py` 校验
   "强制 TLS 但未启用 ssl_enabled" 为 FAIL。
+- **登录加固**：失败锁定（`LoginGuard`，默认 5 次/300s → 锁 60s，多进程近似）；
+  不存在的用户与口令错误报文一致（`using password: YES`）并做等时哈希；
+  单包上限（`LIGHTDB_MAX_PACKET`，默认 16MB，超限回 1153）。
 - **CI 门禁**：增加用例数下限（1900）与 skip 比例上限（8%），取消 pytest 原始
   退出码放行；Qt 不可用导致 GUI 文件未收集时直接失败（`0e22ace`）。
 - **发布**：`v4.0.1` 打 tag、发布说明写入产物 SHA256、清理旧安装包（`5eb67b6`）。

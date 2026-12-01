@@ -70,6 +70,8 @@ LightDB 的定位是**单机、本地优先、单人/小团队**的 MySQL 兼容
 | IP 白名单 | 关闭；启用后 fail-closed | 对外暴露时应启用 | `python scripts/security_check.py` |
 | TLS | 关闭 | 对外暴露必须启用；启用时证书缺失即启动失败 | 同上（`tls.cert`） |
 | 强制 TLS | 关闭（`require_secure_transport=false`） | 开启后明文连接在认证后返回 3159；需同时 `ssl_enabled=true` | `security_check.py`（`tls.required`）、`tests/test_wire_ssl.py` |
+| 登录失败锁定 | 5 次/300s 窗口 → 锁 60s（`LIGHTDB_LOGIN_MAX_FAILURES` 等） | 多进程下每 worker 独立计数（近似）；0 可关闭 | `tests/test_login_hardening.py` |
+| 单包上限 | 16MB（`LIGHTDB_MAX_PACKET` / 配置 `max_allowed_packet`，超限回 1153） | 不做 16MB 分包拼接 | 同上（`test_oversized_packet_is_rejected`） |
 | Web 监听 | `127.0.0.1` | 对外需显式 `--host` + 反代/TLS | `web/start.py` |
 | Web JWT 密钥 | env > `~/.lightdb_studio/web_secret`(0600) > 进程随机 | 不硬编码 | `tests/test_web_security.py` |
 | Web 用户 | `LIGHTDB_WEB_USERS` / `--admin-password` / 自动随机 admin 文件 | 不内置默认账号 | 同上 |
@@ -151,12 +153,12 @@ python -m lightdb.main --version
 | 复制通道默认明文、从库 DDL 以内部身份执行 | 中 | 已支持 TLS + 主库证书校验（`LIGHTDB_REPLICA_TLS*`）与 `REQUIRE_TLS` 强制；**默认未启用** | 复制只在受信网络；按 §4 启用 TLS；高安全场景用双向 TLS（客户端证书） |
 | WAL / `_meta.json` 损坏导致数据不可恢复 | 中 | 已加 CRC32 与损坏拒绝启动（不再静默跳过/降级） | 坚持定期备份 + 恢复演练；检测不是备份 |
 | binlog 掉电丢尾部导致从库缺行 | 中 | 显式 COMMIT 已强制 binlog fsync；autocommit 档仍可能丢尾部 | 复制只用于受信网络/非关键场景；从库定期校验行数 |
-| 安装包未签名（Authenticode: NotSigned） | 中 | 已知 | 用发布说明中的 SHA256 校验；从官方渠道下载 |
-| 更新链无签名锚点（哈希与包同源、允许 http） | 中 | 未修复 | 手动更新；校验哈希并以独立渠道核对 |
+| 安装包未签名（Authenticode: NotSigned） | 中 | **已接受**（不实施签名：无证书/资金） | 用发布说明 SHA256 校验；只从官方渠道下载 |
+| 更新链无签名锚点（哈希与包同源、允许 http） | 中 | **已接受**（不实施签名锚点） | 手动更新；哈希以独立渠道核对；不把自动更新指向不可信源 |
 | 多进程端到端准入/鉴权用例在受限沙箱被跳过 | 中 | 代码已修，**验证未闭环** | 必须在 CI runner 跑 `tests/test_multiproc_security_e2e.py` 与 `test_authz_matrix.py::test_multiproc_authz_matrix` |
-| 引擎无失败登录锁定（`ConnectionLimiter` 未接线） | 中 | 未修复 | 防火墙限速；强口令；不要暴露 MySQL 端口 |
-| 登录报文可区分用户不存在/口令错误 | 低 | 未修复 | 统一错误提示在代理层处理 |
-| 协议包长度无上限、无 16MB 分包 | 低 | 未修复 | 仅在受信网络暴露 |
+| 登录失败锁定 | 中 | 已实现 `LoginGuard`（默认 5 次/300s → 锁 60s）；多进程每 worker 独立计数（近似） | 强口令 + 防火墙限速；单进程/连接池下精确 |
+| 登录报文/时序可枚举用户名 | 低 | 已统一报文（均带 `using password: YES`）并做等时哈希 | 保持 `_auth_failure` 固定延迟 |
+| 协议包长无上限、无 16MB 分包 | 低 | 已加单包上限（默认 16MB，超限 1153）；仍不做 16MB 分包拼接 | 受信网络使用；按需调小 `LIGHTDB_MAX_PACKET` |
 | 审计日志可能记录 DCL 口令原文 | 低 | 未修复 | 限制审计日志读取权限；定期清理 |
 | `root.password` 在 Windows 上非严格 0600 | 低 | 已知 | 使用专用服务账号 + 目录 ACL |
 | 单进程 TLS 可被客户端降级、`@@have_ssl` 恒 DISABLED | 低 | 已支持 `require_secure_transport` 拒绝明文（3159）；`@@have_ssl` 仍未如实上报 | 对外暴露时开启强制 TLS；客户端按 `SHOW STATUS LIKE 'Ssl_cipher'` 自检 |

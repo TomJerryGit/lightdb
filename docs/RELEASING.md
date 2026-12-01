@@ -143,6 +143,13 @@ python scripts/make_release_manifest.py --version <version> --channel stable `
 - 签名可选：无证书时脚本提示 SmartScreen 风险并跳过；有证书时用 `signtool`
   SHA256 + 时间戳并 `Get-AuthenticodeSignature` 校验。
 
+**签名决策（2026-12-01，审计 P1 处置）**：项目当前**没有**代码签名证书预算，
+因此安装包保持未签名；这不是"已验证"，而是**已接受风险**：
+
+- 发布说明必须列出产物 SHA256（`scripts/check_docs.py` 校验其存在）；
+- 安装包不通过自动更新通道分发；更新由用户手动下载并自行核对哈希；
+- 若将来获得证书，用 `--cert`/`SIGN_CERT` 走 §4b 的签名分支即可，无需改测试。
+
 ## 4c. 一条命令发布（推荐）
 
 前置：工作区干净，且当前 HEAD 上有 `v<version>` tag（否则脚本拒绝）。

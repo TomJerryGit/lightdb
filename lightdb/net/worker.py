@@ -562,6 +562,11 @@ def _handle_connection(worker_id: int, conn, addr, ctx: dict):
             # ssl_enabled=True 的配置被静默忽略（TLS 永不协商）。
             self.ssl_enabled = bool(
                 (c.get('config') or {}).get('ssl_enabled'))
+            # 2026-12-01 P2：worker 进程内也要有强制 TLS / 登录锁定状态
+            self.require_secure_transport = bool(
+                (c.get('config') or {}).get('require_secure_transport'))
+            from .login_guard import LoginGuard
+            self.login_guard = LoginGuard.from_env()
 
     class _ConfigAdapter:
         """把 dict 适配为带属性的 Config 对象"""
