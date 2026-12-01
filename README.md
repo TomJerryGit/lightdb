@@ -7,17 +7,31 @@
 [![Version](https://img.shields.io/badge/version-4.0.0-blue.svg)]()
 [![Status](https://img.shields.io/badge/status-beta-orange.svg)]()
 
-> 📦 **4.0.0 发布材料**：[CHANGELOG](docs/CHANGELOG.md) ·
-> [RELEASE_NOTES](docs/RELEASE_NOTES_4.0.0.md) ·
+> 📦 **4.0.0 发布材料**：[CHANGELOG](CHANGELOG.md) ·
+> [RELEASE_NOTES](docs/RELEASE_NOTES_4.0.1.md) ·
 > [路线图完成项/backlog](docs/review/04_ROADMAP.md) ·
 > 安装包 `dist/installer/LightDB-Studio-Setup-4.0.0.exe`
 > （未签名，SHA256 见发布说明）。
 > 下方"当前实测状态"各节写于 2026-10-19 审计基线，最新交付与实测以
 > CHANGELOG/发布说明为准。
 
+## 当前状态（2026-12-01，v4.0.1）
+
+- **定位**：免费、轻量、本地优先的 MySQL 兼容数据库 + Studio/Web 管理工具；
+  明确限制见 [LIMITS](docs/LIMITS.md) 与 [POSITIONING](docs/POSITIONING.md)。
+- **持久性**：6 场景崩溃矩阵 **18/18 PASS**；显式 COMMIT fsync，autocommit
+  掉电可丢尾部（[DURABILITY_MATRIX](docs/DURABILITY_MATRIX.md)）。
+- **备份自动化**：每日备份+校验+保留、每周恢复演练；计划任务已实机验证
+  （[BACKUP_AUTOMATION](docs/BACKUP_AUTOMATION.md)）。
+- **客户端**：pymysql / SQLAlchemy / mysql-connector / **JDBC Connector/J** 通过；
+  Navicat 10 人工验收（[CLIENT_COMPATIBILITY](docs/CLIENT_COMPATIBILITY.md)）。
+- **CI**：1871 tests / 0 failed + benchmark + GUI perf + packaging（自托管 runner）。
+- **发布**：4.0.1 安装包/便携 zip（未签名，SHA256 见发布说明）。
+
+
 ---
 
-## ⚠️ 当前实测状态（2026-10）
+## 历史审计基线（2026-10，仅作过程记录；**当前状态见上方章节**）
 
 > 本节是 2026-10 代码审计的**审计时**实测结论，**优先于下方所有功能与性能描述**。完整报告见 [docs/AUDIT_REPORT.md](docs/AUDIT_REPORT.md)，死代码清单见 [docs/DEAD_CODE.md](docs/DEAD_CODE.md)。其中若干 P0 缺陷已在同一次会话中修复，见本节末尾「本次会话已修复」。
 >

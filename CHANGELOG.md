@@ -1,5 +1,43 @@
 # Changelog
 
+## v4.0.1（2026-12-01）— 持久性 / 备份自动化 / 客户端兼容
+
+> 4.0.0 免费轻量版基础上的**修复与收尾版**：引擎修复崩溃一致性问题，
+> 备份/演练自动化落地，JDBC 与官方 MySQL 连接器打通。定位与限制不变
+> （见 docs/POSITIONING.md / docs/LIMITS.md）。
+
+### Fixed（引擎 / 协议）
+- **checkpoint 中断窗口恢复重复行**：数据页已落盘、BTree 根未落盘时被硬杀，
+  恢复后同一主键出现两份可见行（实测 350 vs distinct 200）。修复：redo 复用
+  堆内已落盘版本 + 有 redo 时按堆版本去重重建索引；新增确定性回归测试
+  tests/test_recovery_interrupted_checkpoint.py。
+- **认证 salt 改用可打印 ASCII**（与 MySQL create_random_string 一致），修复
+  JDBC 对非可打印 salt 算出错误 mysql_native_password 响应导致的 1045。
+- **SQL 前导注释**（/* ... */、--、#）可解析；服务端快速路径同样先剥注释。
+- **多变量 SELECT @@[session.]var AS alias**（文本 / PREPARE / EXECUTE 二进制结果集）。
+- **补齐 MySQL 标准 session 变量**（auto_increment_increment、net_*、
+  character_set_results 等），修复 Connector/J 连接初始化失败。
+- **metrics 405** 先 drain 请求体，修复 Windows 高负载下 RST(10053)。
+
+### Added（持久性 / 备份 / 客户端）
+- scripts/crash_matrix.py：6 类崩溃场景，18/18 PASS；文档 docs/DURABILITY_MATRIX.md。
+- scripts/backup_automation.py + scripts/install_backup_task.ps1：每日备份+校验+
+  保留 + 每周恢复演练；计划任务已实机注册并触发验证 PASS；docs/BACKUP_AUTOMATION.md。
+- scripts/client_matrix.py + scripts/jdbc_smoke.py：pymysql / SQLAlchemy /
+  mysql-connector-python / MySQL Connector/J(JDBC) 矩阵；Navicat 10 人工验收；
+  mysql CLI 5.0 记为已知不兼容。文档 docs/CLIENT_COMPATIBILITY.md。
+- 产品文档：POSITIONING / LIMITS / RELEASE_TEMPLATE / BACKUP_RESTORE_GUIDE /
+  UPGRADE_ROLLBACK_GUIDE / CLEAN_VM_TEST；干净安装验收 PASS（15/15）。
+
+### CI
+- 自托管 CI 全绿：**1871 tests / 0 failed / 47 skipped** + benchmark +
+  GUI perf + packaging。
+- Qt 被外部 pip 改坏时：整套件前复查/有界修复 + 收集期跳过 GUI 测试。
+
+### Known limitations
+- 见 docs/LIMITS.md：单机、≤20GB、≤10 并发写、无 HA/在线 DDL、安装包未签名。
+
+
 本项目从 2026-10-19 的全面分析与 P0/P1 修复进入"可交付化"阶段。版本号单一来源为
 `lightdb/__init__.py::__version__`（见 `pyproject.toml` 的 `dynamic.version`）。
 
