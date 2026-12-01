@@ -152,6 +152,22 @@ class MasterServer:
             'exec_queue': self.exec_queue,
         }
 
+        # 连接准入（IP 白名单 / 连接上限）：2026-12-01 审计 P1-1.1。
+        # 多进程下 accept 发生在 Worker（reuseport）或 Master 交接后由
+        # Worker 处理，所以闸门建在 Worker、计数状态在 Master 创建并共享。
+        self._admission_state = None
+        try:
+            from .admission import build_shared_state
+            self._admission_state = build_shared_state(self.config)
+            self.shared_state['admission'] = self._admission_state
+            if self._admission_state.get('total') is None:
+                logger.warn(
+                    '多进程连接准入：共享计数不可用，将退回每 Worker 计数')
+            logger.info('  多进程连接准入：已下沉到 Worker（握手前执行）')
+        except Exception as e:                    # pragma: no cover - 防御
+            logger.warn(f'初始化多进程连接准入失败: {e}')
+            self.shared_state['admission'] = None
+
     # ==================== 执行服务 ====================
 
     def _start_exec_service(self):
@@ -206,6 +222,15 @@ class MasterServer:
         if kind == 'execute':
             parsed, session = payload
             return self.executor.execute(parsed, session)
+        # 2026-12-01 审计 P1-1.2：Worker 的内置命令（SHOW PROCESSLIST /
+        # KILL / SHOW TABLES / DESC / COM_FIELD_LIST …）需要权限判定，
+        # 由 Worker 转发到这里，复用同一个 Executor.check_access。
+        if kind == 'check_access':
+            session, priv, database, table = payload
+            return self.executor.check_access(
+                session, priv, database=database, table=table)
+        if kind == 'is_admin':
+            return bool(self.executor.is_admin_session(payload))
         raise ValueError(f'未知的请求类型: {kind}')
 
     def _snapshot(self) -> Dict:
@@ -421,6 +446,16 @@ class MasterServer:
             self.mgr.close_all()
         except Exception:
             pass
+
+        # 4.5 关闭连接准入的 Manager（共享单 IP 计数）
+        state = getattr(self, '_admission_state', None) or {}
+        manager = state.get('manager')
+        if manager is not None:
+            try:
+                manager.shutdown()
+            except Exception:
+                pass
+            state['manager'] = None
 
         # 5. 关闭队列
         for q in (list(self.conn_queues) + list(self.resp_queues)

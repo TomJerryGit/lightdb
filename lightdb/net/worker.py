@@ -124,6 +124,41 @@ class RemoteExecutor:
                     'message': str(result)[:200]}
         return result
 
+    # ---------- 权限：转发给 Master 执行器（唯一真相源） ----------
+    #
+    # 2026-12-01 审计 P1-1.2：worker 此前没有 check_access / is_admin_session，
+    # server 的 `_access_error_packet` 缺失时 return None（放行）、
+    # `_session_is_admin` 缺失时 return True（管理员）——多进程下任意登录
+    # 用户可 SHOW PROCESSLIST 看他人 SQL、KILL 他人连接、枚举全库元数据。
+    # 这里把两项检查通过 RPC 交给 Master 的执行器，不复制权限逻辑。
+
+    @staticmethod
+    def _session_scalars(session):
+        if not isinstance(session, dict):
+            return {}
+        return {key: session.get(key)
+                for key in ('user', 'host', 'database')
+                if key in session}
+
+    def check_access(self, session, priv, database=None, table=None):
+        payload = (self._session_scalars(session), priv, database, table)
+        try:
+            ok, err = self.rpc.call('check_access', payload, timeout=15.0)
+        except RPCError as e:
+            return {'code': 1044, 'sqlstate': '42000',
+                    'message': f'Access denied (master unavailable: {e})'}
+        if ok:
+            return err
+        return {'code': 1044, 'sqlstate': '42000', 'message': 'Access denied'}
+
+    def is_admin_session(self, session) -> bool:
+        try:
+            ok, value = self.rpc.call(
+                'is_admin', self._session_scalars(session), timeout=15.0)
+        except RPCError:
+            return False
+        return bool(ok and value)
+
 
 class RemoteTable:
     """表结构的最小投影（供 handler 读取 .cols）"""
@@ -255,6 +290,15 @@ def worker_main(worker_id: int, config: dict,
 
         stats_hub = _open_stats_hub(shared_state)
 
+        # 连接准入（多进程）：2026-12-01 审计 P1-1.1。闸门在 Worker 的
+        # 每个连接线程里、握手之前执行；计数状态由 Master 创建并共享。
+        try:
+            from .admission import gate_from_shared_state
+            admission = gate_from_shared_state(shared_state)
+        except Exception as e:                    # pragma: no cover - 防御
+            logger.warn(f"[Worker-{worker_id}] 构造准入闸门失败: {e}")
+            admission = None
+
         ctx = {
             'config': config,
             'db': remote_db,
@@ -262,6 +306,7 @@ def worker_main(worker_id: int, config: dict,
             'stats_hub': stats_hub,
             'rpc': rpc,
             'data_dir': data_dir,
+            'admission': admission,
         }
 
         # 上报就绪（Master 的 WorkerPool 依赖这个信号）
@@ -468,8 +513,19 @@ def _count_connection(stats_hub, worker_id: int):
 # ==================== 连接处理 ====================
 
 def _handle_connection(worker_id: int, conn, addr, ctx: dict):
-    """处理单个连接"""
+    """处理单个连接（先过准入闸门，再握手）"""
     from .server import MySQLHandler
+
+    gate = ctx.get('admission')
+    if gate is not None:
+        reject = gate.try_admit(conn, addr)
+        if reject is not None:
+            _send_admission_reject(conn, reject)
+            try:
+                conn.close()
+            except Exception:
+                pass
+            return
 
     class _FakeRequest:
         """模拟 socketserver 的 request 接口"""
@@ -502,7 +558,10 @@ def _handle_connection(worker_id: int, conn, addr, ctx: dict):
             self.query_cache = None
             self.pool = None
             self.ssl_mgr = None
-            self.ssl_enabled = False
+            # 2026-12-01 审计 P1-1.1：此前硬编码 False，多进程下
+            # ssl_enabled=True 的配置被静默忽略（TLS 永不协商）。
+            self.ssl_enabled = bool(
+                (c.get('config') or {}).get('ssl_enabled'))
 
     class _ConfigAdapter:
         """把 dict 适配为带属性的 Config 对象"""
@@ -539,7 +598,26 @@ def _handle_connection(worker_id: int, conn, addr, ctx: dict):
                 pass
 
     finally:
+        if gate is not None:
+            try:
+                gate.release(conn)
+            except Exception:                     # pragma: no cover - 防御
+                pass
         try:
             conn.close()
         except Exception:
             pass
+
+
+def _send_admission_reject(conn, reject):
+    """握手前回 MySQL ERR 包并关闭（与服务端首包可以是 ERR 一致）。"""
+    try:
+        code, sqlstate, message = reject
+    except Exception:                             # pragma: no cover - 防御
+        code, sqlstate, message = 1040, '08004', 'Too many connections'
+    try:
+        from . import mysql_protocol as mp
+        conn.sendall(mp.build_packet(
+            mp.make_err_packet(code, sqlstate, str(message)), 0))
+    except Exception:                             # pragma: no cover - 对端已断
+        pass

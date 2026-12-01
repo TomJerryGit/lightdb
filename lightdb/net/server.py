@@ -696,9 +696,13 @@ class MySQLHandler(socketserver.BaseRequestHandler):
         """
         check = getattr(self.executor, 'check_access', None)
         if not callable(check) or not isinstance(self.session, dict):
-            # 没有权限模型的执行器（多进程 worker 的 RemoteExecutor）
-            # 不做本地判断：真正的鉴权在 Master 侧执行器上完成。
-            return None
+            # 2026-12-01 审计 P1-1.2：此前这里 return None（放行），多进程
+            # worker 的 RemoteExecutor 没有本地权限模型，于是内置命令
+            # （SHOW PROCESSLIST / KILL / SHOW TABLES / DESC / COM_FIELD_LIST）
+            # 对任意登录用户开放。现在 RemoteExecutor 已把 check_access
+            # 转发给 Master；仍然缺失时**按拒绝处理**（fail-closed）。
+            logger.warn('执行器没有权限模型，内置命令按拒绝处理')
+            return mp.make_err_packet(1044, '42000', 'Access denied')
         try:
             err = check(self.session, priv, database=database, table=table)
         except Exception as e:                # pragma: no cover - 防御
@@ -715,7 +719,10 @@ class MySQLHandler(socketserver.BaseRequestHandler):
         """当前连接是否管理员（root / 全局 ALL）"""
         fn = getattr(self.executor, 'is_admin_session', None)
         if not callable(fn):
-            return True
+            # 2026-12-01 审计 P1-1.2：此前 return True（默认管理员），
+            # 多进程 worker 上等于把 KILL/PROCESSLIST 全开。fail-closed。
+            logger.warn('执行器没有 is_admin_session，按非管理员处理')
+            return False
         try:
             return bool(fn(self.session))
         except Exception:                     # pragma: no cover - 防御
