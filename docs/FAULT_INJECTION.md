@@ -23,6 +23,8 @@
 | 5 | 行锁等待超时 | `short_lock_timeout(0.2)` | 返回错误（含"锁"字样）、3 秒内返回、事务可回滚 | `test_lock_timeout_surfaces_error` |
 | 6 | 旧格式 WAL（无 crc 字段） | 删除记录中的 crc | 兼容读取，不因升级拒绝启动 | `test_legacy_wal_without_crc_is_accepted` |
 | 7 | 显式逃生口 | `LIGHTDB_WAL_TOLERATE_CORRUPTION=1` | 跳过损坏记录并记 ERROR（默认不允许） | `test_corruption_tolerated_only_with_explicit_env` |
+| 8 | 元数据 fsync 失败（EIO） | `meta_fsync_error()` 替换 `database._FSYNC` | `save_meta` 抛错；旧 `_meta.json` 不变；重启仍能见表 | `test_save_meta_failure_keeps_previous_meta` |
+| 9 | `_meta.json` 损坏 | 写入半截 JSON | 拒绝启动（`MetaCorruptionError`）；仅 `LIGHTDB_META_TOLERATE_CORRUPTION=1` 可跳过 | `test_corrupted_meta_refuses_startup` |
 
 补充：COMMIT 失败的**客户端语义**（子进程崩溃 + 重启断言）在
 [`tests/test_commit_failure_semantics.py`](../tests/test_commit_failure_semantics.py) 单独覆盖。

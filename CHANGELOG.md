@@ -31,6 +31,10 @@
 - **显式 COMMIT 强制 binlog fsync**：`Database.commit` 在 strict 模式下对 binlog 组
   提交 `sync=True`，保证"WAL 已 fsync 的提交在 binlog 里也持久"（此前默认不 fsync，
   掉电后主库有数据、从库永久缺行）；语句级 autocommit 仍与 WAL 档位一致（不 fsync）。
+- **`_meta.json` 持久性**：写临时文件 → flush + fsync → 原子替换 → 目录 fsync
+  （Windows 跳过）；fsync 失败保留旧元数据并报错；`_meta.json` 损坏默认拒绝启动
+  （`MetaCorruptionError`），仅 `LIGHTDB_META_TOLERATE_CORRUPTION=1` 可显式跳过，
+  避免下一次 `save_meta` 把空状态覆盖回去造成"整库表消失"。
 - **CI 门禁**：增加用例数下限（1900）与 skip 比例上限（8%），取消 pytest 原始
   退出码放行；Qt 不可用导致 GUI 文件未收集时直接失败（`0e22ace`）。
 - **发布**：`v4.0.1` 打 tag、发布说明写入产物 SHA256、清理旧安装包（`5eb67b6`）。

@@ -52,6 +52,23 @@ class CommitFailedError(Exception):
         return str(self)
 
 
+class MetaCorruptionError(Exception):
+    """`_meta.json` 无法解析/读取：拒绝启动，避免"整库表消失"的静默降级。
+
+    2026-12-01 审计 P1：此前 `_load` 捕获异常后只记日志并按空库继续，
+    下一次 `save_meta` 会把空状态原子覆盖回去，原表文件变成孤儿。
+    """
+
+    def __init__(self, path: str, reason: str):
+        self.path = str(path)
+        self.reason = str(reason)
+        super().__init__(
+            f'元数据损坏: {self.path}（{self.reason}）。'
+            f'为避免"整库表消失"的静默降级，拒绝启动；请从备份恢复 '
+            f'_meta.json，或显式设置 LIGHTDB_META_TOLERATE_CORRUPTION=1 '
+            f'跳过（不推荐）。')
+
+
 class ForeignKeyViolation(ValueError):
     """外键约束违规（写入/父表删除/父键更新）
 

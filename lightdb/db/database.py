@@ -35,7 +35,31 @@ from ..storage.txn import TxnManager
 from ..storage.lock_manager import LockManager
 from ..storage.mvcc import MVCCManager
 from .errors import (CommitFailedError, DdlError, ForeignKeyViolation,
-                     LegacyBTreeFormatError)
+                     LegacyBTreeFormatError, MetaCorruptionError)
+
+#: fsync 接缝：仅供故障注入测试替换（默认 os.fsync）
+_FSYNC = os.fsync
+
+
+def _tolerate_meta_corruption() -> bool:
+    raw = str(os.environ.get('LIGHTDB_META_TOLERATE_CORRUPTION', '') or '')
+    return raw.strip().lower() in ('1', 'true', 'yes', 'on')
+
+
+def _fsync_dir(path) -> None:
+    """尽力 fsync 目录项（Windows 不支持打开目录，直接跳过）。"""
+    if os.name == 'nt':
+        return
+    try:
+        fd = os.open(str(path), os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        _FSYNC(fd)
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
 from .table import Table, coerce
 
 
@@ -652,6 +676,15 @@ class Database:
         except WalCorruptionError:
             # WAL 损坏必须让启动失败（不能吞掉后带着残缺表继续跑）
             raise
+        except json.JSONDecodeError as e:
+            # 2026-12-01 审计 P1：元数据损坏此前被吞成"空库"，下次 save_meta
+            # 会把空状态覆盖回去，原表文件成为孤儿。默认拒绝启动。
+            if _tolerate_meta_corruption():
+                logger.error(
+                    f'_meta.json 损坏但已显式允许跳过（'
+                    f'LIGHTDB_META_TOLERATE_CORRUPTION=1）: {p}: {e}')
+                return
+            raise MetaCorruptionError(str(p), f'JSON 解析失败: {e}') from e
         except Exception as e:
             logger.error(f"加载元数据失败: {e}")
 
@@ -716,9 +749,20 @@ class Database:
         }
         p = self._meta_path()
         tmp = p.with_suffix('.tmp')
-        with open(tmp, 'w', encoding='utf-8') as f:
-            json.dump(meta, f, ensure_ascii=False, indent=2)
-        tmp.replace(p)
+        try:
+            with open(tmp, 'w', encoding='utf-8') as f:
+                json.dump(meta, f, ensure_ascii=False, indent=2)
+                f.flush()
+                _FSYNC(f.fileno())        # 元数据是"表是否存在"的唯一依据
+            os.replace(tmp, p)
+        except Exception as e:
+            logger.error(f"保存元数据失败: {e}")
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
+        _fsync_dir(p.parent)
 
     # ==================== 表管理 ====================
 

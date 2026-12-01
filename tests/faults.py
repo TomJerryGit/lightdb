@@ -67,6 +67,23 @@ def short_lock_timeout(seconds=0.2):
         LockManager.acquire = original
 
 
+@contextlib.contextmanager
+def meta_fsync_error(message='EIO (injected)'):
+    """让 `_meta.json` 的 fsync 抛 OSError（元数据持久化故障）。"""
+    from lightdb.db import database as dbmod
+
+    original = dbmod._FSYNC
+
+    def boom(fd):
+        raise OSError(5, message)
+
+    dbmod._FSYNC = boom
+    try:
+        yield
+    finally:
+        dbmod._FSYNC = original
+
+
 def wal_files(data_dir):
     """数据目录下所有 WAL 文件（含归档段）。"""
     root = Path(data_dir)
