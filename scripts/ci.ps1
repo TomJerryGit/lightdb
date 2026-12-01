@@ -48,7 +48,7 @@ if (-not $SkipTests) {
         python -m pytest tests -q -p no:cacheprovider --junitxml=pytest-results.xml
     }
     Step 'junit gate' {
-        python scripts/check_junit.py pytest-results.xml --min-tests 1900 --max-skip-ratio 0.08
+        python scripts/check_junit.py pytest-results.xml --min-tests 2000 --max-skip-ratio 0.08
     }
     Step 'benchmark gate' { python -m benchmarks.run --suite quick --gate }
 }

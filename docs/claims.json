@@ -16,11 +16,11 @@
     },
     {
       "id": "C-01",
-      "claim": "CI 门禁：0 failed + 用例数下限 1900 + skip ≤8%",
+      "claim": "CI 门禁：0 failed + 用例数下限 2000 + skip ≤8%",
       "source": "README.md:28",
       "marker": "C-01",
       "checks": [
-        {"kind": "grep", "path": "docs/CI_BASELINE.md", "pattern": "--min-tests 1900"},
+        {"kind": "grep", "path": "docs/CI_BASELINE.md", "pattern": "--min-tests 2000"},
         {"kind": "grep", "path": "docs/CI_BASELINE.md", "pattern": "0.08"},
         {"kind": "file", "path": "scripts/check_junit.py"}
       ],

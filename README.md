@@ -25,7 +25,7 @@
   （[BACKUP_AUTOMATION](docs/BACKUP_AUTOMATION.md)）。<!-- claim:C-12 -->
 - **客户端**：pymysql / SQLAlchemy / mysql-connector / **JDBC Connector/J** 通过；
   Navicat 10 手工试用（未系统验收；[CLIENT_COMPATIBILITY](docs/CLIENT_COMPATIBILITY.md)）。<!-- claim:C-03 -->
-- **CI 门禁**：0 failed + 用例数下限 1900 + skip ≤8% + benchmark + GUI perf + packaging
+- **CI 门禁**：0 failed + 用例数下限 2000 + skip ≤8% + benchmark + GUI perf + packaging
   （自托管 runner；基线见 [CI_BASELINE](docs/CI_BASELINE.md)）。<!-- claim:C-01 -->
 - **发布**：4.0.1 安装包/便携 zip（未签名，SHA256 见发布说明）。<!-- claim:C-05 -->
 

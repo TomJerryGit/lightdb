@@ -166,7 +166,7 @@ jobs:
           Write-Host "pytest raw exit code: $raw"
           try { Get-Content pytest-console.log -Tail 120 -ErrorAction SilentlyContinue } catch {}
           try {
-            python scripts/check_junit.py pytest-results.xml --min-tests 1900 --max-skip-ratio 0.08
+            python scripts/check_junit.py pytest-results.xml --min-tests 2000 --max-skip-ratio 0.08
             $gate = $LASTEXITCODE
           } catch {
             $gate = 1
