@@ -2449,23 +2449,42 @@ class Database:
                     logger.error(
                         f"binlog 提交失败后回滚事务 {tid} 失败: {e2}")
                 raise
-        for tbl in list(self.tables.values()):
-            try:
-                # 1) 写 COMMIT 并 fsync —— 掉电后靠它判定事务已提交
+        # ① 先为所有表写 COMMIT 记录并 fsync —— 这是真正的持久化点。
+        # 任何一次写/fsync 失败都必须回滚并上抛：2026-12-01 审计 P0，
+        # 这里以前只 logger.error 后继续（且外层还被 wal 吞一层），客户端
+        # 收到"提交成功"但崩溃后该事务被当作 loser 撤销，数据丢失。
+        tables = list(self.tables.values())
+        try:
+            for tbl in tables:
                 tbl.wal.commit(tid)
-                # 2) 再把脏页 / BTree 根落盘
+        except Exception as e:
+            logger.error(f"提交事务 {tid} 失败（COMMIT 落盘），回滚: {e}")
+            try:
+                self.abort(txn)
+            except Exception as e2:          # pragma: no cover - 防御
+                logger.error(f"COMMIT 失败后回滚事务 {tid} 也失败: {e2}")
+            raise
+
+        # ② COMMIT 已持久，刷脏页 / 丢 undo。此阶段失败**不回滚**
+        # （WAL 已判定提交，物理回滚会与恢复重放冲突），但必须让上层知道。
+        flush_error = None
+        for tbl in tables:
+            try:
                 tbl.flush()
-                # 3) 丢弃物理 undo 镜像
                 self.mvcc.purge_undo(tid)
             except Exception as e:
-                logger.error(f"提交 {tbl.name} 失败: {e}")
+                logger.error(f"提交 {tbl.name} 后落盘失败: {e}")
+                if flush_error is None:
+                    flush_error = e
         self.mvcc.release(tid, committed=True)
         self.lock_manager.release(tid)
-        for tbl in list(self.tables.values()):
+        for tbl in tables:
             tbl._read_views.pop(tid, None)
         if not strict:
             # 非 strict（排障模式）：WAL 已提交后再补 binlog，失败只告警
             self._binlog_commit_txn(tid)
+        if flush_error is not None:
+            raise flush_error
 
     def commit_statement(self, txn):
         """**语句级内部事务**的提交（autocommit 档持久性）
@@ -2502,14 +2521,22 @@ class Database:
                     logger.error(
                         f"binlog 提交失败后回滚语句事务 {tid} 失败: {e2}")
                 raise
-        for tbl in list(self.tables.values()):
-            try:
+        # 语句级 COMMIT：失败必须上抛。2026-12-01 审计 P0 —— 这里以前
+        # 只 logger.warn 后继续，客户端收到成功，崩溃后该行被 undo。
+        tables = list(self.tables.values())
+        try:
+            for tbl in tables:
                 tbl.wal.commit_autocommit(tid)
-            except Exception as e:
-                logger.warn(f"语句级 COMMIT 写入失败 {tbl.name}: {e}")
+        except Exception as e:
+            logger.error(f"语句级提交失败（txn {tid}），回滚: {e}")
+            try:
+                self.abort(txn)
+            except Exception as e2:          # pragma: no cover - 防御
+                logger.error(f"语句级提交失败后回滚 txn {tid} 也失败: {e2}")
+            raise
         self.mvcc.release(tid, committed=True)
         self.lock_manager.release(tid)
-        for tbl in list(self.tables.values()):
+        for tbl in tables:
             tbl._read_views.pop(tid, None)
         if not strict:
             # 语句级内部事务也是"已提交"：非 strict 模式补写 binlog

@@ -348,30 +348,28 @@ class WAL:
         """
         autocommit 语句的隐式提交记录：先把数据记录交给 OS，再追加
         COMMIT，全程不 fsync。
+
+        注意：这里的 `flush` 失败必须上抛（2026-12-01 审计 P0 的一部分）。
+        以前吞掉失败后照样返回成功，客户端以为已提交，崩溃恢复时该事务
+        却是 loser —— 已 ACK 的行静默消失。
         """
         with self.lock:
-            try:
-                self.f.flush()
-            except Exception:
-                pass
+            self.f.flush()
         self.log(txn_id, 'COMMIT', {}, sync=False)
 
     def abort(self, txn_id: int):
         self.log(txn_id, 'ABORT', {}, sync=True)
 
     def commit_autocommit(self, txn_id: int):
-        """语句级 autocommit 提交：数据 + COMMIT 都 flush 到 OS（不 fsync）"""
+        """语句级 autocommit 提交：数据 + COMMIT 都 flush 到 OS（不 fsync）
+
+        flush 失败同样上抛：写都没进 OS 缓冲，不能算"已提交"。
+        """
         with self.lock:
-            try:
-                self.f.flush()
-            except Exception:
-                pass
+            self.f.flush()
         self.log(txn_id, 'COMMIT', {}, sync=False)
         with self.lock:
-            try:
-                self.f.flush()
-            except Exception:
-                pass
+            self.f.flush()
 
     def flush_to_os(self):
         """
@@ -386,11 +384,14 @@ class WAL:
                 pass
 
     def _flush_locked(self):
-        try:
-            self.f.flush()
-            os.fsync(self.f.fileno())
-        except Exception:
-            pass
+        """刷缓冲并 fsync —— 失败必须上抛。
+
+        2026-12-01 审计 P0：这里曾经 `except Exception: pass`，导致显式
+        COMMIT 的 fsync 失败（ENOSPC / EIO / FlushFileBuffers 失败）被吞，
+        客户端仍收到"提交成功"，崩溃后数据丢失。持久化点不允许静默失败。
+        """
+        self.f.flush()
+        os.fsync(self.f.fileno())
 
     def flush(self):
         with self.lock:
@@ -472,7 +473,11 @@ class WAL:
                    if r.type in ('INSERT', 'UPDATE', 'DELETE')]
             if not ops:
                 continue
-            if is_implicit_commit_tid(tid):
+            # 合成 autocommit 事务号默认视为"隐式已提交"；但如果磁盘上已写了
+            # ABORT（提交落盘失败时 Table 尽力写入），必须按 loser 处理 ——
+            # 否则"客户端收到错误"的行仍会在重启后被重放（2026-12-01 审计）。
+            has_abort = any(r.type == 'ABORT' for r in recs)
+            if is_implicit_commit_tid(tid) and not has_abort:
                 committed_ops.extend(
                     (r.lsn, tid, r.type, r.data) for r in ops)
                 continue

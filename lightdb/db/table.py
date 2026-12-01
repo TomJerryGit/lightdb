@@ -1148,7 +1148,18 @@ class Table:
         try:
             self.wal.commit_async(tid)
         except Exception as e:
-            logger.warn(f"autocommit COMMIT 落盘失败: {e}")
+            # 不能静默：COMMIT 没落盘，崩溃后这行会被 undo。先尽力写一条
+            # ABORT（否则合成事务号会被 WAL.analyze 当成"隐式已提交"而重放），
+            # 再放锁/读视图，最后把错误抛给执行器，让客户端收到 error（审计 P0）。
+            # 已知限制（P1 follow-up）：autocommit 路径不压物理 undo，因此
+            # 同一进程内这条语句的内存改动无法回滚，只能保证"不 ACK"。
+            try:
+                self.wal.abort(tid)
+            except Exception:                # pragma: no cover - 盘已坏
+                pass
+            self.lock_manager.release(tid)
+            self._read_views.pop(tid, None)
+            raise RuntimeError(f"autocommit COMMIT 落盘失败: {e}") from e
         self.lock_manager.release(tid)
         self._read_views.pop(tid, None)
 
