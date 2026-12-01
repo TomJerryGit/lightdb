@@ -143,6 +143,37 @@ python scripts/make_release_manifest.py --version <version> --channel stable `
 - 签名可选：无证书时脚本提示 SmartScreen 风险并跳过；有证书时用 `signtool`
   SHA256 + 时间戳并 `Get-AuthenticodeSignature` 校验。
 
+## 4c. 一条命令发布（推荐）
+
+前置：工作区干净，且当前 HEAD 上有 `v<version>` tag（否则脚本拒绝）。
+
+```powershell
+# 完整：校验 → build_studio → 便携 zip → build_installer → manifest → verify(+SHA256SUMS)
+python scripts/release.py --version 4.0.1
+
+# 只重新组装/校验已有产物（不重新构建）
+python scripts/release.py --version 4.0.1 --skip-build
+
+# 只校验输入并打印计划（不构建、不写文件）
+python scripts/release.py --version 4.0.1 --dry-run
+```
+
+脚本把以下手工步骤固化为一步（任何一步失败即中止）：
+
+| 步骤 | 调用 |
+|---|---|
+| 版本一致性 | `lightdb/__init__.py::__version__ == --version` |
+| Git 状态 | `git status` 干净 + `git tag --points-at HEAD` 含 `v<version>` |
+| 桌面端构建 | `scripts/build_studio.py --version <v>`（含 `--smoke`） |
+| 便携 zip | `dist/release/LightDB-Studio-<v>-win64.zip`（内容在根） |
+| 安装包 | `scripts/build_installer.py --version <v>` |
+| 更新 manifest | `scripts/make_release_manifest.py`（base-url 默认 GitHub Releases） |
+| 发布校验 | `scripts/verify_release.py --write-sums`（生成 `SHA256SUMS`） |
+
+CI 中由 `.github/workflows/release.yml` 在 **tag push** 时执行同一条命令，并把
+`dist/release/*` 与安装包作为 workflow artifact 上传；GitHub Release 页面仍由
+维护者按 artifact 手工创建（自托管 runner 无 gh CLI 时也能工作）。
+
 ## 5. 打标签
 
 ```powershell

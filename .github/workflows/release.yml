@@ -1,0 +1,72 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '版本号（如 4.0.1；留空则取 tag）'
+        required: false
+      channel:
+        description: '发布通道'
+        required: false
+        default: stable
+        type: choice
+        options: [stable, beta, nightly]
+
+jobs:
+  release:
+    # 与 ci.yml 同一台自托管 Windows runner（PyInstaller / Inno Setup 已预装）
+    runs-on: [self-hosted, windows, lightdb-local]
+    timeout-minutes: 120
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - name: Checkout (full history for tags)
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Resolve version
+        id: v
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $v = '${{ inputs.version }}'
+          if (-not $v) { $v = '${{ github.ref_name }}'.TrimStart('v') }
+          if (-not $v) { throw 'no version: tag or workflow_dispatch input required' }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          Write-Host "release version: $v"
+
+      - name: Verify toolchain
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python -c "import PyInstaller, lightdb; print('pyinstaller', PyInstaller.__version__); print('lightdb', lightdb.__version__)"
+          if ($LASTEXITCODE -ne 0) { throw 'PyInstaller 或 lightdb 不可用' }
+
+      - name: One-command release (validate -> build -> manifest -> verify)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python scripts/release.py --version ${{ steps.v.outputs.version }} --channel ${{ inputs.channel || 'stable' }}
+          if ($LASTEXITCODE -ne 0) { throw "release.py 失败（exit $LASTEXITCODE）" }
+
+      - name: Show hashes
+        shell: powershell
+        run: |
+          Get-Content dist\release\SHA256SUMS
+          Get-AuthenticodeSignature dist\installer\LightDB-Studio-Setup-${{ steps.v.outputs.version }}.exe |
+            Select-Object Status
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: lightdb-release-${{ steps.v.outputs.version }}
+          path: |
+            dist/release/*
+            dist/installer/LightDB-Studio-Setup-*.exe
+          if-no-files-found: error
