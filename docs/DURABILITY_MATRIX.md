@@ -10,14 +10,28 @@
 |---|---|---|---|
 | 单行 autocommit（默认） | WAL `flush_to_os()`（行记录 + COMMIT 记录） | ✅ 已提交行不丢（OS 缓冲仍在） | ⚠️ 可能丢最后若干条（未 fsync） |
 | 多行 `INSERT ... VALUES (...),(...)` | 语句级 flush（不 fsync） | ✅ 语句全成或全无 | ⚠️ 同上 |
-| 显式 `BEGIN ... COMMIT` | `WAL.commit()` → **fsync** | ✅ 已提交不丢 | ✅ 已提交不丢 |
+| 显式 `BEGIN ... COMMIT` | `WAL.commit()` → **fsync**；binlog 组同时 fsync | ✅ 已提交不丢；失败返回错误（不再假成功） | ✅ 已提交不丢 |
 | `CHECKPOINT` / `VACUUM FULL` / 正常关闭 | 脏页 fsync → BTree 根 fsync → WAL 截断 | — | ✅ 已完成 checkpoint 的数据不丢 |
+| `_meta.json` 更新（建/删表、DDL） | 临时文件 flush + fsync → 原子替换 → 目录 fsync | ✅ | ✅ 元数据不丢 |
 
 依据：`lightdb/storage/wal.py`（`commit/commit_autocommit/flush_to_os/_flush_locked`）、
-`lightdb/db/table.py::_retire_wal/checkpoint`。
+`lightdb/db/table.py::_retire_wal/checkpoint`、`lightdb/db/database.py::save_meta`、
+`lightdb/replication/append_only_binlog.py`。
 
-**结论**：需要"掉电也不丢"的关键写入请使用显式事务（COMMIT 会 fsync）；
+**2026-12-01 审计后的强化**：
+
+- WAL 每条记录带 **CRC32**；非尾部损坏抛 `WalCorruptionError` 并**拒绝启动**，
+  掉电半写的尾部记录仍容忍；旧格式（无 crc）兼容读取。
+- 显式 COMMIT 的写/`fsync` 失败向客户端返回 **1105/HY000**，不再"提交成功但崩溃后丢失"。
+- 显式 COMMIT 强制 **binlog 组 fsync**（`sync=True`），保证"WAL 已 fsync 的提交在
+  binlog 里也持久"；语句级 autocommit 与 WAL 档位一致（不 fsync）。
+- `_meta.json` 损坏默认**拒绝启动**（`MetaCorruptionError`），避免被下一次
+  `save_meta` 覆盖成空、造成"整库表消失"。
+
+**结论**：需要"掉电也不丢"的关键写入请使用显式事务（COMMIT 会 fsync 且失败会报错）；
 autocommit 属于"进程崩溃不丢、掉电可能丢尾部"的档位（与文档一致，不夸大）。
+元数据与 WAL 都有损坏检测，但**检测不是备份**：仍需按
+[BACKUP_AUTOMATION](BACKUP_AUTOMATION.md) 定期备份与恢复演练。
 
 ## 2. 已覆盖场景与结果（2026-11-26，Windows 10 本机）
 

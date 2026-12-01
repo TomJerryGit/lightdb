@@ -145,6 +145,8 @@ python -m lightdb.main --version
 | 风险 | 级别 | 现状 | 缓解 |
 |---|---|---|---|
 | 复制通道无 TLS、从库不认证主库，DDL 以内部身份执行 | **高** | 未修复（规划中） | 只在受信网络使用复制；不要跨公网；从库仅接可信主库 |
+| WAL / `_meta.json` 损坏导致数据不可恢复 | 中 | 已加 CRC32 与损坏拒绝启动（不再静默跳过/降级） | 坚持定期备份 + 恢复演练；检测不是备份 |
+| binlog 掉电丢尾部导致从库缺行 | 中 | 显式 COMMIT 已强制 binlog fsync；autocommit 档仍可能丢尾部 | 复制只用于受信网络/非关键场景；从库定期校验行数 |
 | 安装包未签名（Authenticode: NotSigned） | 中 | 已知 | 用发布说明中的 SHA256 校验；从官方渠道下载 |
 | 更新链无签名锚点（哈希与包同源、允许 http） | 中 | 未修复 | 手动更新；校验哈希并以独立渠道核对 |
 | 多进程端到端准入/鉴权用例在受限沙箱被跳过 | 中 | 代码已修，**验证未闭环** | 必须在 CI runner 跑 `tests/test_multiproc_security_e2e.py` 与 `test_authz_matrix.py::test_multiproc_authz_matrix` |

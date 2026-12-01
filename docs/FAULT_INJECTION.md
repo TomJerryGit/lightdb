@@ -33,7 +33,7 @@
 
 1. **autocommit 多条 DML 无语句级原子性**：中途行锁超时后，前面的行可能已经提交。
    当前只保证"错误被显式返回"，不保证整条语句回滚。修复需要语句级物理 undo
-   （路线图列为 P1 后续项）。
+   ——实施计划见 [`design/STATEMENT_ATOMICITY_PLAN.md`](design/STATEMENT_ATOMICITY_PLAN.md)。
 2. **fsync 失败后的物理回滚是尽力而为**：`abort()` 自身也可能因磁盘故障失败，
    此时只保证客户端收到错误、事务在恢复时被判 loser。
 
