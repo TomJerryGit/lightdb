@@ -421,7 +421,9 @@ def test_verify_release_unsigned_warn_and_require_signed(tmp_path, monkeypatch):
                 'note': vr.SIGNING_NOTE}
 
     monkeypatch.setattr(vr, 'authenticode_status', fake_status)
-    ok = vr.verify_release(release_dir=rel, version=VERSION)
+    no_report = str(tmp_path / 'no-installer-report.json')
+    ok = vr.verify_release(release_dir=rel, version=VERSION,
+                           installer_report=no_report)
     assert ok['exit_code'] == 0                     # 未签名默认仅 WARN
     checks = {c['id']: c for c in ok['checks']}
     assert checks['authenticode_unsigned']['status'] == 'WARN'
@@ -429,6 +431,7 @@ def test_verify_release_unsigned_warn_and_require_signed(tmp_path, monkeypatch):
     assert ok['signed'] is False
 
     strict = vr.verify_release(release_dir=rel, version=VERSION,
+                               installer_report=no_report,
                                require_signed=True)
     assert strict['exit_code'] == 1
     checks2 = {c['id']: c for c in strict['checks']}
@@ -437,8 +440,10 @@ def test_verify_release_unsigned_warn_and_require_signed(tmp_path, monkeypatch):
 
 def test_verify_release_sha256sums(tmp_path):
     rel, _ = _make_release_dir(tmp_path)
+    no_report = str(tmp_path / 'no-installer-report.json')
     report = vr.verify_release(release_dir=rel, version=VERSION,
-                               check_authenticode=False, write_sums=True)
+                               check_authenticode=False, write_sums=True,
+                               installer_report=no_report)
     assert report['exit_code'] == 0
     assert (rel / 'SHA256SUMS').is_file()
     checks = {c['id']: c for c in report['checks']}
@@ -449,7 +454,8 @@ def test_verify_release_sha256sums(tmp_path):
         lines[0].replace(lines[0].split()[0], '0' * 64) + '\n',
         encoding='utf-8')
     bad = vr.verify_release(release_dir=rel, version=VERSION,
-                            check_authenticode=False)
+                            check_authenticode=False,
+                            installer_report=no_report)
     assert bad['exit_code'] == 1
 
 
@@ -511,12 +517,15 @@ def test_build_installer_cli_dry_run_and_bad_version(tmp_path, monkeypatch):
 def test_verify_release_cli_pass_and_fail(tmp_path):
     rel, _ = _make_release_dir(tmp_path)
     out = tmp_path / 'verify.json'
+    no_report = str(tmp_path / 'no-installer-report.json')
     assert vr.main(['--release-dir', str(rel), '--version', VERSION,
-                    '--no-authenticode', '--json', str(out),
+                    '--no-authenticode', '--installer-report', no_report,
+                    '--json', str(out),
                     '--quiet']) == 0
     assert json.loads(out.read_text(encoding='utf-8'))['summary']['passed']
     assert vr.main(['--release-dir', str(rel), '--version', '9.9.9',
-                    '--no-authenticode', '--quiet']) == 1
+                    '--no-authenticode', '--installer-report', no_report,
+                    '--quiet']) == 1
 
 
 # ==================== 真实环境：工具缺失时 skip 不假过 ====================

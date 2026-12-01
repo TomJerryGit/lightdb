@@ -13,9 +13,19 @@ import os
 from pathlib import Path
 import shutil
 import sys
+import tempfile
 import time
 
 import pytest
+
+# ==================== 测试隔离：不写真实用户主目录 ====================
+# 库代码（GUI 设置 / 报表 / benchmark / 查询历史）会写 ~/.lightdb_studio。
+# 受限环境/只读 HOME 下这是 PermissionError —— 2026-12-01 审计 R1-02 的
+# 27 条"环境性失败"根因。整个测试会话把 HOME/USERPROFILE 指到临时目录，
+# 由 sessionfinish 清理；用例里显式 monkeypatch HOME 仍然优先。
+_SESSION_HOME = tempfile.mkdtemp(prefix='lightdb_pytest_home_')
+os.environ['HOME'] = _SESSION_HOME
+os.environ['USERPROFILE'] = _SESSION_HOME
 
 # ==================== P0-A 安全修复的测试降级开关 ====================
 # 引擎默认部署不再有「root 空口令」：新库会生成随机口令、旧空口令库会在
@@ -345,6 +355,11 @@ import pytest as _pytest
 
 @_pytest.hookimpl(trylast=True)
 def pytest_sessionfinish(session, exitstatus):
+    # 清理为本会话重定向的 HOME（R1-02）
+    try:
+        shutil.rmtree(_SESSION_HOME, ignore_errors=True)
+    except Exception:
+        pass
     if _os.environ.get('LIGHTDB_PYTEST_HARD_EXIT') != '1':
         return
     try:

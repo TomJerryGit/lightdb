@@ -8,8 +8,18 @@ from pathlib import Path
 from typing import Dict
 
 
+#: 默认报告目录。**导入期不创建**（2026-12-01 审计 R1-02：此前在 import 时
+#: mkdir，受限 HOME 下仅 import 就 PermissionError）；测试可 monkeypatch 本变量。
 REPORT_DIR = Path.home() / '.lightdb_studio' / 'reports'
-REPORT_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def _report_dir() -> Path:
+    """返回报告目录；首次使用时才创建。"""
+    try:
+        REPORT_DIR.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass
+    return REPORT_DIR
 
 
 def generate_report(result: Dict, label: str) -> str:
@@ -108,7 +118,7 @@ def generate_report(result: Dict, label: str) -> str:
 
     # 写文件
     filename = f"benchmark_{label}_{int(time.time())}.md"
-    path = REPORT_DIR / filename
+    path = _report_dir() / filename
     with open(path, 'w', encoding='utf-8') as f:
         f.write('\n'.join(lines))
 
