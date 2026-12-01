@@ -102,3 +102,19 @@ schtasks /Create /TN LightDBBackup-Drill /XML D:\lightdb_backup\LightDBBackup-Dr
 已实测：生成的 XML 可被 `[xml]` 解析、StartBoundary 正确
 （`2026-11-30T02:00:00` / `03:00:00`）；包装命令 `run_backup.cmd` / `run_drill.cmd`
 直接执行 rc=0、备份+演练 PASS（日志 `logs\task-cmd.log`）。
+
+## 7. 实机安装与运行验证（2026-12-01）
+
+- 安装方式：普通 PowerShell 运行 install_backup_task.ps1；schtasks /Create
+  仍被系统拒绝（Access is denied），脚本自动回退 **Register-ScheduledTask**
+  并成功注册（说明该机策略允许 TaskScheduler 模块、不允许 schtasks 创建）。
+- 任务状态（schtasks /Query）：
+  - LightDBBackup-Daily 下次 2026/12/1 02:00，模式=就绪，登录=仅交互
+  - LightDBBackup-Drill 下次 2026/12/6 03:00，模式=就绪，登录=仅交互
+- 立即触发实测：
+  - schtasks /Run /TN LightDBBackup-Daily → 新备份
+    ull-20261201-082636（2 表/250 行/10 文件/47.2 KB，1.6s）→ 恢复自检
+    2 表行数/关键值/SHOW CREATE/自增/WAL=0 一致 → 日志 [done] backup ok
+  - schtasks /Run /TN LightDBBackup-Drill → [drill] PASS（恢复 3.45s，
+    自检一致）
+- 当前备份保留 5 份（keep 14），status.json ok=true。
