@@ -267,6 +267,17 @@
         {"kind": "grep", "path": "docs/SECURITY_BASELINE.md", "pattern": "按登录用户隔离"}
       ],
       "ci": true
+    },
+    {
+      "id": "C-25",
+      "claim": "root.password 权限自检（POSIX 0600 / Windows ACL）",
+      "source": "scripts/security_check.py",
+      "checks": [
+        {"kind": "grep", "path": "scripts/security_check.py", "pattern": "acl_problems"},
+        {"kind": "file", "path": "tests/test_security_acl.py"},
+        {"kind": "grep", "path": "docs/SECURITY_BASELINE.md", "pattern": "Windows ACL"}
+      ],
+      "ci": true
     }
   ]
 }

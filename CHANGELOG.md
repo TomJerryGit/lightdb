@@ -63,6 +63,9 @@
   `LIGHTDB_UPDATE_SHA256`，设置后下载必须与异源核对值完全一致。
 - **查询历史隔离**：历史条目新增 `owner`；Web `/api/v1/history` 非管理员只看
   自己的记录，管理员看全部；旧条目（无 owner）仅管理员可见。
+- **`root.password` 权限自检**：`security_check.py --data-dir` 检查口令文件权限
+  （POSIX 非 0600 → FAIL；Windows ACL 含 Everyone/Users/Authenticated Users →
+  FAIL；读不到 ACL → WARN）。
 - **CI 门禁**：增加用例数下限（1900）与 skip 比例上限（8%），取消 pytest 原始
   退出码放行；Qt 不可用导致 GUI 文件未收集时直接失败（`0e22ace`）。
 - **发布**：`v4.0.1` 打 tag、发布说明写入产物 SHA256、清理旧安装包（`5eb67b6`）。

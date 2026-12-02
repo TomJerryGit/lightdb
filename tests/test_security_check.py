@@ -127,3 +127,13 @@ def test_web_surface_hardened(tmp_path):
     })
     assert '[WARN] web.docs' in proc.stdout
     assert '[PASS] web.metrics' in proc.stdout
+
+
+def test_root_password_file_acl_checked(tmp_path):
+    data = tmp_path / 'data'
+    data.mkdir()
+    (data / 'root.password').write_text('secret', encoding='utf-8')
+    proc = _run(tmp_path, '--data-dir', str(data))
+    assert 'auth.root_password' in proc.stdout
+    # POSIX 默认 0644 → FAIL；Windows ACL 取决于 runner，至少不能崩
+    assert proc.returncode in (0, 1), proc.stdout

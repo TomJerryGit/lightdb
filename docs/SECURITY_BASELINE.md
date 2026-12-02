@@ -125,7 +125,8 @@ python -m lightdb.main --version
 
 ### 4.3 身份与权限
 
-- [ ] root 使用强口令，`root.password` 仅服务账号可读；
+- [ ] root 使用强口令，`root.password` 仅服务账号可读（POSIX 0600；Windows ACL
+  不含 Everyone/Users/Authenticated Users；`security_check.py` 会检查）；
 - [ ] 应用使用**最小权限账户**，不要用 root 连接；
 - [ ] Web 用户按角色分配（admin/developer/analyst/viewer）；
 - [ ] Web 连接配置中的库账户同样遵循最小权限。
@@ -167,7 +168,7 @@ python -m lightdb.main --version
 | 登录报文/时序可枚举用户名 | 低 | 已统一报文（均带 `using password: YES`）并做等时哈希 | 保持 `_auth_failure` 固定延迟 |
 | 协议包长无上限、无 16MB 分包 | 低 | 已加单包上限（默认 16MB，超限 1153）；仍不做 16MB 分包拼接 | 受信网络使用；按需调小 `LIGHTDB_MAX_PACKET` |
 | 审计日志可能记录 DCL 口令原文 | 低 | 已脱敏（文件与 `SHOW AUDIT LOG` 同源） | 仍需限制审计日志读取权限；`REPLACE '旧口令'` 等未覆盖语法不会自动脱敏 |
-| `root.password` 在 Windows 上非严格 0600 | 低 | 已知 | 使用专用服务账号 + 目录 ACL |
+| `root.password` 在 Windows 上非严格 0600 | 低 | 已自检：POSIX 非 0600 → FAIL；Windows ACL 含 Everyone/Users/Authenticated Users → FAIL（读不到 ACL → WARN） | 仍建议专用服务账号 + 目录 ACL；`security_check.py --data-dir` |
 | 客户端可主动降级为明文（TLS 可选） | 低 | 已支持 `require_secure_transport`（3159）；`@@have_ssl` 与 `Ssl_cipher/Ssl_version` 已如实上报 | 对外暴露时开启强制 TLS；客户端可查 `Ssl_cipher` 自检 |
 | Web `/history`、`/docs`、`/metrics` 暴露面 | 低 | `/history` 已按 JWT `sub` 隔离（管理员全量，旧条目仅管理员）；`/docs` 默认关闭；`/metrics` 可配 token | 非回环部署设置 metrics token；不要对不可信网络开放 |
 | 备份未加密 | 中 | 设计如此 | 依赖存储层加密与访问控制 |

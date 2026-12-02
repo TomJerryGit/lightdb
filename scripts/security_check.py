@@ -15,6 +15,8 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import stat
+import subprocess
 import sys
 from pathlib import Path
 
@@ -22,9 +24,60 @@ ROOT = Path(__file__).resolve().parent.parent
 _LOOPBACK = {'127.0.0.1', 'localhost', '::1', ''}
 _ENV_PREFIX = 'LIGHTDB_'
 
+#: Windows 上"宽泛主体"的 SID：Everyone / Users / Authenticated Users
+_BROAD_SIDS = ('S-1-1-0', 'S-1-5-32-545', 'S-1-5-11')
+_ACL_PERMS = ('(F)', '(M)', '(R)', '(W)', '(RX)')
+
 
 def _truthy(value) -> bool:
     return str(value or '').strip().lower() not in ('', '0', 'false', 'off', 'no')
+
+
+def acl_problems(text: str) -> list:
+    """从 `icacls /sid` 输出中找宽泛主体（Everyone/Users/Authenticated Users）。
+
+    单独成函数便于测试：不依赖真实 ACL，可直接喂合成输出。
+    """
+    problems = []
+    for line in str(text or '').splitlines():
+        if not any(sid in line for sid in _BROAD_SIDS):
+            continue
+        upper = line.upper()
+        if any(token in upper for token in _ACL_PERMS):
+            problems.append(line.strip())
+    return problems
+
+
+def check_password_file_acl(path: Path):
+    """返回 (status, message)：POSIX 查 0600；Windows 查 icacls 宽泛主体。"""
+    path = Path(path)
+    if os.name == 'nt':
+        try:
+            proc = subprocess.run(
+                ['icacls', str(path), '/sid'],
+                capture_output=True, text=True, timeout=10,
+                encoding='utf-8', errors='replace', check=False)
+        except (OSError, subprocess.SubprocessError) as exc:
+            return ('WARN',
+                    (f'root.password 存在；无法运行 icacls 校验 ACL（{exc}），'
+                     f'请人工确认仅服务账号可读'))
+        if proc.returncode != 0:
+            return ('WARN',
+                    (f'root.password 存在；icacls 读取失败'
+                     f'（{proc.returncode}），请人工确认 ACL'))
+        problems = acl_problems(proc.stdout)
+        if problems:
+            return ('FAIL',
+                    'root.password 对宽泛主体可读：' + '; '.join(problems[:3]))
+        return ('PASS',
+                'root.password 的 ACL 未见 Everyone/Users/Authenticated Users')
+    try:
+        mode = stat.S_IMODE(path.stat().st_mode)
+    except OSError as exc:
+        return ('WARN', f'root.password 存在但无法读取权限: {exc}')
+    if mode & 0o077:
+        return ('FAIL', f'root.password 权限过宽: {oct(mode)}（应为 600）')
+    return ('PASS', f'root.password 权限 {oct(mode)}（仅属主可读）')
 
 
 def _loopback(host: str) -> bool:
@@ -85,8 +138,9 @@ def run_checks(config, data_dir: Path | None, env=None) -> list:
     elif getattr(config, 'root_password', ''):
         add('auth.root_password', 'PASS', '已显式设置 root 口令（env/参数）')
     elif data_dir is not None and (Path(data_dir) / 'root.password').is_file():
-        add('auth.root_password', 'PASS',
-            '使用随机口令文件 <data_dir>/root.password')
+        status, message = check_password_file_acl(
+            Path(data_dir) / 'root.password')
+        add('auth.root_password', status, message)
     else:
         add('auth.root_password', 'WARN',
             '未发现 root.password（首次启动会生成；确认数据目录可写且妥善保管）')
