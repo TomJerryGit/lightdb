@@ -81,7 +81,8 @@
 - **默认只监听回环**（`lightdb/config.py`）：`host` 默认 `127.0.0.1`；对外提供服务必须显式指定
   `--host 0.0.0.0`（或 `LIGHTDB_HOST` / config.json），启动会打印网络暴露提示。
 - **连接限制真正生效**（`lightdb/net/server.py`）：`max_connections` / `max_conn_per_ip` 在握手前执行
-  （超限回 1040），`ip_whitelist_enabled` / `ip_whitelist` 同样在准入阶段拦截（1130）；失败登录加 0.5s 延迟。
+  （超限回 1040），`ip_whitelist_enabled` / `ip_whitelist` 同样在准入阶段拦截（1130）；失败登录加 0.5s 延迟，
+  同一 `(user, ip)` 窗口内失败过多会临时锁定（`LIGHTDB_LOGIN_MAX_FAILURES`，默认 5 次/300s → 锁 60s）。
 - **Web 版**（`web/`）：
   - JWT 密钥不再硬编码：`LIGHTDB_WEB_SECRET` > `~/.lightdb_studio/web_secret`（0600，自动生成）> 进程内随机；
   - 默认用户已删除：用 `LIGHTDB_WEB_USERS`（JSON）或 `--admin-password` / `LIGHTDB_WEB_ADMIN_PASSWORD` 配置；
@@ -91,6 +92,17 @@
   - 新增 `POST /api/v1/connections`（仅 admin）与 `web.start --connections-file`，Web 端可以真正配置连接并查库；
     `/connections/test` 仅 admin、支持 `LIGHTDB_WEB_ALLOWED_HOSTS` 白名单；`/metrics` 已真正挂载；
   - `web.start` 默认 `--host 127.0.0.1`。
+- **传输与账号加固（2026-12-01 审计）**：
+  - TLS 可选；`require_secure_transport`（`LIGHTDB_REQUIRE_SECURE_TRANSPORT=1`）拒绝明文客户端（3159）；
+    复制通道支持 TLS + 主库证书校验（`LIGHTDB_REPLICA_TLS*`），主库可 `LIGHTDB_REPLICA_REQUIRE_TLS=1` 防降级；
+  - 登录：失败锁定（见上）；不存在的用户与口令错误**报文一致**并做等时哈希；单包上限
+    `LIGHTDB_MAX_PACKET`（默认 16MB，超限 1153）；
+  - Web：`/docs`、`/redoc`、`/openapi.json` **默认关闭**（`LIGHTDB_WEB_DOCS=1` 开启）；
+    `/metrics` 支持 `LIGHTDB_WEB_METRICS_TOKEN`（Bearer / `X-Metrics-Token`）；
+    `/history` 非管理员只看自己的记录（admin 全量）；
+  - 审计与更新：审计日志 DCL 口令脱敏（`IDENTIFIED BY` / `SET PASSWORD` / `ALTER USER ... REPLACE` 等）；
+    更新检查默认仅 https，可用 `LIGHTDB_UPDATE_SHA256` 做异源校验和
+    （**未做签名**：无证书预算，属已接受风险，详见安全基线）。
 - **测试兼容**：`tests/conftest.py` 对既有 700+ 空口令用例显式设置降级 env（可审计的显式降级，
   不是把安全默认改回不安全）；新默认行为由 `tests/test_auth_defaults.py`（11 例）与
   `tests/test_web_security.py`（22 例）单独验证。
