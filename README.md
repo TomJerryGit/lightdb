@@ -9,6 +9,7 @@
 
 > 📦 **4.0.1 发布材料**：[CHANGELOG](CHANGELOG.md) ·
 > [RELEASE_NOTES](docs/RELEASE_NOTES_4.0.1.md) ·
+> [审计结项报告](docs/AUDIT_CLOSURE.md) ·
 > [路线图完成项/backlog](docs/review/04_ROADMAP.md) ·
 > 安装包 `dist/installer/LightDB-Studio-Setup-4.0.1.exe`
 > （未签名，SHA256 见发布说明）。
