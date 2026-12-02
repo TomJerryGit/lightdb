@@ -59,6 +59,17 @@ class MasterServer:
         if self.worker_count < 1:
             self.worker_count = 1
 
+        # 2026-12-02：多进程 TLS 由各 worker 自行加载证书；自动生成的证书
+        # 路径不会回写配置，因此必须显式提供 ssl_cert/ssl_key。
+        if self.config.get('ssl_enabled') and self.worker_count > 1:
+            cert = str(self.config.get('ssl_cert') or '')
+            key = str(self.config.get('ssl_key') or '')
+            if not cert or not key or not os.path.exists(cert) \
+                    or not os.path.exists(key):
+                logger.warn(
+                    '多进程 TLS 需要显式 ssl_cert/ssl_key：当前未配置或文件'
+                    '不存在，worker 不会协商 TLS（客户端会回退明文或握手失败）')
+
         # 共享内存目录：优先配置，否则放到数据目录下的 shm/
         self.shm_dir = self._resolve_shm_dir()
         self.mgr = SharedMemoryManager(

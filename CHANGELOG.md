@@ -67,6 +67,9 @@
 - **`root.password` 权限自检**：`security_check.py --data-dir` 检查口令文件权限
   （POSIX 非 0600 → FAIL；Windows ACL 含 Everyone/Users/Authenticated Users →
   FAIL；读不到 ACL → WARN）。
+- **多进程 TLS**：worker 从显式 `ssl_cert`/`ssl_key` 构建 `SSLContext`（此前
+  worker 无上下文，多进程下 TLS 实际不可用）；未配置/证书不可用时主进程启动
+  告警，提示多进程 TLS 的前提。
 - **CI 门禁**：增加用例数下限（1900）与 skip 比例上限（8%），取消 pytest 原始
   退出码放行；Qt 不可用导致 GUI 文件未收集时直接失败（`0e22ace`）。
 - **发布**：`v4.0.1` 打 tag、发布说明写入产物 SHA256、清理旧安装包（`5eb67b6`）。

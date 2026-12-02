@@ -278,6 +278,17 @@
         {"kind": "grep", "path": "docs/SECURITY_BASELINE.md", "pattern": "Windows ACL"}
       ],
       "ci": true
+    },
+    {
+      "id": "C-26",
+      "claim": "多进程 worker TLS 上下文（需显式证书）",
+      "source": "lightdb/net/worker.py",
+      "checks": [
+        {"kind": "grep", "path": "lightdb/net/worker.py", "pattern": "build_worker_ssl_context"},
+        {"kind": "file", "path": "tests/test_worker_tls.py"},
+        {"kind": "grep", "path": "docs/SECURITY_BASELINE.md", "pattern": "多进程 TLS"}
+      ],
+      "ci": true
     }
   ]
 }

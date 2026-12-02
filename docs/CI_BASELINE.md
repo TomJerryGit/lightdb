@@ -4,7 +4,7 @@
 
 | 项 | 值 | 位置 |
 |---|---|---|
-| 用例数下限 | `--min-tests 2000`（当前收集 **2088**） | `.github/workflows/ci.yml`、`scripts/ci.ps1` |
+| 用例数下限 | `--min-tests 2000`（当前收集 **2096**） | `.github/workflows/ci.yml`、`scripts/ci.ps1` |
 | skip 比例上限 | `--max-skip-ratio 0.08` | 同上 |
 | 结果真相 | JUnit XML（失败/错误 + 用例数 + skip 比例） | `scripts/check_junit.py` |
 | pytest 原始退出码 | 非 0 直接失败（不再降级为 warning） | `ci.yml` |
@@ -35,6 +35,7 @@ python -m pytest tests --collect-only -q -p no:cacheprovider | Select-Object -La
 | 审计基线（未修复时） | `32 failed / 1791 passed / 47 skipped` |
 | R0-01~R0-06 之后 | `30 failed / 1849 passed / 50 skipped`（失败均为环境性/非密闭） |
 | **R1-02 之后（分块全量）** | **`0 failed / 1946 passed / 48 skipped / 1 xfailed`** |
+| **2026-12-02 HEAD（分块全量，5 块）** | **`0 failed / 2045 passed / 50 skipped / 1 xfailed`**（2096 例） |
 
 R1-02 修复的三个根因：
 

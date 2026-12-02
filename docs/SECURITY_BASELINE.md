@@ -68,7 +68,7 @@ LightDB 的定位是**单机、本地优先、单人/小团队**的 MySQL 兼容
 | 空口令 | 关闭；`--allow-empty-password` 显式降级 | 仅本地演示 | 同上（FAIL 项） |
 | 连接上限 | `max_connections=100`、`max_conn_per_ip=20` | 单进程与多进程均生效（R0-03） | `tests/test_admission.py` |
 | IP 白名单 | 关闭；启用后 fail-closed | 对外暴露时应启用 | `python scripts/security_check.py` |
-| TLS | 关闭 | 对外暴露必须启用；启用时证书缺失即启动失败 | 同上（`tls.cert`） |
+| TLS | 关闭 | 对外暴露必须启用；启用时证书缺失即启动失败。**多进程 TLS 需显式 `ssl_cert`/`ssl_key`**（worker 自建上下文；自动生成证书仅单进程可用） | 同上（`tls.cert`） |
 | 强制 TLS | 关闭（`require_secure_transport=false`） | 开启后明文连接在认证后返回 3159；需同时 `ssl_enabled=true` | `security_check.py`（`tls.required`）、`tests/test_wire_ssl.py` |
 | 登录失败锁定 | 5 次/300s 窗口 → 锁 60s（`LIGHTDB_LOGIN_MAX_FAILURES` 等） | 多进程下每 worker 独立计数（近似）；0 可关闭 | `tests/test_login_hardening.py` |
 | 单包上限 | 16MB（`LIGHTDB_MAX_PACKET` / 配置 `max_allowed_packet`，超限回 1153） | 不做 16MB 分包拼接 | 同上（`test_oversized_packet_is_rejected`） |

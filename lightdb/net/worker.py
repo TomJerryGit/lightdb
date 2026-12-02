@@ -23,6 +23,30 @@ from typing import Optional
 from .listener import create_listener, HAS_REUSEPORT
 from ..logger import logger
 
+
+def build_worker_ssl_context(config: dict):
+    """多进程 worker 的 TLS 上下文（2026-12-02）。
+
+    多进程下 TLS 由各 worker 自行 wrap；自动生成的证书路径不会回写配置，
+    因此**必须显式配置** `ssl_cert`/`ssl_key`。证书不可用返回 None（由
+    主进程启动告警提示），不在 worker 内静默生成/猜测证书。
+    """
+    cfg = dict(config or {})
+    if not cfg.get('ssl_enabled'):
+        return None
+    cert = str(cfg.get('ssl_cert') or '')
+    key = str(cfg.get('ssl_key') or '')
+    if not cert or not key or not os.path.exists(cert) or not os.path.exists(key):
+        return None
+    try:
+        import ssl
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.load_cert_chain(certfile=cert, keyfile=key)
+        return ctx
+    except (OSError, ValueError) as exc:
+        logger.warn(f'worker TLS 证书加载失败（多进程不会协商 TLS）: {exc}')
+        return None
+
 IS_WINDOWS = sys.platform == 'win32'
 
 
@@ -562,6 +586,8 @@ def _handle_connection(worker_id: int, conn, addr, ctx: dict):
             # ssl_enabled=True 的配置被静默忽略（TLS 永不协商）。
             self.ssl_enabled = bool(
                 (c.get('config') or {}).get('ssl_enabled'))
+            self.ssl_context = build_worker_ssl_context(
+                c.get('config') or {})
             # 2026-12-01 P2：worker 进程内也要有强制 TLS / 登录锁定状态
             self.require_secure_transport = bool(
                 (c.get('config') or {}).get('require_secure_transport'))
