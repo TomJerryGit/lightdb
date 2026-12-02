@@ -94,3 +94,5 @@ python -m pytest tests/test_fault_injection.py tests/test_statement_atomicity.py
 python -m pytest tests -q -p no:cacheprovider --timeout=300 --junitxml=results.xml
 python scripts/check_junit.py results.xml --min-tests 2000 --max-skip-ratio 0.08
 ```
+
+> 逐项处置与证据见 [AUDIT_CLOSURE](AUDIT_CLOSURE.md)。
