@@ -4,10 +4,36 @@
 - 输出到文件 + 内存环形缓冲
 """
 import json
+import re
 import threading
 import time
 from collections import deque
 from pathlib import Path
+
+#: 口令/认证串脱敏（2026-12-01 审计 P2）。
+#: 只做"把秘密替换成 ***"，不改写 SQL 语义；识别不了的语法宁可保留原文
+#: （审计仍要可读），但下面几类 MySQL 账号管理语法必须覆盖。
+_SECRET_PATTERNS = (
+    # IDENTIFIED [WITH plugin] BY [PASSWORD] '...' / IDENTIFIED ... AS '...'
+    re.compile(
+        r"(?is)(\bIDENTIFIED\s+(?:WITH\s+\S+\s+)?"
+        r"(?:BY\s+(?:PASSWORD\s+)?|AS\s+))(['\"])((?:\\.|(?!\2).)*)\2"),
+    # SET PASSWORD [FOR user] = '...'
+    re.compile(
+        r"(?is)(\bSET\s+PASSWORD\s+(?:FOR\s+[^=]+?\s*)?=\s*)"
+        r"(['\"])((?:\\.|(?!\2).)*)\2"),
+    # PASSWORD('...') 函数
+    re.compile(
+        r"(?is)(\bPASSWORD\s*\(\s*)(['\"])((?:\\.|(?!\2).)*)\2(?=\s*\))"),
+)
+
+
+def mask_secrets(sql: str) -> str:
+    """把 DCL 语句里的口令/认证串替换成 `***`（幂等；不改变其它文本）。"""
+    text = str(sql or '')
+    for pattern in _SECRET_PATTERNS:
+        text = pattern.sub(lambda m: f"{m.group(1)}'***'", text)
+    return text
 
 
 class AuditLogger:
@@ -43,9 +69,9 @@ class AuditLogger:
             'ts': time.time(),
             'user': user,
             'cmd': cmd,
-            'sql': sql[:500],
+            'sql': mask_secrets(sql)[:500],
             'success': success,
-            'error': (error or '')[:200],
+            'error': mask_secrets(error or '')[:200],
             'elapsed_ms': round(elapsed * 1000, 3),
         }
 

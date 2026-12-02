@@ -312,13 +312,18 @@ class _AuditSink:
                error: str = '', elapsed: float = 0.0):
         if self.classify(cmd) > self.level:
             return
+        # 2026-12-01 审计 P2：DCL 口令/认证串不落盘（SHOW AUDIT LOG 同源）
+        try:
+            from ..security.audit import mask_secrets
+        except Exception:                        # pragma: no cover - 防御
+            mask_secrets = lambda value: value  # noqa: E731
         entry = {
             'ts': time.time(),
             'user': user,
             'cmd': cmd,
-            'sql': str(sql or '')[:500],
+            'sql': mask_secrets(str(sql or ''))[:500],
             'success': bool(success),
-            'error': str(error or '')[:200],
+            'error': mask_secrets(str(error or ''))[:200],
             'elapsed_ms': round(elapsed * 1000, 3),
         }
         with self._lock:
@@ -925,7 +930,8 @@ class Executor:
                 self._audit_fallback.append({
                     'ts': '', 'user': str((session or {}).get('user') or ''),
                     'cmd': str(parsed.get('command') or ''),
-                    'sql': str(parsed.get('source_sql') or ''),
+                    'sql': mask_secrets(
+                        str(parsed.get('source_sql') or '')),
                     'success': not (isinstance(result, dict)
                                     and result.get('type') == 'error'),
                     'elapsed': elapsed})

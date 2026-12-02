@@ -223,6 +223,17 @@
         {"kind": "grep", "path": "docs/SECURITY_BASELINE.md", "pattern": "Ssl_cipher"}
       ],
       "ci": true
+    },
+    {
+      "id": "C-21",
+      "claim": "审计日志 DCL 口令脱敏（文件与 SHOW AUDIT LOG 同源）",
+      "source": "lightdb/security/audit.py",
+      "checks": [
+        {"kind": "grep", "path": "lightdb/security/audit.py", "pattern": "mask_secrets"},
+        {"kind": "file", "path": "tests/test_audit_masking.py"},
+        {"kind": "grep", "path": "docs/SECURITY_BASELINE.md", "pattern": "已脱敏"}
+      ],
+      "ci": true
     }
   ]
 }

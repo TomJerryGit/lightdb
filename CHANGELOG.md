@@ -51,6 +51,9 @@
 - **TLS 状态如实上报**：`@@have_ssl` / `SHOW VARIABLES have_ssl` 在启用 TLS 时
   报 `YES`（不再恒 `DISABLED`）；`SHOW STATUS` 新增真实的 `Ssl_cipher` /
   `Ssl_version`（明文连接为空串）。
+- **审计日志口令脱敏**：`CREATE/ALTER USER ... IDENTIFIED BY`、`SET PASSWORD`、
+  `GRANT ... IDENTIFIED BY`、`PASSWORD('...')` 在落盘与 `SHOW AUDIT LOG` 中
+  均替换为 `***`；`AuditLogger` 与执行器 `_AuditSink` 两条路径一致。
 - **CI 门禁**：增加用例数下限（1900）与 skip 比例上限（8%），取消 pytest 原始
   退出码放行；Qt 不可用导致 GUI 文件未收集时直接失败（`0e22ace`）。
 - **发布**：`v4.0.1` 打 tag、发布说明写入产物 SHA256、清理旧安装包（`5eb67b6`）。

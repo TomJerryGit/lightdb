@@ -80,7 +80,7 @@ LightDB 的定位是**单机、本地优先、单人/小团队**的 MySQL 兼容
 | 慢查询可见性 | 非 admin 仅本人 | 防跨用户 SQL 泄露 | `tests/test_web_hardening.py` |
 | 复制状态文件 | 仅允许 `LIGHTDB_REPLICA_STATE` / `_DIR` | 防任意 JSON 读取 | 同上 |
 | metrics 拉取 | 显式 URL 必须命中 `LIGHTDB_WEB_ALLOWED_HOSTS` | 禁重定向/代理 | 同上 |
-| 审计日志 | 默认记录 DDL/DCL 等 | 注意 DCL 语句可能含口令（脱敏有限） | `lightdb/security/audit.py` |
+| 审计日志 | 默认记录 DDL/DCL 等 | DCL 口令已脱敏（`IDENTIFIED BY` / `SET PASSWORD` / `PASSWORD()` → `***`） | `lightdb/security/audit.py`、`tests/test_audit_masking.py` |
 
 ---
 
@@ -159,7 +159,7 @@ python -m lightdb.main --version
 | 登录失败锁定 | 中 | 已实现 `LoginGuard`（默认 5 次/300s → 锁 60s）；多进程每 worker 独立计数（近似） | 强口令 + 防火墙限速；单进程/连接池下精确 |
 | 登录报文/时序可枚举用户名 | 低 | 已统一报文（均带 `using password: YES`）并做等时哈希 | 保持 `_auth_failure` 固定延迟 |
 | 协议包长无上限、无 16MB 分包 | 低 | 已加单包上限（默认 16MB，超限 1153）；仍不做 16MB 分包拼接 | 受信网络使用；按需调小 `LIGHTDB_MAX_PACKET` |
-| 审计日志可能记录 DCL 口令原文 | 低 | 未修复 | 限制审计日志读取权限；定期清理 |
+| 审计日志可能记录 DCL 口令原文 | 低 | 已脱敏（文件与 `SHOW AUDIT LOG` 同源） | 仍需限制审计日志读取权限；`REPLACE '旧口令'` 等未覆盖语法不会自动脱敏 |
 | `root.password` 在 Windows 上非严格 0600 | 低 | 已知 | 使用专用服务账号 + 目录 ACL |
 | 客户端可主动降级为明文（TLS 可选） | 低 | 已支持 `require_secure_transport`（3159）；`@@have_ssl` 与 `Ssl_cipher/Ssl_version` 已如实上报 | 对外暴露时开启强制 TLS；客户端可查 `Ssl_cipher` 自检 |
 | Web `/history`、`/docs`、`/metrics` 的可见性 | 低 | `/docs`/`/metrics` 未鉴权；history 跨用户 | 反代层限制；不要对不可信网络开放 |
