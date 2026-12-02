@@ -28,6 +28,9 @@
 - 引擎：多进程准入（白名单/总量/每 IP）+ worker 内置命令鉴权；Web/网络错误 fail-closed。
 - 传输：`require_secure_transport`（3159 拒绝明文）；复制通道 TLS + 主库证书校验 + `REPLICA_REQUIRE_TLS`。
 - 认证：失败锁定（`LoginGuard`）、用户名枚举消除（统一报文 + 等时哈希）、单包上限（1153）。
+- Web 表面：`/docs` 默认关闭、`/metrics` 支持 Bearer token、`/history` 按用户隔离。
+- 发布链：更新检查仅 https + `LIGHTDB_UPDATE_SHA256` 异源校验和（未签名=已接受风险）。
+- 审计与文件：DCL 口令脱敏（含 `ALTER USER ... REPLACE`）；`root.password` POSIX/Windows ACL 自检。
 - 部署：`SECURITY_BASELINE`（威胁模型/默认值/清单/残余风险）+ `security_check.py`。
 
 ### 2.3 工程与发布
@@ -40,7 +43,7 @@
 - **工作流 YAML 修复**：`ci.yml` 的 step name 含未加引号冒号，导致整个 workflow 是
   "Invalid workflow file"（GitHub 上根本不触发）；已修复，并新增
   `scripts/check_workflows.py` + CI 步骤防回归。
-- 宣称治理：`docs/CLAIMS.md` + `claims.json` **24 条**，CI 双向校验 README 标记与证据文件。
+- 宣称治理：`docs/CLAIMS.md` + `claims.json` **25 条**，CI 双向校验 README 标记与证据文件。
 
 ## 3. 未闭环（必须如实说明）
 
