@@ -3,8 +3,12 @@
 设计原则（与本仓库其它模块一致）：
 - **不静默、不自动安装**：只检查 + 下载到临时目录 + 校验 SHA256，是否替换由用户
   手动执行（或发布脚本处理）；任何网络/格式/校验失败都抛 `UpdateError`。
-- **可离线测试**：manifest 与安装包都支持 `http(s)://`、`file://` 和本地路径，
+- **可离线测试**：manifest 与安装包都支持 `https://`、`file://` 和本地路径，
   测试不用连外网。
+- **传输收敛（2026-12-01）**：远程只允许 https；http 仅回环，或显式设置
+  `LIGHTDB_UPDATE_ALLOW_INSECURE=1`（内网排障）。哈希与安装包同源的问题**没有
+  签名**可根治，提供独立校验和 `LIGHTDB_UPDATE_SHA256`：设置后必须与下载包
+  完全一致（发布说明/独立渠道核对），否则拒绝。
 - **不落敏感信息**：manifest/下载 URL 不含凭据；日志由调用方决定。
 
 manifest 格式（schema=1）::
@@ -34,14 +38,54 @@ import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional, Union
+from urllib.parse import urlsplit
 
 MANIFEST_SCHEMA = 1
 DEFAULT_CHANNEL = 'stable'
 DEFAULT_PLATFORM = 'windows-x64'
 
+#: 2026-12-01 P2：远程更新默认只允许 https；回环地址或显式放行才允许 http。
+_ENV_ALLOW_INSECURE = 'LIGHTDB_UPDATE_ALLOW_INSECURE'
+#: 独立校验和：与 manifest 不同源的 SHA256 固定值（人工从发布说明/独立渠道核对）
+_ENV_PINNED_SHA256 = 'LIGHTDB_UPDATE_SHA256'
+
 
 class UpdateError(Exception):
     """更新检查/下载失败（网络、manifest 格式、校验不通过等）。"""
+
+
+def _allow_insecure() -> bool:
+    raw = str(os.environ.get(_ENV_ALLOW_INSECURE, '') or '').strip().lower()
+    return raw in ('1', 'true', 'yes', 'on')
+
+
+def _is_loopback_host(host: str) -> bool:
+    name = str(host or '').strip().strip('[]').lower()
+    return name in ('localhost', '::1') or name.startswith('127.')
+
+
+def _require_secure_url(url: str, kind: str) -> None:
+    """远程地址必须是 https；http 仅允许回环或显式放行（离线测试不受影响）。"""
+    text = str(url)
+    if len(text) >= 3 and text[1] == ':' and text[2] in ('\\', '/'):
+        return                              # Windows 绝对路径（C:/tmp/...）
+    try:
+        parts = urlsplit(text)
+    except ValueError as exc:
+        raise UpdateError(f'{kind} 地址非法: {url}') from exc
+    if parts.scheme in ('https', 'file', ''):
+        return
+    if parts.scheme == 'http' and (
+            _allow_insecure() or _is_loopback_host(parts.hostname)):
+        return
+    raise UpdateError(
+        f'{kind} 拒绝非 https 地址: {url}'
+        f'（http 仅允许回环；确需内网 http 请显式设置 '
+        f'{_ENV_ALLOW_INSECURE}=1）')
+
+
+def _pinned_sha256() -> str:
+    return str(os.environ.get(_ENV_PINNED_SHA256, '') or '').strip().lower()
 
 
 @dataclass
@@ -126,6 +170,7 @@ def _read_source(source: Union[str, Path], timeout: float) -> bytes:
     if not text:
         raise UpdateError('manifest 地址为空')
     if text.startswith(('http://', 'https://')):
+        _require_secure_url(text, 'manifest')
         try:
             req = urllib.request.Request(
                 text, headers={'User-Agent': 'LightDB-Studio-Updater'})
@@ -281,6 +326,7 @@ def download_update(artifact: Artifact, dest_dir: Union[str, Path],
     tmp = Path(tmp_name)
     try:
         if artifact.url.startswith(('http://', 'https://')):
+            _require_secure_url(artifact.url, '安装包')
             try:
                 req = urllib.request.Request(
                     artifact.url, headers={'User-Agent': 'LightDB-Studio-Updater'})
@@ -301,6 +347,16 @@ def download_update(artifact: Artifact, dest_dir: Union[str, Path],
         if actual.lower() != artifact.sha256.lower():
             raise UpdateError(
                 f'安装包 sha256 不匹配（期望 {artifact.sha256}，实际 {actual}）')
+        pinned = _pinned_sha256()
+        if pinned:
+            if len(pinned) != 64 or any(
+                    ch not in '0123456789abcdef' for ch in pinned):
+                raise UpdateError(
+                    f'{_ENV_PINNED_SHA256} 格式非法（需 64 位 hex）: {pinned!r}')
+            if actual.lower() != pinned:
+                raise UpdateError(
+                    f'安装包 sha256 与独立校验和 {_ENV_PINNED_SHA256} 不匹配'
+                    f'（独立期望 {pinned}，实际 {actual}）')
         if artifact.size and tmp.stat().st_size != artifact.size:
             raise UpdateError(
                 f'安装包大小不匹配（期望 {artifact.size}，实际 {tmp.stat().st_size}）')

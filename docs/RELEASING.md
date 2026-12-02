@@ -148,6 +148,8 @@ python scripts/make_release_manifest.py --version <version> --channel stable `
 
 - 发布说明必须列出产物 SHA256（`scripts/check_docs.py` 校验其存在）；
 - 安装包不通过自动更新通道分发；更新由用户手动下载并自行核对哈希；
+- 更新检查默认**仅 https**；独立校验和 `LIGHTDB_UPDATE_SHA256` 可与发布说明的
+  SHA256 绑定，设置后下载必须完全匹配（不做签名，依靠异源核对）；
 - 若将来获得证书，用 `--cert`/`SIGN_CERT` 走 §4b 的签名分支即可，无需改测试。
 
 ## 4c. 一条命令发布（推荐）

@@ -245,6 +245,17 @@
         {"kind": "grep", "path": "docs/SECURITY_BASELINE.md", "pattern": "LIGHTDB_WEB_METRICS_TOKEN"}
       ],
       "ci": true
+    },
+    {
+      "id": "C-23",
+      "claim": "更新链收敛：仅 https + 独立校验和（不签名）",
+      "source": "lightdb_studio/utils/updater.py",
+      "checks": [
+        {"kind": "file", "path": "tests/test_updater_security.py"},
+        {"kind": "grep", "path": "lightdb_studio/utils/updater.py", "pattern": "LIGHTDB_UPDATE_SHA256"},
+        {"kind": "grep", "path": "docs/SECURITY_BASELINE.md", "pattern": "LIGHTDB_UPDATE_SHA256"}
+      ],
+      "ci": true
     }
   ]
 }

@@ -78,6 +78,7 @@ LightDB 的定位是**单机、本地优先、单人/小团队**的 MySQL 兼容
 | CORS | 显式白名单（默认本机两个源） | `*` 会被忽略 | 同上 |
 | API 文档 | 默认关闭 | `LIGHTDB_WEB_DOCS=1` 开启（需反代/访问控制） | `tests/test_web_surface.py` |
 | `/metrics` 鉴权 | 默认无 token | 设置 `LIGHTDB_WEB_METRICS_TOKEN` 后要求 Bearer / `X-Metrics-Token` | 同上 |
+| 更新下载 | 远程仅 https（回环/显式放行例外） | 独立校验和 `LIGHTDB_UPDATE_SHA256` 设置后必须匹配 | `tests/test_updater_security.py` |
 | Web SQL 鉴权 | 按解析结果分类 query/write/ddl/dcl | 未知语句/多语句 fail-closed | `tests/test_web_authz.py` |
 | 慢查询可见性 | 非 admin 仅本人 | 防跨用户 SQL 泄露 | `tests/test_web_hardening.py` |
 | 复制状态文件 | 仅允许 `LIGHTDB_REPLICA_STATE` / `_DIR` | 防任意 JSON 读取 | 同上 |
@@ -103,7 +104,8 @@ python -m lightdb.main --version
 - [ ] `auth.root_password` 为 PASS（未启用空口令）；
 - [ ] `tls.cert` 为 PASS；
 - [ ] `web.secret` / `web.users` 已显式配置（生产不要依赖自动生成文件）；
-- [ ] 数据目录与备份目录**不在同一磁盘/同一账号可写范围**。
+- [ ] 数据目录与备份目录**不在同一磁盘/同一账号可写范围**；
+- [ ] 更新检查只走 https；如需独立校验，设置 `LIGHTDB_UPDATE_SHA256`（从发布说明/独立渠道核对）。
 
 ### 4.2 网络
 
@@ -158,7 +160,7 @@ python -m lightdb.main --version
 | WAL / `_meta.json` 损坏导致数据不可恢复 | 中 | 已加 CRC32 与损坏拒绝启动（不再静默跳过/降级） | 坚持定期备份 + 恢复演练；检测不是备份 |
 | binlog 掉电丢尾部导致从库缺行 | 中 | 显式 COMMIT 已强制 binlog fsync；autocommit 档仍可能丢尾部 | 复制只用于受信网络/非关键场景；从库定期校验行数 |
 | 安装包未签名（Authenticode: NotSigned） | 中 | **已接受**（不实施签名：无证书/资金） | 用发布说明 SHA256 校验；只从官方渠道下载 |
-| 更新链无签名锚点（哈希与包同源、允许 http） | 中 | **已接受**（不实施签名锚点） | 手动更新；哈希以独立渠道核对；不把自动更新指向不可信源 |
+| 更新链无签名锚点（哈希与包同源） | 中 | **已接受**（不实施签名）；已收敛为默认仅 https + 独立校验和 `LIGHTDB_UPDATE_SHA256` | 手动更新；用独立渠道核对 SHA256；http 仅回环/显式放行 |
 | 多进程端到端准入/鉴权用例在受限沙箱被跳过 | 中 | 代码已修，**验证未闭环** | 必须在 CI runner 跑 `tests/test_multiproc_security_e2e.py` 与 `test_authz_matrix.py::test_multiproc_authz_matrix` |
 | 登录失败锁定 | 中 | 已实现 `LoginGuard`（默认 5 次/300s → 锁 60s）；多进程每 worker 独立计数（近似） | 强口令 + 防火墙限速；单进程/连接池下精确 |
 | 登录报文/时序可枚举用户名 | 低 | 已统一报文（均带 `using password: YES`）并做等时哈希 | 保持 `_auth_failure` 固定延迟 |

@@ -58,6 +58,9 @@
   （`LIGHTDB_WEB_DOCS=1` 开启）；`/metrics` 与 `/api/v1/metrics/json` 支持
   `LIGHTDB_WEB_METRICS_TOKEN`（Bearer / `X-Metrics-Token`）；非回环监听且未配置时
   启动告警。
+- **更新链收敛**：远程 manifest/安装包默认仅 https（http 仅回环或显式
+  `LIGHTDB_UPDATE_ALLOW_INSECURE=1`）；新增独立校验和
+  `LIGHTDB_UPDATE_SHA256`，设置后下载必须与异源核对值完全一致。
 - **CI 门禁**：增加用例数下限（1900）与 skip 比例上限（8%），取消 pytest 原始
   退出码放行；Qt 不可用导致 GUI 文件未收集时直接失败（`0e22ace`）。
 - **发布**：`v4.0.1` 打 tag、发布说明写入产物 SHA256、清理旧安装包（`5eb67b6`）。
