@@ -70,6 +70,11 @@
 - **多进程 TLS**：worker 从显式 `ssl_cert`/`ssl_key` 构建 `SSLContext`（此前
   worker 无上下文，多进程下 TLS 实际不可用）；未配置/证书不可用时主进程启动
   告警，提示多进程 TLS 的前提。
+- **多进程准入序列化**：`build_shared_state()` 返回的 Manager 含 weakref，
+  随 `shared_state` pickle 给 worker 会失败（`cannot pickle
+  'weakref.ReferenceType' object`，CI 首个失败）；新增 `detach_manager()`，
+  Manager 由 Master 持有并在 shutdown 关闭，worker 只接收可序列化的 proxy。
+  回归：`tests/regression_v4/test_multiprocess_server.py` 端到端通过。
 - **CI 门禁**：增加用例数下限（1900）与 skip 比例上限（8%），取消 pytest 原始
   退出码放行；Qt 不可用导致 GUI 文件未收集时直接失败（`0e22ace`）。
 - **发布**：`v4.0.1` 打 tag、发布说明写入产物 SHA256、清理旧安装包（`5eb67b6`）。

@@ -167,9 +167,13 @@ class MasterServer:
         # 多进程下 accept 发生在 Worker（reuseport）或 Master 交接后由
         # Worker 处理，所以闸门建在 Worker、计数状态在 Master 创建并共享。
         self._admission_state = None
+        self._admission_manager = None
         try:
-            from .admission import build_shared_state
+            from .admission import build_shared_state, detach_manager
             self._admission_state = build_shared_state(self.config)
+            # Manager 含 weakref，不能 pickle 给 worker；由 Master 持有
+            self._admission_state, self._admission_manager = detach_manager(
+                self._admission_state)
             self.shared_state['admission'] = self._admission_state
             if self._admission_state.get('total') is None:
                 logger.warn(
@@ -460,13 +464,15 @@ class MasterServer:
 
         # 4.5 关闭连接准入的 Manager（共享单 IP 计数）
         state = getattr(self, '_admission_state', None) or {}
-        manager = state.get('manager')
+        manager = getattr(self, '_admission_manager', None) \
+            or state.get('manager')
         if manager is not None:
             try:
                 manager.shutdown()
             except Exception:
                 pass
-            state['manager'] = None
+        self._admission_manager = None
+        state.pop('manager', None)
 
         # 5. 关闭队列
         for q in (list(self.conn_queues) + list(self.resp_queues)

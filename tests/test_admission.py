@@ -7,6 +7,7 @@
 from lightdb.net.admission import (
     AdmissionGate,
     build_shared_state,
+    detach_manager,
     gate_from_shared_state,
 )
 

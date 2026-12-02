@@ -215,6 +215,19 @@ def build_shared_state(config, mp_module=None) -> dict:
     return state
 
 
+def detach_manager(shared_state) -> tuple:
+    """把 Manager 从共享状态里剥离，返回 `(可 pickle 的状态, manager)`。
+
+    2026-12-02：`multiprocessing.Manager` 对象含 weakref，**不能**随
+    `shared_state` 被 spawn pickle 给 worker（否则报
+    `cannot pickle 'weakref.ReferenceType' object`）。Manager 由 Master
+    持有以维持 proxy 存活，worker 只需要 dict 里的 proxy（本身可 pickle）。
+    """
+    cleaned = dict(shared_state or {})
+    manager = cleaned.pop('manager', None)
+    return cleaned, manager
+
+
 def gate_from_shared_state(shared_state) -> Optional[AdmissionGate]:
     """Worker 侧：从 shared_state 的准入状态构造闸门。
 
