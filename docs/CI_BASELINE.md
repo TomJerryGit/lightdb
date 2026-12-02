@@ -4,7 +4,7 @@
 
 | 项 | 值 | 位置 |
 |---|---|---|
-| 用例数下限 | `--min-tests 2000`（当前收集 **2027**） | `.github/workflows/ci.yml`、`scripts/ci.ps1` |
+| 用例数下限 | `--min-tests 2000`（当前收集 **2088**） | `.github/workflows/ci.yml`、`scripts/ci.ps1` |
 | skip 比例上限 | `--max-skip-ratio 0.08` | 同上 |
 | 结果真相 | JUnit XML（失败/错误 + 用例数 + skip 比例） | `scripts/check_junit.py` |
 | pytest 原始退出码 | 非 0 直接失败（不再降级为 warning） | `ci.yml` |

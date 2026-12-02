@@ -33,14 +33,14 @@
 ### 2.3 工程与发布
 
 - CI 门禁：JUnit 为唯一真相；`min-tests`/skip 比例/Qt 缺失显式失败；pytest 原始退出码不再放行。
-- 测试基线：1921 → **2027** 收集；分块全量曾达 **0 failed / 1946 passed / 48 skipped / 1 xfailed**。
+- 测试基线：1921 → **2027** → **2088** 收集；分块全量曾达 **0 failed / 1946 passed / 48 skipped / 1 xfailed**。
 - R1-02 测试隔离：HOME 重定向、benchmark 惰性 mkdir、release 测试不读 `dist/`。
 - 仓库卫生：`_audit_notes/` 与完整审计报告**未入库**，只留一页摘要；`dashboards/` 恢复 HEAD。
 - 发布：`scripts/release.py` 一键（校验 → build → zip → installer → manifest → verify）；`release.yml`。
 - **工作流 YAML 修复**：`ci.yml` 的 step name 含未加引号冒号，导致整个 workflow 是
   "Invalid workflow file"（GitHub 上根本不触发）；已修复，并新增
   `scripts/check_workflows.py` + CI 步骤防回归。
-- 宣称治理：`docs/CLAIMS.md` + `claims.json` 18 条，CI 双向校验 README 标记与证据文件。
+- 宣称治理：`docs/CLAIMS.md` + `claims.json` **24 条**，CI 双向校验 README 标记与证据文件。
 
 ## 3. 未闭环（必须如实说明）
 
