@@ -38,7 +38,7 @@ class QueryHistory:
             json.dump(data, f, ensure_ascii=False, indent=2)
         tmp.replace(self.path)
 
-    def add(self, sql, conn_name='', success=True, elapsed=0.0):
+    def add(self, sql, conn_name='', success=True, elapsed=0.0, owner=''):
         sql = sql.strip()
         if not sql:
             return
@@ -50,6 +50,9 @@ class QueryHistory:
             'ts': time.time(),
             'success': success,
             'elapsed': elapsed,
+            # 2026-12-01 P2：Web 端按登录用户隔离历史；旧条目没有该字段，
+            # 只有管理员能看（非管理员默认看不到）。
+            'owner': str(owner or ''),
         })
         self.save()
 
@@ -72,9 +75,20 @@ class QueryHistory:
         self.entries.clear()
         self.save()
 
-    def recent(self, n=100):
-        return list(self.entries)[-n:][::-1]
+    def recent(self, n=100, owner=None):
+        """最近 n 条；`owner` 不为 None 时只返回该用户的历史（管理员传 None）。"""
+        items = list(self.entries)
+        if owner is not None:
+            wanted = str(owner)
+            items = [e for e in items
+                     if str(e.get('owner') or '') == wanted]
+        return items[-n:][::-1]
 
-    def search(self, keyword):
+    def search(self, keyword, owner=None):
         kw = keyword.lower()
-        return [e for e in self.entries if kw in e['sql'].lower()]
+        items = self.entries
+        if owner is not None:
+            wanted = str(owner)
+            items = [e for e in items
+                     if str(e.get('owner') or '') == wanted]
+        return [e for e in items if kw in e['sql'].lower()]

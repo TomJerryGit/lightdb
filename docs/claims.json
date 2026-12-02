@@ -256,6 +256,17 @@
         {"kind": "grep", "path": "docs/SECURITY_BASELINE.md", "pattern": "LIGHTDB_UPDATE_SHA256"}
       ],
       "ci": true
+    },
+    {
+      "id": "C-24",
+      "claim": "Web /history 按用户隔离（管理员全量，旧条目仅管理员）",
+      "source": "lightdb_studio/utils/history.py",
+      "checks": [
+        {"kind": "grep", "path": "lightdb_studio/utils/history.py", "pattern": "owner"},
+        {"kind": "file", "path": "tests/test_web_history_isolation.py"},
+        {"kind": "grep", "path": "docs/SECURITY_BASELINE.md", "pattern": "按登录用户隔离"}
+      ],
+      "ci": true
     }
   ]
 }

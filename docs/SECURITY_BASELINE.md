@@ -79,6 +79,7 @@ LightDB 的定位是**单机、本地优先、单人/小团队**的 MySQL 兼容
 | API 文档 | 默认关闭 | `LIGHTDB_WEB_DOCS=1` 开启（需反代/访问控制） | `tests/test_web_surface.py` |
 | `/metrics` 鉴权 | 默认无 token | 设置 `LIGHTDB_WEB_METRICS_TOKEN` 后要求 Bearer / `X-Metrics-Token` | 同上 |
 | 更新下载 | 远程仅 https（回环/显式放行例外） | 独立校验和 `LIGHTDB_UPDATE_SHA256` 设置后必须匹配 | `tests/test_updater_security.py` |
+| 查询历史 | 按登录用户隔离（管理员全量） | 旧条目无 owner → 仅管理员可见 | `tests/test_web_history_isolation.py` |
 | Web SQL 鉴权 | 按解析结果分类 query/write/ddl/dcl | 未知语句/多语句 fail-closed | `tests/test_web_authz.py` |
 | 慢查询可见性 | 非 admin 仅本人 | 防跨用户 SQL 泄露 | `tests/test_web_hardening.py` |
 | 复制状态文件 | 仅允许 `LIGHTDB_REPLICA_STATE` / `_DIR` | 防任意 JSON 读取 | 同上 |
@@ -168,7 +169,7 @@ python -m lightdb.main --version
 | 审计日志可能记录 DCL 口令原文 | 低 | 已脱敏（文件与 `SHOW AUDIT LOG` 同源） | 仍需限制审计日志读取权限；`REPLACE '旧口令'` 等未覆盖语法不会自动脱敏 |
 | `root.password` 在 Windows 上非严格 0600 | 低 | 已知 | 使用专用服务账号 + 目录 ACL |
 | 客户端可主动降级为明文（TLS 可选） | 低 | 已支持 `require_secure_transport`（3159）；`@@have_ssl` 与 `Ssl_cipher/Ssl_version` 已如实上报 | 对外暴露时开启强制 TLS；客户端可查 `Ssl_cipher` 自检 |
-| Web `/history` 跨用户可见；`/docs`、`/metrics` 暴露面 | 低 | `/docs` 默认关闭；`/metrics` 可配 token；history 仍跨用户 | 非回环部署设置 metrics token；不要对不可信网络开放 |
+| Web `/history`、`/docs`、`/metrics` 暴露面 | 低 | `/history` 已按 JWT `sub` 隔离（管理员全量，旧条目仅管理员）；`/docs` 默认关闭；`/metrics` 可配 token | 非回环部署设置 metrics token；不要对不可信网络开放 |
 | 备份未加密 | 中 | 设计如此 | 依赖存储层加密与访问控制 |
 
 > 表中"未修复"均为**已登记、有明确缓解**的已知项；不要把它们当作"可用生产"的依据。

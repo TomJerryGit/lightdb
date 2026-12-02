@@ -663,10 +663,8 @@ async def delete_rows(
 
 
 # ==================== 查询历史 ====================
-# 说明（P2，遗留）：QueryHistory 是桌面端共享的本地历史文件，条目里没有
-# owner 字段，无法按 payload['sub'] 过滤。此处保持现有行为（仅登录用户
-# 可读，未登录 401），按用户隔离历史需要先给 lightdb_studio 的历史条目
-# 增加 owner 字段，列为 P2。
+# 2026-12-01 P2：QueryHistory 条目新增 owner；Web 端按 JWT 的 sub 过滤，
+# 管理员（role=admin）可看全部。旧条目没有 owner，非管理员看不到。
 
 @router.get("/history")
 async def get_history(
@@ -674,7 +672,9 @@ async def get_history(
         payload: dict = Depends(verify_token)):
     from lightdb_studio.utils.history import QueryHistory
     h = QueryHistory()
-    return {"ok": True, "entries": h.recent(limit)}
+    role = str(payload.get('role') or '')
+    owner = None if role == 'admin' else str(payload.get('sub') or '')
+    return {"ok": True, "entries": h.recent(limit, owner=owner)}
 
 
 # ==================== 报表 ====================
