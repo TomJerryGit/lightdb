@@ -62,9 +62,10 @@
 
 | 项 | 结果 |
 |---|---|
-| 分块全量（2026-12-02，worker TLS 修复前） | **0 failed / 2045 passed / 50 skipped / 1 xfailed（2096 例）** |
+| 分块全量（2026-12-02 HEAD，含 worker TLS 修复） | **0 failed / 2048 passed / 50 skipped / 1 xfailed（2099 例 / 186 文件）** |
+| 之后新增 | `tests/test_embedded_example.py` 2 例（单独验证）；当前收集 **2100** |
 | 修复后定向 | worker TLS 3 例、admission/multiproc 23 例、audit 13 例、web 108 例等 |
-| CI runner | **待跑**：全量 2096 例 + `test_multiproc_security_e2e.py`（`--max-skip-ratio 0`） |
+| CI runner | **待跑**：全量 2100 例 + `test_multiproc_security_e2e.py`（`--max-skip-ratio 0`） |
 | 文档门禁 | `check_docs.py`、`check_claims.py`（26 条）、`check_workflows.py` 均通过 |
 
 复核：
