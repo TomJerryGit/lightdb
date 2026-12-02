@@ -133,6 +133,8 @@ def test_no_unescaped_innerhtml_patterns():
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv('LIGHTDB_WEB_SECRET', TEST_SECRET)
     monkeypatch.setenv('LIGHTDB_WEB_USERS', json.dumps(USERS))
+    # 路由契约测试需要 OpenAPI schema；/docs 默认关闭（2026-12-01 P2）
+    monkeypatch.setenv('LIGHTDB_WEB_DOCS', '1')
     monkeypatch.setenv('HOME', str(tmp_path / 'home'))
     monkeypatch.setenv('USERPROFILE', str(tmp_path / 'home'))
     monkeypatch.delenv('LIGHTDB_WEB_CONNECTIONS_FILE', raising=False)

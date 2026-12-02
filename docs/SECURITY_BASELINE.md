@@ -45,7 +45,7 @@ LightDB 的定位是**单机、本地优先、单人/小团队**的 MySQL 兼容
 | MySQL 网络客户端（已认证） | SQL 执行、按权限受限 | executor 鉴权 + 连接准入 |
 | MySQL 网络客户端（未认证） | 仅握手 | 握手前拒绝（白名单/连接上限） |
 | Web 用户（已认证） | HTTP API、按角色受限 | JWT + `web/sqlpolicy.py` 语句分类 |
-| Web 匿名 | `/health`、`/login`、`/metrics`、`/docs` | 无数据面 |
+| Web 匿名 | `/health`、`/login`、`/metrics`（可选 token）、`/docs`（默认关闭） | 无数据面 |
 | 复制对端 | 推送 binlog 事件 | MySQL 认证 + **可选 TLS**（CA 校验主库证书；`LIGHTDB_REPLICA_REQUIRE_TLS=1` 可强制）；未启用 TLS 时为明文（见 §5） |
 | 更新源 | 提供安装包 | **无签名锚点**（见 §5） |
 
@@ -76,6 +76,8 @@ LightDB 的定位是**单机、本地优先、单人/小团队**的 MySQL 兼容
 | Web JWT 密钥 | env > `~/.lightdb_studio/web_secret`(0600) > 进程随机 | 不硬编码 | `tests/test_web_security.py` |
 | Web 用户 | `LIGHTDB_WEB_USERS` / `--admin-password` / 自动随机 admin 文件 | 不内置默认账号 | 同上 |
 | CORS | 显式白名单（默认本机两个源） | `*` 会被忽略 | 同上 |
+| API 文档 | 默认关闭 | `LIGHTDB_WEB_DOCS=1` 开启（需反代/访问控制） | `tests/test_web_surface.py` |
+| `/metrics` 鉴权 | 默认无 token | 设置 `LIGHTDB_WEB_METRICS_TOKEN` 后要求 Bearer / `X-Metrics-Token` | 同上 |
 | Web SQL 鉴权 | 按解析结果分类 query/write/ddl/dcl | 未知语句/多语句 fail-closed | `tests/test_web_authz.py` |
 | 慢查询可见性 | 非 admin 仅本人 | 防跨用户 SQL 泄露 | `tests/test_web_hardening.py` |
 | 复制状态文件 | 仅允许 `LIGHTDB_REPLICA_STATE` / `_DIR` | 防任意 JSON 读取 | 同上 |
@@ -114,6 +116,8 @@ python -m lightdb.main --version
 - [ ] 跨主机复制启用 TLS（`LIGHTDB_REPLICA_TLS=1` + `LIGHTDB_REPLICA_TLS_CA`），
   主库加 `LIGHTDB_REPLICA_REQUIRE_TLS=1` 防降级；双向 TLS 用客户端证书；
 - [ ] Web 端通过反向代理暴露时，代理层加 TLS 与访问控制，并限制 `/docs`；
+- [ ] 不需要 API 文档时保持默认关闭；开启则必须加访问控制；
+- [ ] 对外暴露前设置 `LIGHTDB_WEB_METRICS_TOKEN`，Prometheus 抓取端带 Bearer；
 - [ ] `/metrics` 若对外，确认只暴露给监控系统（无鉴权端点）。
 
 ### 4.3 身份与权限
@@ -162,7 +166,7 @@ python -m lightdb.main --version
 | 审计日志可能记录 DCL 口令原文 | 低 | 已脱敏（文件与 `SHOW AUDIT LOG` 同源） | 仍需限制审计日志读取权限；`REPLACE '旧口令'` 等未覆盖语法不会自动脱敏 |
 | `root.password` 在 Windows 上非严格 0600 | 低 | 已知 | 使用专用服务账号 + 目录 ACL |
 | 客户端可主动降级为明文（TLS 可选） | 低 | 已支持 `require_secure_transport`（3159）；`@@have_ssl` 与 `Ssl_cipher/Ssl_version` 已如实上报 | 对外暴露时开启强制 TLS；客户端可查 `Ssl_cipher` 自检 |
-| Web `/history`、`/docs`、`/metrics` 的可见性 | 低 | `/docs`/`/metrics` 未鉴权；history 跨用户 | 反代层限制；不要对不可信网络开放 |
+| Web `/history` 跨用户可见；`/docs`、`/metrics` 暴露面 | 低 | `/docs` 默认关闭；`/metrics` 可配 token；history 仍跨用户 | 非回环部署设置 metrics token；不要对不可信网络开放 |
 | 备份未加密 | 中 | 设计如此 | 依赖存储层加密与访问控制 |
 
 > 表中"未修复"均为**已登记、有明确缓解**的已知项；不要把它们当作"可用生产"的依据。

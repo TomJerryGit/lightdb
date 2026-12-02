@@ -112,3 +112,18 @@ def test_strict_treats_warn_as_failure(tmp_path):
     proc = _run(tmp_path, '--strict')
     assert proc.returncode == 1
     assert 'WARN=' in proc.stdout
+
+
+def test_web_surface_defaults(tmp_path):
+    proc = _run(tmp_path)
+    assert '[PASS] web.docs' in proc.stdout
+    assert '[WARN] web.metrics' in proc.stdout
+
+
+def test_web_surface_hardened(tmp_path):
+    proc = _run(tmp_path, env_extra={
+        'LIGHTDB_WEB_DOCS': '1',
+        'LIGHTDB_WEB_METRICS_TOKEN': 's3cret',
+    })
+    assert '[WARN] web.docs' in proc.stdout
+    assert '[PASS] web.metrics' in proc.stdout

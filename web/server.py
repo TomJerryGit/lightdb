@@ -261,10 +261,17 @@ def create_app(db=None, executor=None, connections: List = None,
     app_state['reports_dir'] = str(reports_dir) if reports_dir else None
     _session_conns.clear()
 
+    # 2026-12-01 P2：API 文档默认关闭（未鉴权暴露全部路由/参数）；
+    # 需要时显式 LIGHTDB_WEB_DOCS=1，并应放在反代/访问控制之后。
+    docs_enabled = str(os.environ.get('LIGHTDB_WEB_DOCS', '') or '').strip() \
+        .lower() in ('1', 'true', 'yes', 'on')
     app = FastAPI(
         title="LightDB Studio Web",
         version="1.0.0",
         description="LightDB Studio 的 Web 版本",
+        docs_url='/docs' if docs_enabled else None,
+        redoc_url='/redoc' if docs_enabled else None,
+        openapi_url='/openapi.json' if docs_enabled else None,
     )
 
     # CORS：显式白名单，不再允许 '*'（与 allow_credentials=True 组合是
@@ -335,7 +342,21 @@ def run_server(host: str = DEFAULT_HOST, port: int = 8080, db=None,
     print("=" * 60)
     print(f"  URL: http://{host}:{port}/")
     print(f"  API: http://{host}:{port}/api/v1/health")
-    print(f"  API 文档: http://{host}:{port}/docs")
+    if str(os.environ.get('LIGHTDB_WEB_DOCS', '') or '').strip().lower() \
+            in ('1', 'true', 'yes', 'on'):
+        print(f"  API 文档: http://{host}:{port}/docs")
+    else:
+        print("  API 文档: 已关闭（LIGHTDB_WEB_DOCS=1 可开启）")
+    if host not in ('127.0.0.1', 'localhost', '::1'):
+        if not (os.environ.get('LIGHTDB_WEB_METRICS_TOKEN') or '').strip():
+            logger.warning(
+                'Web 监听非回环且未设置 LIGHTDB_WEB_METRICS_TOKEN：'
+                '/metrics 无鉴权，请用 token 或反向代理保护')
+        if str(os.environ.get('LIGHTDB_WEB_DOCS', '') or '').strip().lower() \
+                in ('1', 'true', 'yes', 'on'):
+            logger.warning(
+                'Web 监听非回环且 LIGHTDB_WEB_DOCS=1：/docs 未鉴权，'
+                '请放在访问控制之后')
     print(f"  CORS 白名单: {', '.join(resolve_cors_origins())}")
     conns = app_state.get('connections') or []
     print(f"  连接数: {len(conns)}"

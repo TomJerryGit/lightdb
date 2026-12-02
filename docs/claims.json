@@ -234,6 +234,17 @@
         {"kind": "grep", "path": "docs/SECURITY_BASELINE.md", "pattern": "已脱敏"}
       ],
       "ci": true
+    },
+    {
+      "id": "C-22",
+      "claim": "Web 暴露面收敛：/docs 默认关闭、/metrics 可配 token",
+      "source": "web/server.py",
+      "checks": [
+        {"kind": "file", "path": "tests/test_web_surface.py"},
+        {"kind": "grep", "path": "web/metrics.py", "pattern": "LIGHTDB_WEB_METRICS_TOKEN"},
+        {"kind": "grep", "path": "docs/SECURITY_BASELINE.md", "pattern": "LIGHTDB_WEB_METRICS_TOKEN"}
+      ],
+      "ci": true
     }
   ]
 }

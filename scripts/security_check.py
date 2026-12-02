@@ -150,6 +150,22 @@ def run_checks(config, data_dir: Path | None, env=None) -> list:
             '未设置 LIGHTDB_WEB_ALLOWED_HOSTS：/metrics/summary 的显式 url '
             '与 /connections/test 会被拒绝（如需使用请配置）')
 
+    # 10) API 文档（2026-12-01 P2：默认关闭）
+    if _truthy(env.get('LIGHTDB_WEB_DOCS')):
+        add('web.docs', 'WARN',
+            'API 文档已开启（/docs、/openapi.json 未鉴权）；'
+            '对外部署请加访问控制或关闭')
+    else:
+        add('web.docs', 'PASS', 'API 文档默认关闭（LIGHTDB_WEB_DOCS=1 才开启）')
+
+    # 11) 指标端点鉴权
+    if str(env.get('LIGHTDB_WEB_METRICS_TOKEN') or '').strip():
+        add('web.metrics', 'PASS', '指标端点已配置 Bearer token 鉴权')
+    else:
+        add('web.metrics', 'WARN',
+            '未设置 LIGHTDB_WEB_METRICS_TOKEN：/metrics 与 '
+            '/api/v1/metrics/json 无鉴权（回环/反代场景可接受）')
+
     return results
 
 
