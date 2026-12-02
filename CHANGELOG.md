@@ -52,8 +52,9 @@
   报 `YES`（不再恒 `DISABLED`）；`SHOW STATUS` 新增真实的 `Ssl_cipher` /
   `Ssl_version`（明文连接为空串）。
 - **审计日志口令脱敏**：`CREATE/ALTER USER ... IDENTIFIED BY`、`SET PASSWORD`、
-  `GRANT ... IDENTIFIED BY`、`PASSWORD('...')` 在落盘与 `SHOW AUDIT LOG` 中
-  均替换为 `***`；`AuditLogger` 与执行器 `_AuditSink` 两条路径一致。
+  `GRANT ... IDENTIFIED BY`、`PASSWORD('...')`、`ALTER USER ... REPLACE '旧口令'`
+  在落盘与 `SHOW AUDIT LOG` 中均替换为 `***`；`AuditLogger` 与执行器
+  `_AuditSink` 两条路径一致。
 - **Web 暴露面收敛**：`/docs`、`/redoc`、`/openapi.json` 默认关闭
   （`LIGHTDB_WEB_DOCS=1` 开启）；`/metrics` 与 `/api/v1/metrics/json` 支持
   `LIGHTDB_WEB_METRICS_TOKEN`（Bearer / `X-Metrics-Token`）；非回环监听且未配置时

@@ -25,6 +25,10 @@ _SECRET_PATTERNS = (
     # PASSWORD('...') 函数
     re.compile(
         r"(?is)(\bPASSWORD\s*\(\s*)(['\"])((?:\\.|(?!\2).)*)\2(?=\s*\))"),
+    # ALTER USER ... REPLACE '旧口令'（仅账号管理语法，避免误伤 REPLACE() 函数）
+    re.compile(
+        r"(?is)(\bALTER\s+USER\b.*?\bREPLACE\s+)"
+        r"(['\"])((?:\\.|(?!\2).)*)\2"),
 )
 
 

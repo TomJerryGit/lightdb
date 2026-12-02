@@ -39,6 +39,20 @@ def test_mask_escaped_quote_in_password():
     assert masked.endswith("'")
 
 
+def test_mask_alter_user_replace_old_password():
+    sql = ("ALTER USER 'u'@'%' IDENTIFIED BY 'newpass' "
+           "REPLACE 'oldpass'")
+    masked = mask_secrets(sql)
+    assert 'newpass' not in masked, masked
+    assert 'oldpass' not in masked, masked
+    assert masked.count('***') == 2, masked
+
+
+def test_mask_does_not_touch_replace_function():
+    sql = "SELECT REPLACE(name, 'a', 'b') FROM t"
+    assert mask_secrets(sql) == sql
+
+
 def test_mask_keeps_unrelated_sql():
     for sql in ("SELECT 1", "CREATE TABLE t (id INT)",
                 "INSERT INTO t VALUES (1, 'a')"):
