@@ -1887,6 +1887,20 @@ class ResultTable(QWidget):
         self.info_label.setText(f'已复制 WHERE IN 条件（{len(values)} 个值）')
         return text
 
+    def copy_as_update_set(self):
+        """把选中行的各列复制成 `col = value, ...`（UPDATE SET 片段）。"""
+        rows, cols, matrix = self._selected_matrix()
+        if not rows or not cols:
+            return ''
+        row = matrix[0]
+        parts = [f"{self._column_name(cols[i])} = "
+                 f"{self._sql_literal(row[i])}"
+                 for i in range(len(cols))]
+        text = ', '.join(parts)
+        QApplication.clipboard().setText(text)
+        self.info_label.setText(f'已复制 UPDATE SET 片段（{len(parts)} 列）')
+        return text
+
     @staticmethod
     def _sql_literal(value):
         if value is None:
@@ -1948,6 +1962,8 @@ class ResultTable(QWidget):
         act.triggered.connect(self.copy_as_sql_literals)
         act = menu.addAction('复制为 WHERE IN 条件')
         act.triggered.connect(self.copy_as_where_in)
+        act = menu.addAction('复制为 UPDATE SET 片段')
+        act.triggered.connect(self.copy_as_update_set)
         return menu
 
     def build_context_menu(self, parent=None):

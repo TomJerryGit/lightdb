@@ -248,7 +248,12 @@ def test_object_tree_filter_reports_match_count():
     from PySide6.QtWidgets import QTreeWidgetItem
 
     from lightdb_studio.ui.object_tree import (
-        NODE_CONN, NODE_DB, NODE_TABLE, NODE_TABLE_FOLDER, ObjectTree)
+        NODE_CONN,
+        NODE_DB,
+        NODE_TABLE,
+        NODE_TABLE_FOLDER,
+        ObjectTree,
+    )
 
     tree = ObjectTree()
     try:
@@ -273,8 +278,8 @@ def test_query_history_fail_only_filter():
     from lightdb_studio.ui.query_history import QueryHistoryPanel
 
     entries = [
-        {'ts': 1, 'sql': 'SELECT 1;', 'success': True},
-        {'ts': 2, 'sql': 'SELECT bad;', 'success': False},
+        {'ts': 1, 'sql': 'SELECT 1;', 'success': True, 'conn': 'A'},
+        {'ts': 2, 'sql': 'SELECT bad;', 'success': False, 'conn': 'B'},
     ]
 
     class _FakeHistory:
@@ -293,8 +298,85 @@ def test_query_history_fail_only_filter():
         panel.fail_only.setChecked(True)
         assert panel.list_widget.count() == 1
         assert 'SELECT bad;' in panel.list_widget.item(0).text()
+        panel.fail_only.setChecked(False)
+        assert panel.conn_combo.findData('A') >= 0
+        panel.conn_combo.setCurrentIndex(panel.conn_combo.findData('A'))
+        assert panel.list_widget.count() == 1
+        assert 'SELECT 1;' in panel.list_widget.item(0).text()
     finally:
         panel.close()
+
+
+def test_result_table_copy_as_update_set():
+    _app()
+    from PySide6.QtWidgets import QTableWidgetSelectionRange
+
+    from lightdb_studio.ui.result_table import ResultTable
+
+    table = ResultTable()
+    try:
+        table.show_result(['id', 'name'], [[1, 'a'], [2, 'b']])
+        table.table.clearSelection()
+        table.table.setRangeSelected(
+            QTableWidgetSelectionRange(0, 0, 0, 1), True)
+        assert table.copy_as_update_set() == "id = 1, name = 'a'"
+    finally:
+        table.close()
+
+
+def test_ai_prompt_templates_roundtrip(tmp_path, monkeypatch):
+    from lightdb_studio.core import ai_prompts
+
+    monkeypatch.setattr(ai_prompts, 'PROMPT_FILE',
+                        tmp_path / 'ai_prompts.json')
+    assert 'SELECT 1' in ai_prompts.render_prompt('explain', 'SELECT 1')
+    assert ai_prompts.save_prompts({
+        'explain': '解释：',
+        'optimize': '优化：{sql}',
+        'index': '',
+    })
+    saved = ai_prompts.load_prompts()
+    assert saved['optimize'] == '优化：{sql}'
+    assert ai_prompts.render_prompt('optimize', 'X') == '优化：X'
+    # 没有 {sql} 占位时自动追加，保证 AI 一定拿到 SQL
+    assert ai_prompts.render_prompt('explain', 'X').endswith('\n\nX')
+
+
+def test_ribbon_customize_dialog_reports_hidden_and_order():
+    _app()
+    from PySide6.QtCore import Qt
+
+    from lightdb_studio.ui.toolbar import RibbonActionSpec, RibbonCustomizeDialog
+
+    specs = [
+        RibbonActionSpec('a', 'A', 'A', lambda: None, group='连接'),
+        RibbonActionSpec('b', 'B', 'B', lambda: None, group='表'),
+    ]
+    dialog = RibbonCustomizeDialog(
+        specs, hidden=['b'], group_order=['表', '连接'])
+    try:
+        assert dialog.result_group_order() == ['表', '连接']
+        assert dialog.hidden_actions() == ['b']
+        for i in range(dialog.tree.topLevelItemCount()):
+            top = dialog.tree.topLevelItem(i)
+            for j in range(top.childCount()):
+                top.child(j).setCheckState(0, Qt.Unchecked)
+        assert set(dialog.hidden_actions()) == {'a', 'b'}
+    finally:
+        dialog.close()
+
+
+def test_settings_roundtrip_ribbon_customization(tmp_path, monkeypatch):
+    from lightdb_studio import config as cfg
+
+    monkeypatch.setattr(cfg, 'SETTINGS_FILE', tmp_path / 'settings.json')
+    settings = cfg.Settings()
+    settings.hidden_ribbon_actions = ['execute', 'explain']
+    settings.ribbon_group_order = ['查询', '连接']
+    settings.save()
+    loaded = cfg.Settings.load()
+    assert loaded.hidden_ribbon_actions == ['execute', 'explain']
+    assert loaded.ribbon_group_order == ['查询', '连接']
 
 
 def test_result_table_copy_as_where_in():

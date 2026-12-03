@@ -698,6 +698,10 @@ class MainWindow(QMainWindow):
         a.triggered.connect(self._refresh_tree)
         m_tools.addAction(a)
 
+        a = QAction("自定义工具栏…", self)
+        a.triggered.connect(self._customize_toolbar)
+        m_tools.addAction(a)
+
         a = QAction("显示/隐藏工具面板", self)
         a.setShortcut(QKeySequence("Ctrl+H"))
         a.triggered.connect(self._toggle_right_dock)
@@ -971,6 +975,15 @@ class MainWindow(QMainWindow):
                 self._open_settings, 'mdi.cog', 'tool', '工具',
                 local_icon='settings'),
         ]
+        self._all_ribbon_specs = list(specs)
+        hidden = set(getattr(self.settings, 'hidden_ribbon_actions',
+                             []) or [])
+        specs = [spec for spec in specs if spec.action_id not in hidden]
+        group_order = list(getattr(self.settings, 'ribbon_group_order',
+                                   []) or [])
+        if group_order:
+            rank = {group: index for index, group in enumerate(group_order)}
+            specs.sort(key=lambda spec: rank.get(spec.group, len(rank)))
         tb = RibbonBar(specs, self)
         self.addToolBar(tb)
         tb.setAccessibleName(i18n.t('a11y.toolbar'))
@@ -979,6 +992,39 @@ class MainWindow(QMainWindow):
         self._ribbon = tb
         self._update_ribbon_state()
         return tb
+
+    def _customize_toolbar(self):
+        from .toolbar import RibbonCustomizeDialog
+        self.ribbon                              # 确保已构建
+        specs = list(getattr(self, '_all_ribbon_specs', []) or [])
+        if not specs:
+            return
+        dialog = RibbonCustomizeDialog(
+            specs,
+            getattr(self.settings, 'hidden_ribbon_actions', []) or [],
+            getattr(self.settings, 'ribbon_group_order', []) or [],
+            self)
+        if dialog.exec() != QDialog.Accepted:
+            return
+        self.settings.hidden_ribbon_actions = dialog.hidden_actions()
+        self.settings.ribbon_group_order = dialog.result_group_order()
+        try:
+            self.settings.save()
+        except Exception:
+            pass
+        self._rebuild_toolbar()
+        self._set_status('工具栏已更新')
+
+    def _rebuild_toolbar(self):
+        old = getattr(self, '_ribbon', None)
+        self._ribbon = None
+        if old is not None:
+            try:
+                self.removeToolBar(old)
+                old.deleteLater()
+            except Exception:
+                pass
+        self._ensure_toolbar()
 
     def _ensure_toolbar(self):
         if getattr(self, '_ribbon', None) is not None:

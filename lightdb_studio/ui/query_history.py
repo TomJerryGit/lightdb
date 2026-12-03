@@ -2,7 +2,7 @@
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QListWidget, QListWidgetItem, QLineEdit,
     QHBoxLayout, QPushButton, QMenu, QMessageBox, QApplication,
-    QCheckBox,
+    QCheckBox, QComboBox,
 )
 from PySide6.QtCore import Qt, Signal
 from datetime import datetime
@@ -34,6 +34,11 @@ class QueryHistoryPanel(QWidget):
         self.fail_only.toggled.connect(self._on_search)
         row.addWidget(self.fail_only)
 
+        self.conn_combo = QComboBox()
+        self.conn_combo.setToolTip("按连接过滤历史")
+        self.conn_combo.currentIndexChanged.connect(self._on_search)
+        row.addWidget(self.conn_combo)
+
         clear_btn = QPushButton("清空")
         clear_btn.setMaximumWidth(60)
         clear_btn.clicked.connect(self._clear)
@@ -47,7 +52,24 @@ class QueryHistoryPanel(QWidget):
         layout.addWidget(self.list_widget)
 
     def refresh(self):
+        self._populate_conn_filter()
         self._on_search()
+
+    def _populate_conn_filter(self):
+        current = self.conn_combo.currentData()
+        conns = sorted({
+            str(entry.get('conn'))
+            for entry in self.history.recent(500)
+            if entry.get('conn')
+        })
+        self.conn_combo.blockSignals(True)
+        self.conn_combo.clear()
+        self.conn_combo.addItem('全部连接', '')
+        for conn in conns:
+            self.conn_combo.addItem(conn, conn)
+        index = self.conn_combo.findData(current) if current else 0
+        self.conn_combo.setCurrentIndex(index if index >= 0 else 0)
+        self.conn_combo.blockSignals(False)
 
     def _add_entry(self, entry):
         ts = datetime.fromtimestamp(entry['ts']).strftime('%m-%d %H:%M:%S')
@@ -70,6 +92,10 @@ class QueryHistoryPanel(QWidget):
         entries = list(results)[-200:][::-1]
         if self.fail_only.isChecked():
             entries = [e for e in entries if not e.get('success')]
+        connection = self.conn_combo.currentData() if hasattr(
+            self, 'conn_combo') else ''
+        if connection:
+            entries = [e for e in entries if e.get('conn') == connection]
         self.list_widget.clear()
         for entry in entries:
             self._add_entry(entry)

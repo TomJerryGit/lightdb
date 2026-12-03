@@ -80,6 +80,9 @@ class Settings:
     max_result_rows: int = 100000
 
     shortcuts: dict = field(default_factory=dict)
+    # 2026-12-03：工具栏自定义（隐藏的动作 / 分组顺序）
+    hidden_ribbon_actions: list = field(default_factory=list)
+    ribbon_group_order: list = field(default_factory=list)
 
     @classmethod
     def load(cls) -> 'Settings':

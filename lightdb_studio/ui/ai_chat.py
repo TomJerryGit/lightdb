@@ -2,9 +2,9 @@
 import re
 
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QTextEdit, QPushButton,
-    QLabel, QComboBox, QLineEdit, QListWidget, QListWidgetItem,
-    QSplitter, QMessageBox, QToolButton, QMenu, QDialog,
+    QWidget, QVBoxLayout, QHBoxLayout, QTextEdit, QPlainTextEdit,
+    QPushButton, QLabel, QComboBox, QLineEdit, QListWidget,
+    QListWidgetItem, QSplitter, QMessageBox, QToolButton, QMenu, QDialog,
     QDialogButtonBox, QFormLayout, QDoubleSpinBox, QSpinBox,
     QApplication
 )
@@ -13,6 +13,8 @@ from PySide6.QtGui import QFont, QColor, QAction, QKeySequence
 
 from ..core.ai_integration import (AIClient, AIConfig, AIConfigStore,
                                    list_ollama_models)
+from ..core.ai_prompts import (DEFAULT_PROMPTS, PROMPT_LABELS,
+                               load_prompts, render_prompt, save_prompts)
 
 
 class AIChatPanel(QWidget):
@@ -373,24 +375,21 @@ class AIChatPanel(QWidget):
         if not sql:
             QMessageBox.information(self, "提示", "编辑器无 SQL")
             return
-        self.input_edit.setPlainText(
-            f"请用中文详细解释以下 SQL：\n\n{sql}")
+        self.input_edit.setPlainText(render_prompt('explain', sql))
         self._send()
 
     def _quick_optimize(self):
         sql = self._get_editor_sql()
         if not sql:
             return
-        self.input_edit.setPlainText(
-            f"请分析并优化以下 SQL，给出优化后的版本和解释：\n\n{sql}")
+        self.input_edit.setPlainText(render_prompt('optimize', sql))
         self._send()
 
     def _quick_index(self):
         sql = self._get_editor_sql()
         if not sql:
             return
-        self.input_edit.setPlainText(
-            f"请为以下 SQL 推荐必要的索引（含 CREATE INDEX 语句）：\n\n{sql}")
+        self.input_edit.setPlainText(render_prompt('index', sql))
         self._send()
 
     def _insert_last(self):
@@ -488,6 +487,17 @@ class AIConfigDialog(QDialog):
         self.timeout_spin.setValue(self.config.timeout)
         form.addRow("超时(秒):", self.timeout_spin)
 
+        # 2026-12-03：快捷动作提示词可自定义（{sql} 占位）
+        self.prompt_edits = {}
+        prompts = load_prompts()
+        for key in ('explain', 'optimize', 'index'):
+            edit = QPlainTextEdit(prompts.get(key,
+                                              DEFAULT_PROMPTS[key]))
+            edit.setMaximumHeight(56)
+            edit.setToolTip('使用 {sql} 作为 SQL 占位符；不写会自动追加')
+            form.addRow(f'{PROMPT_LABELS[key]}模板:', edit)
+            self.prompt_edits[key] = edit
+
         layout.addLayout(form)
 
         info = QLabel(
@@ -540,6 +550,14 @@ class AIConfigDialog(QDialog):
             self.base_url_edit.setText(url)
             self.api_key_edit.setEnabled(provider != 'ollama'
                                           and provider != 'disabled')
+
+    def accept(self):
+        try:
+            save_prompts({key: edit.toPlainText()
+                          for key, edit in self.prompt_edits.items()})
+        except Exception:
+            pass
+        super().accept()
 
     def get_config(self) -> AIConfig:
         return AIConfig(

@@ -15,7 +15,8 @@ from PySide6.QtCore import Qt, QSize
 from PySide6.QtGui import QAction, QIcon, QPixmap, QPainter, QColor
 from PySide6.QtWidgets import (
     QToolBar, QWidget, QHBoxLayout, QVBoxLayout, QLabel, QToolButton,
-    QFrame, QApplication, QStyle,
+    QFrame, QApplication, QStyle, QDialog, QDialogButtonBox,
+    QTreeWidget, QTreeWidgetItem, QListWidget, QPushButton,
 )
 
 from .theme import DESIGN_TOKENS, icon_color
@@ -197,6 +198,88 @@ class RibbonActionSpec:
     needs_connection: bool = False
     tooltip: str = ''
     local_icon: str = ''       # task-52：本地 SVG 名（不含 .svg）
+
+
+class RibbonCustomizeDialog(QDialog):
+    """工具栏自定义：动作显示/隐藏 + 分组顺序（2026-12-03）。"""
+
+    def __init__(self, specs, hidden=None, group_order=None, parent=None):
+        super().__init__(parent)
+        self.specs = list(specs or [])
+        hidden = set(hidden or [])
+        self.setWindowTitle('自定义工具栏')
+        self.resize(560, 520)
+        layout = QVBoxLayout(self)
+        layout.addWidget(QLabel('勾选要显示的动作；分组顺序可调整。'))
+
+        self.tree = QTreeWidget()
+        self.tree.setHeaderLabels(['动作'])
+        groups = [g for g in (group_order or [])
+                  if any(s.group == g for s in self.specs)]
+        for spec in self.specs:
+            if spec.group not in groups:
+                groups.append(spec.group)
+        for group in groups:
+            top = QTreeWidgetItem(self.tree, [group])
+            top.setFlags(Qt.ItemIsEnabled)
+            for spec in self.specs:
+                if spec.group != group:
+                    continue
+                child = QTreeWidgetItem(top, [spec.clean_label])
+                child.setData(0, Qt.UserRole, spec.action_id)
+                child.setCheckState(
+                    0, Qt.Unchecked if spec.action_id in hidden
+                    else Qt.Checked)
+        self.tree.expandAll()
+        layout.addWidget(self.tree, 1)
+
+        order_row = QHBoxLayout()
+        order_row.addWidget(QLabel('分组顺序:'))
+        self.order_list = QListWidget()
+        for group in groups:
+            self.order_list.addItem(group)
+        order_row.addWidget(self.order_list, 1)
+        buttons_col = QVBoxLayout()
+        up_btn = QPushButton('↑')
+        down_btn = QPushButton('↓')
+        up_btn.clicked.connect(lambda: self._move(-1))
+        down_btn.clicked.connect(lambda: self._move(1))
+        buttons_col.addWidget(up_btn)
+        buttons_col.addWidget(down_btn)
+        buttons_col.addStretch()
+        order_row.addLayout(buttons_col)
+        layout.addLayout(order_row)
+
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        buttons.button(QDialogButtonBox.Ok).setText('确定')
+        buttons.button(QDialogButtonBox.Cancel).setText('取消')
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+
+    def _move(self, delta):
+        row = self.order_list.currentRow()
+        target = row + delta
+        if row < 0 or target < 0 or target >= self.order_list.count():
+            return
+        item = self.order_list.takeItem(row)
+        self.order_list.insertItem(target, item)
+        self.order_list.setCurrentRow(target)
+
+    def hidden_actions(self):
+        hidden = []
+        for i in range(self.tree.topLevelItemCount()):
+            top = self.tree.topLevelItem(i)
+            for j in range(top.childCount()):
+                child = top.child(j)
+                if child.checkState(0) != Qt.Checked:
+                    hidden.append(child.data(0, Qt.UserRole))
+        return hidden
+
+    def result_group_order(self):
+        return [self.order_list.item(i).text()
+                for i in range(self.order_list.count())]
 
 
 class RibbonBar(QToolBar):
