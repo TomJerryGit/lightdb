@@ -79,6 +79,11 @@
   周期元数据快照可能尚未同步 → 误判 1045；worker 认证对未知用户触发一次
   节流（≥1s）刷新。回归：`test_multiproc_authz_matrix` 与
   `test_multiproc_security_e2e` 通过。
+- **长表单对话框屏幕适配**：新增 `ui_fit`（`fit_dialog_to_screen` /
+  `make_scrollable` / `FitToScreenMixin`）。连接对话框改为滚动表单 + 固定
+  底部按钮；设置、调度、告警、环境、备份、快照、云同步等对话框首次显示时
+  按屏幕可用区域限制并居中，避免标题栏/确定/取消落到屏幕外（不能移动/
+  关闭/确认/缩放）。
 - **CI 门禁**：增加用例数下限（1900）与 skip 比例上限（8%），取消 pytest 原始
   退出码放行；Qt 不可用导致 GUI 文件未收集时直接失败（`0e22ace`）。
 - **发布**：`v4.0.1` 打 tag、发布说明写入产物 SHA256、清理旧安装包（`5eb67b6`）。

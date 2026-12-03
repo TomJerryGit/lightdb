@@ -288,6 +288,7 @@ def run_chain_cli(action, chain_dir='', data_dir='', target='', to=None,
             'target': str(target), 'data_dir': str(data_dir)}
 
 
+from .ui_fit import FitToScreenMixin
 class ChainWorker(QThread):
     log = Signal(str)
     done = Signal(object)
@@ -307,7 +308,7 @@ class ChainWorker(QThread):
         self.done.emit(res)
 
 
-class BackupCenterDialog(QDialog):
+class BackupCenterDialog(FitToScreenMixin, QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle('备份中心：增量备份链')

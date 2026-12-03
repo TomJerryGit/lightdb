@@ -12,7 +12,8 @@ from datetime import datetime
 from ..core.alerts import AlertEngine, AlertRule
 
 
-class AlertRuleEditorDialog(QDialog):
+from .ui_fit import FitToScreenMixin
+class AlertRuleEditorDialog(FitToScreenMixin, QDialog):
     def __init__(self, rule: AlertRule = None, parent=None):
         super().__init__(parent)
         self.rule = rule or AlertRule()
@@ -108,7 +109,7 @@ class AlertRuleEditorDialog(QDialog):
         )
 
 
-class AlertsPanel(QDialog):
+class AlertsPanel(FitToScreenMixin, QDialog):
     """告警面板"""
 
     def __init__(self, alert_engine: AlertEngine, parent=None):

@@ -12,7 +12,8 @@ from datetime import datetime
 from ..core.scheduler import Scheduler, ScheduledJob
 
 
-class JobEditorDialog(QDialog):
+from .ui_fit import FitToScreenMixin
+class JobEditorDialog(FitToScreenMixin, QDialog):
     def __init__(self, job: ScheduledJob = None, conn_names=None,
                  report_names=None, parent=None):
         super().__init__(parent)
@@ -209,7 +210,7 @@ class JobEditorDialog(QDialog):
         return j
 
 
-class SchedulerPanel(QDialog):
+class SchedulerPanel(FitToScreenMixin, QDialog):
     def __init__(self, scheduler: Scheduler, conn_names=None,
                  report_names=None, parent=None):
         super().__init__(parent)

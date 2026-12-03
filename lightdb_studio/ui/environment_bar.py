@@ -8,6 +8,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor, QFont, QAction, QPixmap, QPainter
 
 
+from .ui_fit import FitToScreenMixin
 class EnvironmentBar(QWidget):
     """环境切换条"""
 
@@ -120,7 +121,7 @@ class EnvironmentBar(QWidget):
         self.environment_changed.emit(env)
 
 
-class EnvironmentManageDialog(QDialog):
+class EnvironmentManageDialog(FitToScreenMixin, QDialog):
     """环境管理对话框"""
 
     def __init__(self, env_mgr, parent=None):

@@ -23,11 +23,11 @@ from datetime import datetime
 from PySide6.QtWidgets import (
     QDialog, QFormLayout, QLineEdit, QSpinBox, QComboBox,
     QDialogButtonBox, QVBoxLayout, QHBoxLayout, QPushButton,
-    QMessageBox, QCheckBox, QLabel, QFileDialog,
-    QScrollArea, QWidget, QFrame,
+    QMessageBox, QCheckBox, QLabel, QFileDialog, QWidget,
 )
-from PySide6.QtGui import QGuiApplication
 from PySide6.QtCore import Qt
+
+from .ui_fit import fit_dialog_to_screen, make_scrollable
 
 from ..config import ConnectionInfo
 from ..core import db_types
@@ -244,10 +244,7 @@ class ConnectionDialog(QDialog):
         self.type_hint_label.setObjectName('type_hint_label')
         body_layout.addWidget(self.type_hint_label)
 
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.NoFrame)
-        scroll.setWidget(body)
+        scroll = make_scrollable(body)
         layout.addWidget(scroll, 1)
         self.scroll = scroll
         self._fit_to_screen()
@@ -278,17 +275,8 @@ class ConnectionDialog(QDialog):
 
     def _fit_to_screen(self):
         """把对话框限制在屏幕可用区域内并居中，保证标题栏/按钮可达。"""
-        screen = self.screen() or QGuiApplication.primaryScreen()
-        if screen is None:                        # pragma: no cover - 无屏环境
-            return
-        avail = screen.availableGeometry()
-        width = max(460, min(620, avail.width() - 80))
-        height = max(420, min(860, avail.height() - 120))
-        self.setMinimumSize(440, 360)
-        self.resize(width, height)
-        geo = self.frameGeometry()
-        geo.moveCenter(avail.center())
-        self.move(geo.topLeft())
+        fit_dialog_to_screen(self, min_width=460, min_height=360,
+                             max_width=620, max_height=860)
 
     def _fill_fields(self):
         # 新建连接（没给 info）：先按默认类型填好默认值（端口 8899 → 用户点

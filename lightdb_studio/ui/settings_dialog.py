@@ -17,8 +17,9 @@ from PySide6.QtGui import QKeySequence
 
 from ..utils.i18n import i18n
 
+from .ui_fit import FitToScreenMixin
 
-class SettingsDialog(QDialog):
+class SettingsDialog(FitToScreenMixin, QDialog):
     def __init__(self, settings, parent=None):
         super().__init__(parent)
         self.settings = settings

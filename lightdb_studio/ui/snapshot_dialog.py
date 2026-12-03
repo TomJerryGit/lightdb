@@ -12,7 +12,8 @@ from datetime import datetime
 from ..core.snapshot import SnapshotManager
 
 
-class SnapshotDialog(QDialog):
+from .ui_fit import FitToScreenMixin
+class SnapshotDialog(FitToScreenMixin, QDialog):
     def __init__(self, conn_getter, parent=None, manager=None):
         super().__init__(parent)
         self.mgr = manager or SnapshotManager()

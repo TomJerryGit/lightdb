@@ -11,7 +11,8 @@ from datetime import datetime
 from ..core.cloud_sync import CloudSync
 
 
-class CloudSyncDialog(QDialog):
+from .ui_fit import FitToScreenMixin
+class CloudSyncDialog(FitToScreenMixin, QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.sync = CloudSync()
