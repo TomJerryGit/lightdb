@@ -12,6 +12,19 @@ from typing import List, Dict, Callable, Optional
 SETTINGS_KEY = 'lightdb_studio/ai_settings.json'
 
 
+def list_ollama_models(base_url: str = 'http://localhost:11434',
+                       timeout: float = 2.0) -> List[str]:
+    """列出本机 Ollama 已安装模型（GET /api/tags）；不可达/格式异常返回 []。"""
+    try:
+        url = str(base_url or 'http://localhost:11434').rstrip('/') + '/api/tags'
+        with urllib.request.urlopen(url, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode('utf-8'))
+    except Exception:                             # noqa: BLE001 - 探测失败不抛
+        return []
+    return [str(m.get('name')) for m in (data.get('models') or [])
+            if isinstance(m, dict) and m.get('name')]
+
+
 @dataclass
 class AIConfig:
     provider: str = "openai"       # openai / claude / ollama / disabled
@@ -183,6 +196,7 @@ class AIClient:
             },
         }
         data = json.dumps(payload).encode('utf-8')
+        model = payload['model']
 
         req = urllib.request.Request(
             url, data=data, method='POST',
@@ -193,7 +207,26 @@ class AIClient:
                 result = json.loads(resp.read().decode('utf-8'))
         except urllib.error.HTTPError as e:
             body = e.read().decode('utf-8', errors='replace')
+            if e.code == 404 and 'not found' in body.lower():
+                # 2026-12-03：模型未安装时给可操作指引，而不是只回原始 404
+                models = list_ollama_models(base, timeout=2.0)
+                if models:
+                    hint = (f"Ollama 未找到模型 {model}；本机已安装: "
+                            f"{', '.join(models)}。请在 AI 设置里选择模型，"
+                            f"或运行: ollama pull {model}")
+                else:
+                    hint = (f"Ollama 尚未安装任何模型（{model} 不可用）；"
+                            f"请先运行: ollama pull {model}"
+                            f"（或更小的 qwen2.5:1.5b），"
+                            f"然后在 AI 设置里选择模型")
+                raise RuntimeError(
+                    f"{hint}（原始: Ollama 错误 {e.code}: {body[:120]}）")
             raise RuntimeError(f"Ollama 错误 {e.code}: {body[:200]}")
+        except (urllib.error.URLError, TimeoutError) as e:
+            reason = getattr(e, 'reason', e)
+            raise RuntimeError(
+                f"无法连接 Ollama {base}: {reason}；"
+                f"请确认已运行 ollama serve，且端口与 AI 设置一致")
 
         return result.get('message', {}).get('content', '').strip()
 

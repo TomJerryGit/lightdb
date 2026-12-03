@@ -197,7 +197,11 @@ class AIChatPanel(QWidget):
             self.insert_btn.setEnabled(True)
 
         def on_error(err):
+            # 2026-12-03："思考中..." 只存在于视图（不在 messages 里），
+            # 报错时必须重绘把它移除，否则会永远停在"思考中..."。
+            self._rewrite_chat()
             self._append_message('assistant', f'❌ 错误: {err}')
+            self.insert_btn.setEnabled(True)
 
         self.client.chat(self.messages, schema, on_done, on_error)
 
