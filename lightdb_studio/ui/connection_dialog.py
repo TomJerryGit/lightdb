@@ -18,6 +18,7 @@
 """
 import json
 import os
+import socket
 from datetime import datetime
 
 from PySide6.QtWidgets import (
@@ -34,6 +35,30 @@ from ..core import db_types
 from ..core.db_errors import server_start_command
 from ..db.connection import DBConnection
 from .error_prompts import show_connection_error
+
+
+# ---- 本机 LightDB 端口探测（2026-12-03）----
+# 用户已经踩过两次：表单默认/记忆端口是 8898/8899，但服务端实际监听另一个
+# 端口，点"测试连接"才发现连不上。新建连接时主动探测常见端口，填入并提示。
+
+def _probe_port(host: str, port: int, timeout: float = 0.12) -> bool:
+    try:
+        with socket.create_connection((str(host), int(port)),
+                                      timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+def detect_local_lightdb_port(host: str = '127.0.0.1',
+                              ports=(8899, 8898, 8888)):
+    name = str(host or '').strip().lower()
+    if name not in ('127.0.0.1', 'localhost', '::1', ''):
+        return None
+    for port in ports:
+        if _probe_port(host or '127.0.0.1', port):
+            return int(port)
+    return None
 
 
 class ConnectionDialog(QDialog):
@@ -244,6 +269,13 @@ class ConnectionDialog(QDialog):
         self.type_hint_label.setObjectName('type_hint_label')
         body_layout.addWidget(self.type_hint_label)
 
+        # 端口探测提示（检测到本机服务时显示）
+        self.detect_hint = QLabel('')
+        self.detect_hint.setWordWrap(True)
+        self.detect_hint.setTextFormat(Qt.PlainText)
+        self.detect_hint.setStyleSheet('color: #89d185;')
+        body_layout.addWidget(self.detect_hint)
+
         scroll = make_scrollable(body)
         layout.addWidget(scroll, 1)
         self.scroll = scroll
@@ -367,6 +399,33 @@ class ConnectionDialog(QDialog):
             except Exception:
                 pass
         self._refresh_type_hint()
+        self._autodetect_port()
+
+    def _autodetect_port(self):
+        """新建连接时探测本机常见端口，减少"端口填错导致连不上"。"""
+        if not self._is_new:
+            return
+        if os.environ.get('LIGHTDB_DIALOG_AUTODETECT', '1').strip().lower() \
+                in ('0', 'false', 'off', 'no'):
+            return
+        host = (self.host_edit.text() or '127.0.0.1').strip()
+        current = int(self.port_spin.value())
+        if _probe_port(host, current):
+            self.detect_hint.setText(f'端口 {current} 已有服务监听')
+            return
+        detected = detect_local_lightdb_port(host)
+        if not detected:
+            self.detect_hint.setText('')
+            return
+        self.port_spin.setValue(detected)
+        try:
+            self.ssh_remote_port_spin.setValue(detected)
+        except Exception:
+            pass
+        self.info.port = detected
+        self.detect_hint.setText(
+            f'检测到本机 {host}:{detected} 有服务，已自动填入端口；'
+            f'可直接点「测试连接」')
 
     # ---------- 类型联动 ----------
 

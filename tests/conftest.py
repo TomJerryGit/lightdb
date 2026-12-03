@@ -36,6 +36,9 @@ os.environ['USERPROFILE'] = _SESSION_HOME
 # CLI `--allow-empty-password`（显式、可审计，不是把安全默认改回不安全）。
 # 新默认行为本身由 tests/test_auth_defaults.py 单独验证（那里会 delenv）。
 os.environ.setdefault('LIGHTDB_ALLOW_EMPTY_PASSWORD', '1')
+# 连接对话框的本机端口探测默认关闭：测试不应依赖"恰好有本地服务在跑"；
+# 验证探测逻辑的用例自行设 LIGHTDB_DIALOG_AUTODETECT=1。
+os.environ.setdefault('LIGHTDB_DIALOG_AUTODETECT', '0')
 
 
 # ==================== Qt 可用性探测（防止 DLL 损坏时全套件崩溃）====================

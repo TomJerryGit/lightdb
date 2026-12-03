@@ -1,0 +1,84 @@
+"""GUI 体验优化回归（2026-12-03）。
+
+* 连接对话框：新建时探测本机常见端口并自动填入（避免"端口填错连不上"）；
+* AI 设置：一键检测本机 Ollama 模型，填入并提示；无模型时给 pull 指引。
+"""
+import os
+
+os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+
+import pytest
+
+pytest.importorskip('PySide6')
+
+from PySide6.QtWidgets import QApplication
+
+from lightdb_studio.core.ai_integration import AIConfig
+from lightdb_studio.ui import ai_chat as ac
+from lightdb_studio.ui import connection_dialog as cd
+
+_QT_APP = None
+
+
+def _app():
+    global _QT_APP
+    _QT_APP = QApplication.instance() or _QT_APP or QApplication([])
+    return _QT_APP
+
+
+def test_connection_dialog_autodetects_local_port(monkeypatch):
+    _app()
+    monkeypatch.setenv('LIGHTDB_DIALOG_AUTODETECT', '1')
+    monkeypatch.setattr(cd, '_probe_port',
+                        lambda host, port, timeout=0.12: False)
+    monkeypatch.setattr(cd, 'detect_local_lightdb_port',
+                        lambda host='127.0.0.1', ports=(8899, 8898, 8888): 8999)
+    monkeypatch.setattr(cd.ConnectionDialog, '_LAST_FORM', {})
+    dialog = cd.ConnectionDialog()
+    try:
+        assert dialog.port_spin.value() == 8999
+        assert '8999' in dialog.detect_hint.text()
+    finally:
+        dialog.close()
+
+
+def test_connection_dialog_no_detection_keeps_port(monkeypatch):
+    _app()
+    monkeypatch.setenv('LIGHTDB_DIALOG_AUTODETECT', '1')
+    monkeypatch.setattr(cd, '_probe_port',
+                        lambda host, port, timeout=0.12: False)
+    monkeypatch.setattr(cd, 'detect_local_lightdb_port',
+                        lambda host='127.0.0.1', ports=(8899, 8898, 8888): None)
+    monkeypatch.setattr(cd.ConnectionDialog, '_LAST_FORM', {})
+    dialog = cd.ConnectionDialog()
+    try:
+        assert dialog.port_spin.value() == 8899
+        assert dialog.detect_hint.text() == ''
+    finally:
+        dialog.close()
+
+
+def test_ai_settings_detects_ollama_models(monkeypatch):
+    _app()
+    monkeypatch.setattr(ac, 'list_ollama_models',
+                        lambda base_url='', timeout=2.0: ['llama3.2:1b',
+                                                          'qwen2.5:1.5b'])
+    dialog = ac.AIConfigDialog(AIConfig(provider='ollama', model='llama3'))
+    try:
+        dialog._detect_models()
+        assert dialog.model_edit.text() == 'llama3.2:1b'
+        assert 'qwen2.5:1.5b' in dialog.model_hint.text()
+    finally:
+        dialog.close()
+
+
+def test_ai_settings_detect_without_models_gives_pull_hint(monkeypatch):
+    _app()
+    monkeypatch.setattr(ac, 'list_ollama_models',
+                        lambda base_url='', timeout=2.0: [])
+    dialog = ac.AIConfigDialog(AIConfig(provider='ollama', model='llama3'))
+    try:
+        dialog._detect_models()
+        assert 'ollama pull' in dialog.model_hint.text()
+    finally:
+        dialog.close()

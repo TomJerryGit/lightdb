@@ -9,7 +9,8 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QFont, QColor, QAction, QKeySequence
 
-from ..core.ai_integration import AIClient, AIConfig, AIConfigStore
+from ..core.ai_integration import (AIClient, AIConfig, AIConfigStore,
+                                   list_ollama_models)
 
 
 class AIChatPanel(QWidget):
@@ -310,8 +311,20 @@ class AIConfigDialog(QDialog):
 
         self.model_edit = QLineEdit(self.config.model)
         self.model_edit.setPlaceholderText(
-            "gpt-4o-mini / claude-3-haiku-20240307 / llama3")
-        form.addRow("模型:", self.model_edit)
+            "gpt-4o-mini / claude-3-haiku-20240307 / llama3.2:1b")
+        model_row = QHBoxLayout()
+        model_row.setContentsMargins(0, 0, 0, 0)
+        model_row.addWidget(self.model_edit, 1)
+        self.detect_models_btn = QPushButton("检测本机模型")
+        self.detect_models_btn.setToolTip(
+            "查询本地 Ollama 已安装模型并填入（需 ollama serve）")
+        self.detect_models_btn.clicked.connect(self._detect_models)
+        model_row.addWidget(self.detect_models_btn)
+        form.addRow("模型:", model_row)
+        self.model_hint = QLabel('')
+        self.model_hint.setStyleSheet("color: #969696; font-size: 11px;")
+        self.model_hint.setWordWrap(True)
+        form.addRow('', self.model_hint)
 
         self.temp_spin = QDoubleSpinBox()
         self.temp_spin.setRange(0.0, 2.0)
@@ -352,12 +365,28 @@ class AIConfigDialog(QDialog):
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
 
+    def _detect_models(self):
+        """查询本机 Ollama 模型并填入（失败给可操作提示，不弹模态框）。"""
+        base = (self.base_url_edit.text().strip()
+                or 'http://localhost:11434')
+        models = list_ollama_models(base)
+        if not models:
+            self.model_hint.setText(
+                '未检测到 Ollama 模型：请先 ollama pull llama3.2:1b '
+                '（或启动 ollama serve 后重试）')
+            self.model_hint.setStyleSheet("color: #f48771; font-size: 11px;")
+            return
+        self.model_hint.setText('检测到: ' + ', '.join(models))
+        self.model_hint.setStyleSheet("color: #89d185; font-size: 11px;")
+        if self.model_edit.text().strip() not in models:
+            self.model_edit.setText(models[0])
+
     def _on_provider(self, provider):
         defaults = {
             'openai': ('gpt-4o-mini', 'https://api.openai.com/v1'),
             'claude': ('claude-3-haiku-20240307',
                        'https://api.anthropic.com'),
-            'ollama': ('llama3', 'http://localhost:11434'),
+            'ollama': ('llama3.2:1b', 'http://localhost:11434'),
             'disabled': ('', ''),
         }
         if provider in defaults:

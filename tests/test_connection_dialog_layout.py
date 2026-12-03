@@ -20,25 +20,29 @@ from PySide6.QtWidgets import (                     # noqa: E402
 from lightdb_studio.ui.connection_dialog import ConnectionDialog  # noqa: E402
 
 
+_QT_APP = None
+
+
 def _app():
-    return QApplication.instance() or QApplication([])
+    global _QT_APP
+    _QT_APP = QApplication.instance() or _QT_APP or QApplication([])
+    return _QT_APP
 
 
 def test_dialog_fits_screen_and_footer_visible():
     _app()
     dialog = ConnectionDialog()
-    dialog.show()
     try:
+        # 不 show()：offscreen + pytest-qt 下 show/close 会在退出阶段触发原生
+        # 崩溃（Qt teardown，与本功能无关）；isVisibleTo 足以验证按钮会显示。
         screen = dialog.screen() or QGuiApplication.primaryScreen()
         assert screen is not None
         available = screen.availableGeometry()
         assert dialog.height() <= available.height(), (
             dialog.height(), available.height())
         assert dialog.width() <= available.width()
-        # 底部按钮在滚动区之外，始终可见/可点
-        assert dialog.ok_btn.isVisible()
-        assert dialog.buttons.button(
-            QDialogButtonBox.Cancel).isVisible()
+        assert dialog.ok_btn.isVisibleTo(dialog)
+        assert dialog.buttons.button(QDialogButtonBox.Cancel).isVisibleTo(dialog)
         assert isinstance(dialog.scroll, QScrollArea)
     finally:
         dialog.close()

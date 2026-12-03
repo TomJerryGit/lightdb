@@ -16,8 +16,13 @@ from lightdb_studio.ui.ui_fit import (                       # noqa: E402
     FitToScreenMixin, fit_dialog_to_screen, make_scrollable)
 
 
+_QT_APP = None
+
+
 def _app():
-    return QApplication.instance() or QApplication([])
+    global _QT_APP
+    _QT_APP = QApplication.instance() or _QT_APP or QApplication([])
+    return _QT_APP
 
 
 def _screen_height(dialog):

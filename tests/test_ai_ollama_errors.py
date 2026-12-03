@@ -96,12 +96,16 @@ def test_list_ollama_models_returns_empty_on_failure(monkeypatch):
     assert ai.list_ollama_models() == []
 
 
+_QT_APP = None
+
+
 def test_ai_panel_removes_thinking_placeholder_on_error():
+    global _QT_APP
     pytest.importorskip('PySide6')
     from PySide6.QtWidgets import QApplication
     from lightdb_studio.ui.ai_chat import AIChatPanel
 
-    _app = QApplication.instance() or QApplication([])
+    _QT_APP = QApplication.instance() or _QT_APP or QApplication([])
 
     class _StubClient:
         def is_enabled(self):
