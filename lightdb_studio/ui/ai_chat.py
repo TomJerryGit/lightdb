@@ -15,6 +15,11 @@ from ..core.ai_integration import (AIClient, AIConfig, AIConfigStore,
 
 class AIChatPanel(QWidget):
     sql_generated = Signal(str)
+    # 2026-12-03：AIClient.chat 在线程里回调；直接改 QTextEdit 会触发
+    # "QObject: Cannot create children for a parent in a different thread"
+    # 并最终崩溃（Qt6Gui 0xc0000005）。回调只 emit 信号，由 GUI 线程处理。
+    _ai_done = Signal(str)
+    _ai_error = Signal(str)
 
     def __init__(self, schema_provider=None, conn_getter=None, parent=None):
         super().__init__(parent)
@@ -24,6 +29,8 @@ class AIChatPanel(QWidget):
         self.config = self.store.load()
         self.client = AIClient(self.config)
         self.messages = []      # [{'role': 'user'/'assistant', 'content': str}]
+        self._ai_done.connect(self._on_ai_done)
+        self._ai_error.connect(self._on_ai_error)
         self._build_ui()
         self._check_status()
 
@@ -189,22 +196,30 @@ class AIChatPanel(QWidget):
         self._append_message('assistant', '思考中...')
 
         def on_done(response):
-            # 删除"思考中"（简单方式：重新绘制）
-            self.messages.append({
-                'role': 'assistant',
-                'content': response,
-            })
-            self._rewrite_chat()
-            self.insert_btn.setEnabled(True)
+            # 不要在这里碰任何 QWidget：本回调运行在 AIClient 的线程里。
+            try:
+                self._ai_done.emit(str(response))
+            except RuntimeError:                  # 面板已销毁
+                pass
 
         def on_error(err):
-            # 2026-12-03："思考中..." 只存在于视图（不在 messages 里），
-            # 报错时必须重绘把它移除，否则会永远停在"思考中..."。
-            self._rewrite_chat()
-            self._append_message('assistant', f'❌ 错误: {err}')
-            self.insert_btn.setEnabled(True)
+            try:
+                self._ai_error.emit(str(err))
+            except RuntimeError:
+                pass
 
         self.client.chat(self.messages, schema, on_done, on_error)
+
+    def _on_ai_done(self, response: str):
+        self.messages.append({'role': 'assistant', 'content': response})
+        self._rewrite_chat()
+        self.insert_btn.setEnabled(True)
+
+    def _on_ai_error(self, err: str):
+        # 移除"思考中..."占位（只存在于视图，不在 messages 里）
+        self._rewrite_chat()
+        self._append_message('assistant', f'❌ 错误: {err}')
+        self.insert_btn.setEnabled(True)
 
     def _rewrite_chat(self):
         """重绘整个对话"""

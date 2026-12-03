@@ -14,11 +14,17 @@ class AgentChatPanel(QWidget):
     """AI Agent 面板"""
 
     sql_generated = Signal(str)
+    # 2026-12-03：agent.ask 的 on_done/on_error 由 AIClient 在工作线程回调；
+    # 直接改 QTextEdit 会跨线程崩溃。回调只 emit，GUI 线程处理。
+    _agent_done = Signal(str)
+    _agent_error = Signal(str)
 
     def __init__(self, agent: AIAgent, parent=None):
         super().__init__(parent)
         self.agent = agent
         self.messages = []
+        self._agent_done.connect(self._on_agent_done)
+        self._agent_error.connect(self._on_agent_error)
         self._build_ui()
 
     def _build_ui(self):
@@ -148,18 +154,30 @@ class AgentChatPanel(QWidget):
         self._append('Agent', '思考中...', '#89d185')
 
         def on_done(response):
-            self.messages.append(
-                {'role': 'assistant', 'content': response})
-            self._rewrite()
-            # 尝试提取 SQL
-            sql = self._extract_sql(response)
-            if sql:
-                self.sql_generated.emit(sql)
+            try:
+                self._agent_done.emit(str(response))
+            except RuntimeError:                  # 面板已销毁
+                pass
 
         def on_error(err):
-            self._append('Agent', f'❌ 错误: {err}', '#f48771')
+            try:
+                self._agent_error.emit(str(err))
+            except RuntimeError:
+                pass
 
         self.agent.ask(text, on_done, on_error)
+
+    def _on_agent_done(self, response: str):
+        self.messages.append({'role': 'assistant', 'content': response})
+        self._rewrite()
+        sql = self._extract_sql(response)
+        if sql:
+            self.sql_generated.emit(sql)
+
+    def _on_agent_error(self, err: str):
+        # 移除"思考中..."占位（只存在于视图，不在 messages 里）
+        self._rewrite()
+        self._append('Agent', f'❌ 错误: {err}', '#f48771')
 
     def _append(self, role, content, color):
         html = f"""

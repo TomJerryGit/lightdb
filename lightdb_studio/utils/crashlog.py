@@ -262,6 +262,15 @@ def install_qt_message_handler():
     }
 
     def _handler(msg_type, context, message):
+        # 2026-12-03：Qt 警告默认只记一行；跨线程创建 QObject 这类警告
+        # 需要调用栈才能定位（例如 QTextDocument 在 worker 线程被 append）。
+        if os.environ.get('LIGHTDB_QT_WARN_STACK') == '1':
+            try:
+                get_logger('lightdb_studio.qt').warning(
+                    'Qt stack for [%s]:\n%s', message,
+                    ''.join(traceback.format_stack(limit=25)))
+            except Exception:                     # pragma: no cover - 调试
+                pass
         try:
             level = level_map.get(msg_type, logging.INFO)
             get_logger('lightdb_studio.qt').log(

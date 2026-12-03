@@ -103,6 +103,7 @@ def test_ai_panel_removes_thinking_placeholder_on_error():
     global _QT_APP
     pytest.importorskip('PySide6')
     from PySide6.QtWidgets import QApplication
+
     from lightdb_studio.ui.ai_chat import AIChatPanel
 
     _QT_APP = QApplication.instance() or _QT_APP or QApplication([])
@@ -124,4 +125,54 @@ def test_ai_panel_removes_thinking_placeholder_on_error():
         assert 'boom' in text
         assert panel.insert_btn.isEnabled()
     finally:
+        panel.close()
+
+
+def test_ai_panel_marshals_worker_thread_callbacks():
+    """2026-12-03：AIClient.chat 在工作线程回调；面板必须排队到 GUI 线程。
+
+    旧实现直接 chat_view.clear()/append → Qt 警告后 Qt6Gui 0xc0000005 崩溃。
+    """
+    global _QT_APP
+    pytest.importorskip('PySide6')
+    import threading
+
+    from PySide6.QtCore import qInstallMessageHandler
+    from PySide6.QtWidgets import QApplication
+
+    from lightdb_studio.ui.ai_chat import AIChatPanel
+
+    _QT_APP = QApplication.instance() or _QT_APP or QApplication([])
+    qt_messages = []
+
+    def _handler(mode, context, message):
+        qt_messages.append(str(message))
+
+    qInstallMessageHandler(_handler)
+    threads = []
+
+    class _ThreadStub:
+        def is_enabled(self):
+            return True
+
+        def chat(self, messages, schema, on_done, on_error):
+            worker = threading.Thread(target=lambda: on_done('threaded-answer'),
+                                      daemon=True)
+            worker.start()
+            threads.append(worker)
+
+    panel = AIChatPanel()
+    try:
+        panel.client = _ThreadStub()
+        panel.input_edit.setPlainText('hi')
+        panel._send()
+        for worker in threads:
+            worker.join(timeout=5)
+        _QT_APP.processEvents()
+        text = panel.chat_view.toPlainText()
+        assert 'threaded-answer' in text, text
+        assert panel.insert_btn.isEnabled()
+        assert not any('different thread' in m for m in qt_messages), qt_messages
+    finally:
+        qInstallMessageHandler(None)
         panel.close()

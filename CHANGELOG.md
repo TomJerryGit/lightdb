@@ -87,6 +87,11 @@
 - **GUI 体验优化**：连接对话框新建时探测本机 8899/8898/8888 端口，检测到
   服务则自动填入并提示（避免"端口填错连不上"）；AI 设置新增「检测本机
   模型」，自动填入已安装 Ollama 模型，无模型时给 `ollama pull` 指引。
+- **AI 面板跨线程崩溃修复**：`AIClient.chat` 的 `on_done/on_error` 在工作
+  线程回调，旧代码直接 `QTextEdit.clear()/append()`（QTextDocument 跨线程），
+  会触发 Qt 警告并最终在 Qt6Gui 0xc0000005 崩溃。AI 助手与 Agent 面板改为
+  Signal 排队到 GUI 线程处理；新增线程回归测试。
+  `LIGHTDB_QT_WARN_STACK=1` 可让 Qt 警告附带 Python 调用栈（排障用）。
 - **CI 门禁**：增加用例数下限（1900）与 skip 比例上限（8%），取消 pytest 原始
   退出码放行；Qt 不可用导致 GUI 文件未收集时直接失败（`0e22ace`）。
 - **发布**：`v4.0.1` 打 tag、发布说明写入产物 SHA256、清理旧安装包（`5eb67b6`）。
