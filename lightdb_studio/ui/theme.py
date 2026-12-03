@@ -15,7 +15,7 @@ DESIGN_TOKENS = {
     # task-52：内置 SVG 图标 token（本地优先，按主题色着色）
     'icon': {'asset_dir': 'assets/icons', 'size': 24, 'stroke': 1.8,
              'theme_adaptive': True},
-    'ribbon_button': {'min_width': 56, 'min_height': 42},
+    'ribbon_button': {'min_width': 0, 'min_height': 28},
 }
 
 
@@ -364,7 +364,7 @@ QToolButton[ribbon="true"] {{
     min-width: {t['ribbon_button']['min_width']}px;
     min-height: {t['ribbon_button']['min_height']}px;
     color: {c['ribbon_text']};
-    font-size: {t['font_size']['xs']}px;
+    font-size: {t['font_size']['sm']}px;
 }}
 QToolButton[ribbon="true"]:hover {{
     background: {c['ribbon_hover']};

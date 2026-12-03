@@ -983,6 +983,26 @@ class MainWindow(QMainWindow):
                 'settings', '设置', '设置',
                 self._open_settings, 'mdi.cog', 'tool', '工具',
                 local_icon='settings'),
+            RibbonActionSpec(
+                'user_management', '用户管理', '用户管理',
+                self._open_user_management, 'mdi.account', 'settings',
+                '用户', needs_connection=True, local_icon='settings'),
+            RibbonActionSpec(
+                'reports', '报表', '报表',
+                self._open_reports, 'mdi.file-chart', 'view',
+                '报表', needs_connection=True, local_icon='view'),
+            RibbonActionSpec(
+                'backup_center', '备份中心', '备份中心',
+                self._open_backup_center, 'mdi.backup-restore', 'backup',
+                '备份', local_icon='backup'),
+            RibbonActionSpec(
+                'scheduler', '计划任务', '计划任务',
+                self._open_scheduler, 'mdi.clock-outline', 'new_query',
+                '计划', needs_connection=True, local_icon='new_query'),
+            RibbonActionSpec(
+                'er_model', 'ER 模型', 'ER 模型',
+                self._open_er_diagram, 'mdi.sitemap', 'view',
+                '模型', needs_connection=True, local_icon='view'),
         ]
         self._all_ribbon_specs = list(specs)
         hidden = set(getattr(self.settings, 'hidden_ribbon_actions',
@@ -996,9 +1016,14 @@ class MainWindow(QMainWindow):
         tb = RibbonBar(specs, self)
         categories = [
             ('连接', '连接', 'new_connection'),
+            ('用户', '用户', 'settings'),
             ('表', '表', 'new_table'),
             ('视图', '视图', 'view'),
             ('查询', '查询', 'new_query'),
+            ('报表', '报表', 'view'),
+            ('备份', '备份', 'backup'),
+            ('计划', '计划', 'new_query'),
+            ('模型', '模型', 'view'),
             ('工具', '工具', 'settings'),
         ]
         category_bar = NavicatCategoryBar(categories, self)
@@ -1024,6 +1049,37 @@ class MainWindow(QMainWindow):
         ribbon = getattr(self, '_ribbon', None)
         if ribbon is not None:
             ribbon.show_group(group)
+        if group == '表':
+            self._show_table_list()
+        else:
+            self._leave_table_list()
+
+    def _show_table_list(self):
+        widget = getattr(self, '_table_list_widget', None)
+        if widget is None:
+            from .table_list import TableListWidget
+            widget = TableListWidget(self)
+            widget.table_activated.connect(self._open_data_editor)
+            widget.destroyed.connect(self._on_table_list_destroyed)
+            self._table_list_widget = widget
+        index = self.tabs.indexOf(widget)
+        if index < 0:
+            index = self.tabs.addTab(widget, '表')
+            self.tabs.setTabToolTip(index, '当前库的表列表（双击打开）')
+        widget.refresh(self._get_current_conn())
+        self.tabs.setCurrentIndex(index)
+
+    def _on_table_list_destroyed(self, *_args):
+        self._table_list_widget = None
+
+    def _leave_table_list(self):
+        widget = getattr(self, '_table_list_widget', None)
+        if widget is None or self.tabs.currentWidget() is not widget:
+            return
+        for index in range(self.tabs.count()):
+            if self.tabs.widget(index) is not widget:
+                self.tabs.setCurrentIndex(index)
+                return
 
     def _customize_toolbar(self):
         from .toolbar import RibbonCustomizeDialog
@@ -1323,6 +1379,9 @@ class MainWindow(QMainWindow):
         else:
             self.conn_label.setText("未连接")
             self._update_window_title()
+        if (getattr(self, '_table_list_widget', None) is not None
+                and self.tabs.currentWidget() is self._table_list_widget):
+            self._table_list_widget.refresh(conn)
         self._update_cursor_status()
         # N1：Ribbon 依赖连接的动作显式禁用/启用
         self._update_ribbon_state()

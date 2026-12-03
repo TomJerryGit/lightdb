@@ -443,10 +443,10 @@ def test_ribbon_uses_compact_navicat_layout():
     ribbon = RibbonBar([
         RibbonActionSpec('a', 'A', 'A', lambda: None, group='连接')])
     try:
-        assert ribbon.iconSize().width() == 18
-        assert ribbon.toolButtonStyle() == Qt.ToolButtonTextUnderIcon
+        assert ribbon.iconSize().width() == 16
+        assert ribbon.toolButtonStyle() == Qt.ToolButtonTextBesideIcon
         button = ribbon.button('a')
-        assert button.minimumHeight() <= 46
+        assert button.minimumHeight() <= 32
         assert ribbon.groups == ['连接']
     finally:
         ribbon.close()
@@ -499,6 +499,40 @@ def test_ribbon_show_group_hides_other_context_groups():
         assert ribbon._group_actions['表'].isVisible()
     finally:
         ribbon.close()
+
+
+def test_table_list_widget_shows_metadata_and_double_click():
+    _app()
+    from types import SimpleNamespace
+
+    from lightdb_studio.ui.table_list import TableListWidget
+
+    class _FakeConn:
+        config = SimpleNamespace(database='default')
+
+        def get_tables(self):
+            return ['orders', 'customers']
+
+        def query(self, sql):
+            if 'information_schema.tables' in sql:
+                return (['TABLE_NAME', 'ENGINE', 'TABLE_ROWS',
+                         'TABLE_COMMENT'],
+                        [['orders', 'InnoDB', 60, '订单'],
+                         ['customers', 'InnoDB', 20, '客户']])
+            return (['COUNT(*)'], [[1]])
+
+    widget = TableListWidget()
+    activated = []
+    widget.table_activated.connect(activated.append)
+    try:
+        widget.refresh(_FakeConn())
+        assert widget.table.rowCount() == 2
+        assert widget.table.item(0, 0).text() in ('orders', 'customers')
+        assert widget.table.item(0, 1).text() in ('60', '20')
+        widget._on_double_click(0, 0)
+        assert activated == [widget.table.item(0, 0).text()]
+    finally:
+        widget.close()
 
 
 def test_navicat_category_bar_selects_group():

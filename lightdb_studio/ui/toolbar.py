@@ -327,8 +327,8 @@ class RibbonBar(QToolBar):
         self.setObjectName('RibbonBar')
         self.setMovable(False)
         self.setFloatable(False)
-        self.setIconSize(QSize(18, 18))
-        self.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
+        self.setIconSize(QSize(16, 16))
+        self.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         self.groups = []
         self.actions_by_id = {}
         self.buttons_by_id = {}
@@ -406,11 +406,11 @@ class RibbonBar(QToolBar):
             btn.setText(spec.clean_label)
             btn.setToolTip(spec.tooltip or spec.clean_label)
             btn.setIcon(self._icon_for(spec, color))
-            btn.setIconSize(QSize(18, 18))
-            btn.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
+            btn.setIconSize(QSize(16, 16))
+            btn.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
             btn.setAccessibleName(spec.clean_label)
-            btn.setMinimumHeight(42)
-            btn.setMaximumHeight(46)
+            btn.setMinimumHeight(28)
+            btn.setMaximumHeight(32)
             btn.clicked.connect(spec.callback)
             if spec.needs_connection:
                 btn.setProperty('needs_connection', True)
