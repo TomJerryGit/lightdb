@@ -7,11 +7,57 @@ from PySide6.QtWidgets import (
     QMenu, QMessageBox, QInputDialog, QToolBar, QLineEdit,
     QPushButton, QHBoxLayout, QLabel, QApplication, QAbstractItemView
 )
-from PySide6.QtCore import Qt, Signal, QMimeData, QTimer
-from PySide6.QtGui import QAction, QIcon, QFont, QColor, QDrag
+from PySide6.QtCore import Qt, Signal, QMimeData, QTimer, QSize
+from PySide6.QtGui import (
+    QAction, QIcon, QFont, QColor, QDrag, QPixmap, QPainter, QPen)
 
 from ..db.connection import DBConnection
 from ..db.metadata import MetadataLoader
+from .theme import icon_color
+
+
+# 2026-12-03：Navicat 风格单色树图标（不再用 emoji，颜色跟随主题）
+_ICON_CACHE = {}
+
+
+def mono_tree_icon(kind):
+    color = icon_color()
+    key = (kind, color)
+    cached = _ICON_CACHE.get(key)
+    if cached is not None:
+        return cached
+    pix = QPixmap(16, 16)
+    pix.fill(Qt.transparent)
+    painter = QPainter(pix)
+    painter.setRenderHint(QPainter.Antialiasing, True)
+    pen = QPen(QColor(color))
+    pen.setWidthF(1.3)
+    painter.setPen(pen)
+    painter.setBrush(Qt.NoBrush)
+    if kind == NODE_DB:
+        painter.drawEllipse(3, 2, 10, 4)
+        painter.drawLine(3, 4, 3, 12)
+        painter.drawLine(13, 4, 13, 12)
+        painter.drawArc(3, 10, 10, 4, 180 * 16, 180 * 16)
+    elif kind == NODE_TABLE:
+        painter.drawRect(2, 3, 12, 10)
+        painter.drawLine(2, 6, 14, 6)
+        painter.drawLine(6, 6, 6, 13)
+        painter.drawLine(10, 6, 10, 13)
+    elif kind == NODE_CONN:
+        painter.drawEllipse(3, 3, 6, 6)
+        painter.drawLine(9, 9, 13, 13)
+        painter.drawLine(13, 9, 13, 13)
+        painter.drawLine(9, 13, 13, 13)
+    else:                                   # 文件夹 / 其它对象
+        painter.drawRect(2, 4, 12, 9)
+        painter.drawLine(2, 6, 8, 6)
+        painter.drawLine(2, 4, 6, 4)
+        painter.drawLine(6, 4, 8, 6)
+    painter.end()
+    icon = QIcon(pix)
+    _ICON_CACHE[key] = icon
+    return icon
 
 
 # 节点类型
@@ -131,6 +177,7 @@ class ObjectTree(QWidget):
         self.tree.itemDoubleClicked.connect(self._on_double_click)
         self.tree.itemExpanded.connect(self._on_expand)
         self.tree.setIndentation(14)
+        self.tree.setIconSize(QSize(16, 16))
         self.tree.setAnimated(True)
         self.tree.setExpandsOnDoubleClick(False)
         layout.addWidget(self.tree)
@@ -151,7 +198,8 @@ class ObjectTree(QWidget):
         self.connections[info.name] = conn
 
         root = QTreeWidgetItem(self.tree)
-        root.setText(0, f"🔌 {info.name}")
+        root.setText(0, info.name)
+        root.setIcon(0, mono_tree_icon(NODE_CONN))
         root.setData(0, Qt.UserRole, (NODE_CONN, info.name))
         root.setData(0, Qt.UserRole + 1, {'host': info.host,
                                           'port': info.port,
@@ -311,7 +359,8 @@ class ObjectTree(QWidget):
 
     def _add_db_node(self, parent: QTreeWidgetItem, conn_name: str, db_name: str):
         item = QTreeWidgetItem(parent)
-        item.setText(0, f"🗄 {db_name}")
+        item.setText(0, db_name)
+        item.setIcon(0, mono_tree_icon(NODE_DB))
         item.setData(0, Qt.UserRole, (NODE_DB, db_name))
         item.setData(0, Qt.UserRole + 1, {'conn': conn_name})
         # 惰性加载：先放一个占位节点
@@ -344,7 +393,8 @@ class ObjectTree(QWidget):
 
         # 表文件夹
         tables_folder = QTreeWidgetItem(item)
-        tables_folder.setText(0, "📁 表")
+        tables_folder.setText(0, "表")
+        tables_folder.setIcon(0, mono_tree_icon('folder'))
         tables_folder.setData(0, Qt.UserRole, (NODE_TABLE_FOLDER, 'tables'))
         tables_folder.setData(0, Qt.UserRole + 1, {'conn': conn_name, 'db': db_name})
 
@@ -366,13 +416,14 @@ class ObjectTree(QWidget):
 
         # 存储过程
         proc_folder = QTreeWidgetItem(item)
-        proc_folder.setText(0, "📁 存储过程")
+        proc_folder.setText(0, "存储过程")
+        proc_folder.setIcon(0, mono_tree_icon('folder'))
         proc_folder.setData(0, Qt.UserRole, (NODE_PROC_FOLDER, 'procedures'))
         proc_folder.setData(0, Qt.UserRole + 1, {'conn': conn_name, 'db': db_name})
         try:
             for p in loader.procedures():
                 pitem = QTreeWidgetItem(proc_folder)
-                pitem.setText(0, f"⚙ {p}")
+                pitem.setText(0, p)
                 pitem.setData(0, Qt.UserRole, (NODE_PROC, p))
                 pitem.setData(0, Qt.UserRole + 1,
                               {'conn': conn_name, 'db': db_name})
@@ -381,13 +432,14 @@ class ObjectTree(QWidget):
 
         # 函数
         fn_folder = QTreeWidgetItem(item)
-        fn_folder.setText(0, "📁 函数")
+        fn_folder.setText(0, "函数")
+        fn_folder.setIcon(0, mono_tree_icon('folder'))
         fn_folder.setData(0, Qt.UserRole, (NODE_FUNC_FOLDER, 'functions'))
         fn_folder.setData(0, Qt.UserRole + 1, {'conn': conn_name, 'db': db_name})
         try:
             for f in loader.functions():
                 fitem = QTreeWidgetItem(fn_folder)
-                fitem.setText(0, f"ƒ {f}")
+                fitem.setText(0, f)
                 fitem.setData(0, Qt.UserRole, (NODE_FUNC, f))
                 fitem.setData(0, Qt.UserRole + 1,
                               {'conn': conn_name, 'db': db_name})
@@ -396,13 +448,14 @@ class ObjectTree(QWidget):
 
         # 触发器
         trg_folder = QTreeWidgetItem(item)
-        trg_folder.setText(0, "📁 触发器")
+        trg_folder.setText(0, "触发器")
+        trg_folder.setIcon(0, mono_tree_icon('folder'))
         trg_folder.setData(0, Qt.UserRole, (NODE_TRIGGER_FOLDER, 'triggers'))
         trg_folder.setData(0, Qt.UserRole + 1, {'conn': conn_name, 'db': db_name})
         try:
             for t in loader.triggers():
                 titem = QTreeWidgetItem(trg_folder)
-                titem.setText(0, f"⚡ {t}")
+                titem.setText(0, t)
                 titem.setData(0, Qt.UserRole, (NODE_TRIGGER, t))
                 titem.setData(0, Qt.UserRole + 1,
                               {'conn': conn_name, 'db': db_name})
@@ -411,13 +464,14 @@ class ObjectTree(QWidget):
 
         # 事件
         evt_folder = QTreeWidgetItem(item)
-        evt_folder.setText(0, "📁 事件")
+        evt_folder.setText(0, "事件")
+        evt_folder.setIcon(0, mono_tree_icon('folder'))
         evt_folder.setData(0, Qt.UserRole, (NODE_EVENT_FOLDER, 'events'))
         evt_folder.setData(0, Qt.UserRole + 1, {'conn': conn_name, 'db': db_name})
         try:
             for e in loader.events():
                 eitem = QTreeWidgetItem(evt_folder)
-                eitem.setText(0, f"⏰ {e}")
+                eitem.setText(0, e)
                 eitem.setData(0, Qt.UserRole, (NODE_EVENT, e))
                 eitem.setData(0, Qt.UserRole + 1,
                               {'conn': conn_name, 'db': db_name})
@@ -433,7 +487,8 @@ class ObjectTree(QWidget):
                         db_name: str, table: str) -> QTreeWidgetItem:
         """表节点：只挂一个"加载中..."占位子项，展开时才查列/索引/触发器。"""
         titem = QTreeWidgetItem(parent)
-        titem.setText(0, f"📋 {table}")
+        titem.setText(0, table)
+        titem.setIcon(0, mono_tree_icon(NODE_TABLE))
         titem.setData(0, Qt.UserRole, (NODE_TABLE, table))
         titem.setData(0, Qt.UserRole + 1,
                       {'conn': conn_name, 'db': db_name})
@@ -511,7 +566,8 @@ class ObjectTree(QWidget):
             empty.setText(0, "（无列信息）")
 
         index_folder = QTreeWidgetItem(item)
-        index_folder.setText(0, "📁 索引")
+        index_folder.setText(0, "索引")
+        index_folder.setIcon(0, mono_tree_icon('folder'))
         index_folder.setData(0, Qt.UserRole, (NODE_INDEX_FOLDER, 'indexes'))
         index_folder.setData(0, Qt.UserRole + 1,
                              {'conn': key[0], 'db': key[1], 'table': key[2]})
@@ -526,13 +582,14 @@ class ObjectTree(QWidget):
                            'unique': bool(idx.get('unique'))})
 
         trg_folder = QTreeWidgetItem(item)
-        trg_folder.setText(0, "📁 触发器")
+        trg_folder.setText(0, "触发器")
+        trg_folder.setIcon(0, mono_tree_icon('folder'))
         trg_folder.setData(0, Qt.UserRole, (NODE_TRIGGER_FOLDER, 'triggers'))
         trg_folder.setData(0, Qt.UserRole + 1,
                            {'conn': key[0], 'db': key[1], 'table': key[2]})
         for trg in cached.get('triggers') or []:
             titem = QTreeWidgetItem(trg_folder)
-            titem.setText(0, f"⚡ {trg.get('name', '')}")
+            titem.setText(0, trg.get('name', ''))
             titem.setData(0, Qt.UserRole, (NODE_TRIGGER, str(trg.get('name', ''))))
             titem.setData(0, Qt.UserRole + 1,
                           {'conn': key[0], 'db': key[1], 'table': key[2],

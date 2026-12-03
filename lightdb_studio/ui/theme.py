@@ -15,7 +15,7 @@ DESIGN_TOKENS = {
     # task-52：内置 SVG 图标 token（本地优先，按主题色着色）
     'icon': {'asset_dir': 'assets/icons', 'size': 24, 'stroke': 1.8,
              'theme_adaptive': True},
-    'ribbon_button': {'min_width': 60, 'min_height': 58},
+    'ribbon_button': {'min_width': 56, 'min_height': 52},
 }
 
 
@@ -101,7 +101,8 @@ QTreeWidget::item:hover, QTreeView::item:hover {{
 QHeaderView::section {{
     background-color: {c['panel']};
     color: {c['fg_dim']};
-    padding: 5px 8px;
+    padding: 3px 6px;
+    font-size: 12px;
     border: none;
     border-right: 1px solid {c['border']};
     border-bottom: 1px solid {c['border']};
@@ -125,7 +126,7 @@ QTabWidget::pane {{
 QTabBar::tab {{
     background: {c['panel']};
     color: {c['fg_dim']};
-    padding: 6px 14px;
+    padding: 4px 10px;
     border: 1px solid {c['border']};
     border-bottom: none;
     margin-right: 2px;

@@ -563,7 +563,8 @@ class ResultTable(QWidget):
         # 表头点击 → Qt 的事件先到这里，由 sort_by() 用类型化 key 重排。
         self.table.setSortingEnabled(False)
         self.table.horizontalHeader().setSortIndicatorShown(True)
-        self.table.verticalHeader().setDefaultSectionSize(22)
+        self.table.horizontalHeader().setFixedHeight(24)
+        self.table.verticalHeader().setDefaultSectionSize(20)
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.horizontalHeader().setSectionsMovable(True)
         self.table.horizontalHeader().sectionClicked.connect(
@@ -606,6 +607,8 @@ class ResultTable(QWidget):
         self.virtual_view.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.virtual_view.setSortingEnabled(False)
         self.virtual_view.horizontalHeader().setSortIndicatorShown(True)
+        self.virtual_view.horizontalHeader().setFixedHeight(24)
+        self.virtual_view.verticalHeader().setDefaultSectionSize(20)
         self.virtual_view.horizontalHeader().setStretchLastSection(True)
         self.virtual_view.horizontalHeader().setSectionsMovable(True)
         self.virtual_view.horizontalHeader().sectionClicked.connect(

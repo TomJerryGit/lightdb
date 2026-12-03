@@ -382,7 +382,8 @@ def test_settings_roundtrip_ribbon_customization(tmp_path, monkeypatch):
 def test_navicat_theme_registered_and_runtime_tokens():
     _app()
     from lightdb_studio.ui.theme import (
-        THEMES, apply_theme, theme_color, theme_qss, theme_tokens)
+        DESIGN_TOKENS, THEMES, apply_theme, theme_color, theme_qss,
+        theme_tokens)
 
     assert 'navicat' in THEMES
     colors = theme_tokens('navicat')['colors']
@@ -390,6 +391,7 @@ def test_navicat_theme_registered_and_runtime_tokens():
     assert colors['accent'] == '#1677ff'
     assert 'QToolBar#RibbonBar' in theme_qss('navicat')
     assert 'QStatusBar' in theme_qss('navicat')
+    assert DESIGN_TOKENS['ribbon_button']['min_height'] <= 52
     app = _QT_APP
     apply_theme(app, 'navicat')
     try:
@@ -397,6 +399,38 @@ def test_navicat_theme_registered_and_runtime_tokens():
         assert theme_color('accent') == '#1677ff'
     finally:
         apply_theme(app, 'dark')
+
+
+def test_object_tree_uses_monochrome_icons_without_emoji():
+    _app()
+    from lightdb_studio.ui.object_tree import (
+        NODE_DB, NODE_TABLE, ObjectTree, mono_tree_icon)
+
+    assert not mono_tree_icon(NODE_DB).isNull()
+    assert not mono_tree_icon(NODE_TABLE).isNull()
+    tree = ObjectTree()
+    try:
+        assert tree.tree.iconSize().width() == 16
+        parent = tree.tree.invisibleRootItem()
+        node = tree._add_table_node(parent, 'demo', 'default', 'demo_orders')
+        assert node.text(0) == 'demo_orders'
+        assert not node.icon(0).isNull()
+        assert '📋' not in node.text(0)
+    finally:
+        tree.close()
+
+
+def test_result_table_header_is_compact():
+    _app()
+    from lightdb_studio.ui.result_table import ResultTable
+
+    table = ResultTable()
+    try:
+        assert table.table.horizontalHeader().height() == 24
+        assert table.table.verticalHeader().defaultSectionSize() == 20
+        assert table.virtual_view.horizontalHeader().height() == 24
+    finally:
+        table.close()
 
 
 def test_result_table_copy_as_where_in():
