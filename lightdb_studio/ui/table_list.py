@@ -3,19 +3,31 @@
 在主编辑区显示当前库的表清单（表名/行数/引擎/备注），双击打开数据编辑器。
 只读查询失败时降级为 ``conn.get_tables()`` + 逐表 COUNT，绝不显示假数据。
 """
-from PySide6.QtCore import Qt, Signal
+import json
+from pathlib import Path
+
+from PySide6.QtCore import Qt, Signal, QTimer
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
     QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView,
+    QMenu, QStyle, QApplication,
 )
+
+STATE_FILE = Path.home() / '.lightdb_studio' / 'table_list_state.json'
 
 
 class TableListWidget(QWidget):
     table_activated = Signal(str)
+    design_table_requested = Signal(str)
+    table_delete_requested = Signal(str)
+
+    state_path = STATE_FILE
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._tables = []
+        self._restoring = True
+        self._state = self._load_state()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
         layout.setSpacing(6)
@@ -23,7 +35,8 @@ class TableListWidget(QWidget):
         bar = QHBoxLayout()
         self.filter_edit = QLineEdit()
         self.filter_edit.setPlaceholderText('过滤表名...')
-        self.filter_edit.textChanged.connect(self._apply_filter)
+        self.filter_edit.setText(str(self._state.get('filter') or ''))
+        self.filter_edit.textChanged.connect(self._on_filter_changed)
         bar.addWidget(self.filter_edit, 1)
         self.refresh_btn = QPushButton('刷新')
         self.refresh_btn.clicked.connect(self._refresh_clicked)
@@ -49,9 +62,83 @@ class TableListWidget(QWidget):
         self.table.horizontalHeader().setSectionResizeMode(
             3, QHeaderView.Stretch)
         self.table.cellDoubleClicked.connect(self._on_double_click)
+        self.table.horizontalHeader().sortIndicatorChanged.connect(
+            self._schedule_save)
+        self.table.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.table.customContextMenuRequested.connect(
+            self._show_context_menu)
         layout.addWidget(self.table, 1)
 
         self._conn = None
+        self._save_timer = QTimer(self)
+        self._save_timer.setSingleShot(True)
+        self._save_timer.setInterval(400)
+        self._save_timer.timeout.connect(self.save_state)
+        self._restoring = False
+
+    # ---------- 状态持久化 ----------
+
+    @classmethod
+    def _load_state(cls):
+        try:
+            data = json.loads(cls.state_path.read_text(encoding='utf-8'))
+        except Exception:
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def save_state(self):
+        header = self.table.horizontalHeader()
+        state = {
+            'filter': self.filter_edit.text(),
+            'sort_column': int(header.sortIndicatorSection()),
+            'sort_order': int(header.sortIndicatorOrder().value),
+            'selected_table': self._current_table_name(),
+        }
+        try:
+            self.state_path.parent.mkdir(parents=True, exist_ok=True)
+            self.state_path.write_text(
+                json.dumps(state, ensure_ascii=False, indent=2),
+                encoding='utf-8')
+            self._state = state
+        except Exception:
+            pass
+
+    def _schedule_save(self, *_args):
+        if not self._restoring:
+            self._save_timer.start()
+
+    def _on_filter_changed(self, text):
+        self._apply_filter(text)
+        self._schedule_save()
+
+    def _current_table_name(self):
+        row = self.table.currentRow()
+        if row < 0:
+            return ''
+        item = self.table.item(row, 0)
+        return str(item.data(Qt.UserRole) or item.text()) if item else ''
+
+    def _restore_sort_and_selection(self):
+        header = self.table.horizontalHeader()
+        column = int(self._state.get('sort_column', 0) or 0)
+        order = int(self._state.get('sort_order', 0) or 0)
+        if 0 <= column < self.table.columnCount():
+            self.table.sortItems(
+                column, Qt.DescendingOrder if order else Qt.AscendingOrder)
+        name = str(self._state.get('selected_table') or '')
+        if not name:
+            return
+        for row in range(self.table.rowCount()):
+            item = self.table.item(row, 0)
+            if item is not None and item.text() == name:
+                self.table.selectRow(row)
+                break
+
+    def closeEvent(self, event):
+        self.save_state()
+        super().closeEvent(event)
+
+    # ---------- 数据 ----------
 
     def refresh(self, conn):
         self._conn = conn
@@ -76,7 +163,8 @@ class TableListWidget(QWidget):
             rows.append((name, count, info.get('engine', ''),
                          info.get('comment', '')))
         self._tables = sorted(rows, key=lambda r: r[0].lower())
-        self._fill(self._tables)
+        self._apply_filter(self.filter_edit.text())
+        self._restore_sort_and_selection()
         self.status_label.setText(
             f'{len(self._tables)} 张表 · 双击打开数据')
 
@@ -148,4 +236,43 @@ class TableListWidget(QWidget):
             return
         name = item.data(Qt.UserRole) or item.text()
         if name:
+            self.table.selectRow(row)
+            self.save_state()
             self.table_activated.emit(str(name))
+
+    def build_context_menu(self, name):
+        menu = QMenu(self)
+        style = self.style()
+        act = menu.addAction(
+            style.standardIcon(QStyle.SP_FileDialogContentsView), '打开数据')
+        act.triggered.connect(lambda: self.table_activated.emit(name))
+        act = menu.addAction(
+            style.standardIcon(QStyle.SP_FileDialogDetailedView), '设计表')
+        act.triggered.connect(lambda: self.design_table_requested.emit(name))
+        act = menu.addAction(
+            style.standardIcon(QStyle.SP_FileIcon), '复制表名')
+        act.triggered.connect(
+            lambda: QApplication.clipboard().setText(name))
+        menu.addSeparator()
+        act = menu.addAction(
+            style.standardIcon(QStyle.SP_BrowserReload), '刷新')
+        act.triggered.connect(self._refresh_clicked)
+        menu.addSeparator()
+        act = menu.addAction(
+            style.standardIcon(QStyle.SP_TrashIcon), '删除表…')
+        act.triggered.connect(
+            lambda: self.table_delete_requested.emit(name))
+        return menu
+
+    def _show_context_menu(self, pos):
+        row = self.table.rowAt(pos.y())
+        if row < 0:
+            return
+        item = self.table.item(row, 0)
+        if item is None:
+            return
+        self.table.selectRow(row)
+        self.save_state()
+        name = str(item.data(Qt.UserRole) or item.text())
+        self.build_context_menu(name).exec(
+            self.table.viewport().mapToGlobal(pos))

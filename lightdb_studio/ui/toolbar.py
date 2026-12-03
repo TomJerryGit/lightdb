@@ -199,6 +199,9 @@ class NavicatCategoryBar(QToolBar):
         self.setIconSize(QSize(28, 28))
         self.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
         self.buttons = {}
+        self._category_actions = {}
+        self._hidden_categories = set()
+        self._overflow_guard = False
         for group, label, icon_name in categories:
             button = QToolButton(self)
             button.setProperty('navCategory', True)
@@ -212,9 +215,71 @@ class NavicatCategoryBar(QToolBar):
             button.clicked.connect(
                 lambda _checked=False, g=group:
                 self.category_selected.emit(g))
-            self.addWidget(button)
+            action = self.addWidget(button)
             self.buttons[group] = button
+            self._category_actions[group] = action
+        self._overflow_btn = QToolButton(self)
+        self._overflow_btn.setText('»')
+        self._overflow_btn.setToolTip('更多分类')
+        self._overflow_btn.setPopupMode(QToolButton.InstantPopup)
+        self._overflow_btn.setAutoRaise(True)
+        menu = QMenu(self._overflow_btn)
+        menu.aboutToShow.connect(self._populate_overflow_menu)
+        self._overflow_btn.setMenu(menu)
+        self._overflow_action = self.addWidget(self._overflow_btn)
+        self._overflow_action.setVisible(False)
         self.setAccessibleName('Navicat 分类')
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        QTimer.singleShot(0, self._update_overflow)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        QTimer.singleShot(0, self._update_overflow)
+
+    def _update_overflow(self):
+        if self._overflow_guard or not self.isVisible() or self.width() <= 0:
+            return
+        self._overflow_guard = True
+        try:
+            self._hidden_categories = set()
+            for group, button in self.buttons.items():
+                button.setVisible(True)
+                self._category_actions[group].setVisible(True)
+            self._overflow_btn.setVisible(False)
+            self._overflow_action.setVisible(False)
+            available = self.width() - 8
+            overflow_width = self._overflow_btn.sizeHint().width() + 10
+            widths = {group: button.sizeHint().width()
+                      for group, button in self.buttons.items()}
+            visible = list(self.buttons)
+            while (visible
+                   and sum(widths[g] for g in visible) + overflow_width
+                   > available):
+                group = visible.pop()
+                self._hidden_categories.add(group)
+                self.buttons[group].setVisible(False)
+                self._category_actions[group].setVisible(False)
+            self._overflow_btn.setVisible(bool(self._hidden_categories))
+            self._overflow_action.setVisible(bool(self._hidden_categories))
+        finally:
+            self._overflow_guard = False
+
+    def _populate_overflow_menu(self):
+        menu = self._overflow_btn.menu()
+        if menu is None:
+            return
+        menu.clear()
+        for group in self.buttons:
+            if group not in self._hidden_categories:
+                continue
+            action = menu.addAction(self.buttons[group].text())
+            action.triggered.connect(
+                lambda _checked=False, g=group:
+                self.category_selected.emit(g))
+        if menu.isEmpty():
+            menu.addAction('（无更多分类）').setEnabled(False)
 
     def select(self, group):
         for name, button in self.buttons.items():

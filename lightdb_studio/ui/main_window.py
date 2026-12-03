@@ -1060,6 +1060,10 @@ class MainWindow(QMainWindow):
             from .table_list import TableListWidget
             widget = TableListWidget(self)
             widget.table_activated.connect(self._open_data_editor)
+            widget.design_table_requested.connect(
+                self._design_table_from_list)
+            widget.table_delete_requested.connect(
+                self._delete_table_from_list)
             widget.destroyed.connect(self._on_table_list_destroyed)
             self._table_list_widget = widget
         index = self.tabs.indexOf(widget)
@@ -1071,6 +1075,37 @@ class MainWindow(QMainWindow):
 
     def _on_table_list_destroyed(self, *_args):
         self._table_list_widget = None
+
+    def _design_table_from_list(self, table):
+        conn = self._get_current_conn()
+        if conn is None:
+            QMessageBox.warning(self, '提示', '请先选择一个连接')
+            return
+        dlg = TableDesigner(conn, self, table_name=table)
+        if dlg.exec() == TableDesigner.Accepted:
+            self.object_tree.refresh_all()
+            widget = getattr(self, '_table_list_widget', None)
+            if widget is not None:
+                widget.refresh(conn)
+
+    def _delete_table_from_list(self, table):
+        conn = self._get_current_conn()
+        if conn is None:
+            QMessageBox.warning(self, '提示', '请先选择一个连接')
+            return
+        ret = QMessageBox.question(
+            self, '确认', f'确定要删除表 {table} 吗？此操作不可恢复！')
+        if ret != QMessageBox.Yes:
+            return
+        _affected, error = conn.execute(f'DROP TABLE `{table}`')
+        if error:
+            QMessageBox.critical(self, '删除失败', str(error))
+            return
+        widget = getattr(self, '_table_list_widget', None)
+        if widget is not None:
+            widget.refresh(conn)
+        self.object_tree.refresh_all()
+        self._set_status(f'已删除表: {table}')
 
     def _leave_table_list(self):
         widget = getattr(self, '_table_list_widget', None)

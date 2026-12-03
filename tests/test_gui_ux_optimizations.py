@@ -535,6 +535,48 @@ def test_table_list_widget_shows_metadata_and_double_click():
         widget.close()
 
 
+def test_table_list_context_menu_signals():
+    _app()
+    from lightdb_studio.ui.table_list import TableListWidget
+
+    widget = TableListWidget()
+    opened, designed, deleted = [], [], []
+    widget.table_activated.connect(opened.append)
+    widget.design_table_requested.connect(designed.append)
+    widget.table_delete_requested.connect(deleted.append)
+    try:
+        menu = widget.build_context_menu('demo_orders')
+        actions = {a.text(): a for a in menu.actions() if not a.isSeparator()}
+        assert all(not a.icon().isNull() for a in actions.values())
+        actions['打开数据'].trigger()
+        actions['设计表'].trigger()
+        actions['删除表…'].trigger()
+        assert opened == ['demo_orders']
+        assert designed == ['demo_orders']
+        assert deleted == ['demo_orders']
+    finally:
+        widget.close()
+
+
+def test_table_list_state_persistence(tmp_path, monkeypatch):
+    _app()
+    from lightdb_studio.ui.table_list import TableListWidget
+
+    monkeypatch.setattr(TableListWidget, 'state_path',
+                        tmp_path / 'table_list.json')
+    first = TableListWidget()
+    try:
+        first.filter_edit.setText('orders')
+        first.save_state()
+    finally:
+        first.close()
+    second = TableListWidget()
+    try:
+        assert second.filter_edit.text() == 'orders'
+    finally:
+        second.close()
+
+
 def test_navicat_category_bar_selects_group():
     _app()
     from lightdb_studio.ui.toolbar import NavicatCategoryBar
@@ -549,6 +591,32 @@ def test_navicat_category_bar_selects_group():
         assert bar.buttons['表'].property('navSelected') is True
         assert bar.buttons['连接'].property('navSelected') is False
         assert not bar.buttons['表'].icon().isNull()
+    finally:
+        bar.close()
+
+
+def test_navicat_category_bar_overflow_on_narrow_width():
+    _app()
+    from lightdb_studio.ui.toolbar import NavicatCategoryBar
+
+    names = ['连接', '用户', '表', '视图', '查询', '报表', '备份',
+             '计划', '模型', '工具']
+    bar = NavicatCategoryBar([(n, n, 'view') for n in names])
+    try:
+        bar.resize(260, 70)
+        bar.show()
+        _QT_APP.processEvents()
+        bar._update_overflow()
+        assert bar._hidden_categories
+        assert bar._overflow_btn.isVisible()
+        bar._populate_overflow_menu()
+        assert not bar._overflow_btn.menu().isEmpty()
+
+        bar.resize(1200, 70)
+        _QT_APP.processEvents()
+        bar._update_overflow()
+        assert not bar._hidden_categories
+        assert not bar._overflow_btn.isVisible()
     finally:
         bar.close()
 
