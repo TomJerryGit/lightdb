@@ -433,6 +433,24 @@ def test_result_table_header_is_compact():
         table.close()
 
 
+def test_ribbon_uses_compact_navicat_layout():
+    _app()
+    from PySide6.QtCore import Qt
+
+    from lightdb_studio.ui.toolbar import RibbonActionSpec, RibbonBar
+
+    ribbon = RibbonBar([
+        RibbonActionSpec('a', 'A', 'A', lambda: None, group='连接')])
+    try:
+        assert ribbon.iconSize().width() == 18
+        assert ribbon.toolButtonStyle() == Qt.ToolButtonTextUnderIcon
+        button = ribbon.button('a')
+        assert button.minimumHeight() <= 46
+        assert ribbon.groups == ['连接']
+    finally:
+        ribbon.close()
+
+
 def test_result_table_copy_as_where_in():
     _app()
     from PySide6.QtWidgets import QTableWidgetSelectionRange

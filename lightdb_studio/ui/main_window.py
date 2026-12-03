@@ -370,6 +370,7 @@ class MainWindow(QMainWindow):
     def _build_ui(self):
         # 左侧：对象浏览器
         self.object_tree = ObjectTree()
+        self.object_tree.tree.setUniformRowHeights(True)
         self.object_tree.query_requested.connect(self._on_query_requested)
         self.object_tree.new_query_requested.connect(self._open_sql_in_new_tab)
         # G1：对象树里的设计表/导入/导出动作接线到现有实现
@@ -392,6 +393,7 @@ class MainWindow(QMainWindow):
         # 右侧：多功能 Tab
         self.right_tabs = QTabWidget()
         self.right_tabs.setTabPosition(QTabWidget.North)
+        self.right_tabs.setDocumentMode(True)
         self._right_tab_title_keys = {}
 
         # 首屏可见的右侧标签（右侧工具面板的第一个标签是"历史"）：
@@ -435,6 +437,7 @@ class MainWindow(QMainWindow):
 
         # 中间：Tab 容器
         self.tabs = QTabWidget()
+        self.tabs.setDocumentMode(True)
         self.tabs.setTabsClosable(True)
         self.tabs.setMovable(True)
         self.tabs.tabCloseRequested.connect(self._close_tab)
@@ -1067,6 +1070,7 @@ class MainWindow(QMainWindow):
 
     def _build_statusbar(self):
         sb = QStatusBar()
+        sb.setSizeGripEnabled(False)
         self.setStatusBar(sb)
         # 用只读 QLineEdit 而不是 QLabel：完整错误文本可以在状态栏里
         # 直接选中复制（以前是 `any_error[:80]` 静默截断，后面的诊断信息
@@ -1225,8 +1229,12 @@ class MainWindow(QMainWindow):
             info = conn.config
             self.conn_label.setText(
                 f"已连接: {info.name} @ {info.host}:{info.port}")
+            self.setWindowTitle(
+                f"{i18n.t('app.title')} v{_STUDIO_VERSION} - {info.name}")
         else:
             self.conn_label.setText("未连接")
+            self.setWindowTitle(
+                f"{i18n.t('app.title')} v{_STUDIO_VERSION}")
         self._update_cursor_status()
         # N1：Ribbon 依赖连接的动作显式禁用/启用
         self._update_ribbon_state()

@@ -15,7 +15,7 @@ DESIGN_TOKENS = {
     # task-52：内置 SVG 图标 token（本地优先，按主题色着色）
     'icon': {'asset_dir': 'assets/icons', 'size': 24, 'stroke': 1.8,
              'theme_adaptive': True},
-    'ribbon_button': {'min_width': 56, 'min_height': 52},
+    'ribbon_button': {'min_width': 56, 'min_height': 42},
 }
 
 
@@ -93,7 +93,7 @@ QTreeWidget, QTreeView, QTableView, QTableWidget {{
     selection-color: {c['selection_fg']};
 }}
 QTreeWidget::item, QTreeView::item {{
-    padding: 3px 4px;
+    padding: 2px 4px;
 }}
 QTreeWidget::item:hover, QTreeView::item:hover {{
     background-color: {c['hover']};
@@ -194,6 +194,7 @@ QStatusBar {{
 QMenuBar {{
     background: {c['panel']};
     color: {c['fg']};
+    padding: 1px 2px;
 }}
 QMenuBar::item:selected {{
     background: {c['hover']};
@@ -322,7 +323,7 @@ QToolButton[ribbon="true"] {{
     background: transparent;
     border: 1px solid transparent;
     border-radius: {r['md']}px;
-    padding: {t['spacing']['xs']}px {t['spacing']['sm']}px;
+    padding: 2px {t['spacing']['sm']}px;
     min-width: {t['ribbon_button']['min_width']}px;
     min-height: {t['ribbon_button']['min_height']}px;
     color: {c['ribbon_text']};
@@ -348,7 +349,7 @@ QLabel[ribbonGroup="true"] {{
 QFrame#RibbonGroup {{
     background: transparent;
     border-right: 1px solid {c['border_soft']};
-    padding: 2px {t['spacing']['sm']}px;
+    padding: 1px {t['spacing']['sm']}px;
 }}
 QPushButton:focus, QToolButton:focus, QComboBox:focus, QSpinBox:focus {{
     border: 2px solid {c['focus_ring']};
