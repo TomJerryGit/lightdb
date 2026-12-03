@@ -3038,7 +3038,13 @@ class MainWindow(QMainWindow):
             self.object_tree.tree.setAccessibleName(i18n.t('a11y.object_tree'))
         except Exception:
             pass
-        self.setWindowTitle(f"{i18n.t('app.title')} v{_STUDIO_VERSION}")
+        try:
+            conn = self._get_current_conn()
+        except Exception:
+            conn = None
+        self._update_window_title(
+            conn.config.name if conn is not None and conn.is_connected()
+            else '')
         # 刷新 key 列表（供测试/下一次热切换使用；只存字符串 key，不存 QWidget）
         try:
             self._setup_i18n_refs()
