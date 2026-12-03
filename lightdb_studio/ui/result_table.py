@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
     QListWidgetItem, QFileDialog, QTableView,
 )
 from PySide6.QtCore import Qt, Signal, QAbstractTableModel, QModelIndex
-from PySide6.QtGui import QColor, QFont, QAction
+from PySide6.QtGui import QColor, QFont, QAction, QKeySequence, QShortcut
 
 # 从 `format_db_error` 的文本里回捞字段（如 `错误码  : 1064` / `SQLSTATE: 42000`）。
 # 目的：错误以字符串形式到达界面时（DBConnection.execute 的返回值就是这种
@@ -570,6 +570,11 @@ class ResultTable(QWidget):
         self.table.horizontalHeader().sectionResized.connect(
             self._on_section_resized)
 
+        # 2026-12-03：Ctrl+C 复制选中单元格（此前只有右键菜单/API）
+        copy_shortcut = QShortcut(QKeySequence.Copy, self.table)
+        copy_shortcut.setContext(Qt.WidgetWithChildrenShortcut)
+        copy_shortcut.activated.connect(self.copy_selection)
+
         layout.addWidget(self.table)
 
         # G3：完整虚拟化视图（≥VIRTUAL_THRESHOLD 行时替代 QTableWidget）
@@ -601,6 +606,9 @@ class ResultTable(QWidget):
             self._mark_user_resizing)
         self.virtual_view.horizontalHeader().sectionResized.connect(
             self._on_virtual_section_resized)
+        virtual_copy = QShortcut(QKeySequence.Copy, self.virtual_view)
+        virtual_copy.setContext(Qt.WidgetWithChildrenShortcut)
+        virtual_copy.activated.connect(self.copy_selection)
         layout.addWidget(self.virtual_view)
 
         # 错误视图

@@ -82,6 +82,7 @@ class ObjectTree(QWidget):
         # P1-6 表级缓存：key=(conn_name, db, table) -> {'columns','indexes','triggers'}
         self._table_cache = {}
         self._build_ui()
+        self._refresh_empty_hint()
 
     def _build_ui(self):
         layout = QVBoxLayout(self)
@@ -109,6 +110,15 @@ class ObjectTree(QWidget):
         bar_layout.addWidget(self.refresh_status_label)
 
         layout.addWidget(bar)
+
+        # 未连接空态（2026-12-03）：不插入树节点，避免影响 topLevelItemCount
+        self.empty_hint = QLabel(
+            "未连接\n点击「新建连接」或「编辑连接」建立连接")
+        self.empty_hint.setAlignment(Qt.AlignCenter)
+        self.empty_hint.setWordWrap(True)
+        self.empty_hint.setStyleSheet(
+            'color: #969696; padding: 16px; font-size: 13px;')
+        layout.addWidget(self.empty_hint)
 
         # 树
         self.tree = _DraggableTree(self)
@@ -165,6 +175,7 @@ class ObjectTree(QWidget):
             err_item = QTreeWidgetItem(root)
             err_item.setText(0, f"⚠ 加载失败: {e}")
             err_item.setForeground(0, QColor("#f48771"))
+        self._refresh_empty_hint()
 
     def select_connection(self, name: str) -> bool:
         """把 `name` 这条连接设为「当前连接」（找不到返回 False）。
@@ -195,6 +206,13 @@ class ObjectTree(QWidget):
             except Exception:
                 pass
             del self.connections[name]
+        self._refresh_empty_hint()
+
+    def _refresh_empty_hint(self):
+        """有连接时隐藏空态提示，无连接时显示。"""
+        hint = getattr(self, 'empty_hint', None)
+        if hint is not None:
+            hint.setVisible(not self.connections)
 
     def refresh_all(self):
         """重建整棵树；保留展开的库/当前选择，反馈刷新结果（task-87）。"""

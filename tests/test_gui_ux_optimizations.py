@@ -157,3 +157,38 @@ def test_query_history_tooltip_shows_full_sql():
         assert panel.list_widget.item(0).toolTip() == sql
     finally:
         panel.close()
+
+
+def test_object_tree_shows_empty_hint_without_connections():
+    _app()
+    from lightdb_studio.ui.object_tree import ObjectTree
+
+    tree = ObjectTree()
+    try:
+        assert tree.connections == {}
+        assert not tree.empty_hint.isHidden()
+        assert '未连接' in tree.empty_hint.text()
+    finally:
+        tree.close()
+
+
+def test_result_table_ctrl_c_copies_selection():
+    _app()
+    from PySide6.QtGui import QKeySequence, QShortcut
+    from PySide6.QtWidgets import QApplication, QTableWidgetSelectionRange
+
+    from lightdb_studio.ui.result_table import ResultTable
+
+    table = ResultTable()
+    try:
+        shortcuts = table.table.findChildren(QShortcut)
+        assert any(s.key() == QKeySequence.Copy for s in shortcuts)
+        table.show_result(['id', 'name'], [[1, 'a'], [2, 'b']])
+        table.table.clearSelection()
+        table.table.setRangeSelected(
+            QTableWidgetSelectionRange(0, 1, 0, 1), True)
+        copied = table.copy_selection()
+        assert copied == 'a'
+        assert QApplication.clipboard().text() == 'a'
+    finally:
+        table.close()
