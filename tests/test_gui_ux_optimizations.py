@@ -222,3 +222,47 @@ def test_ai_stop_discards_late_answer():
         assert '已停止等待' in text
     finally:
         panel.close()
+
+
+def test_result_table_copy_column_names_and_sql_literals():
+    _app()
+    from PySide6.QtWidgets import QTableWidgetSelectionRange
+
+    from lightdb_studio.ui.result_table import ResultTable
+
+    table = ResultTable()
+    try:
+        table.show_result(['id', 'name'], [[1, 'a'], [2, 'b']])
+        table.table.clearSelection()
+        table.table.setRangeSelected(
+            QTableWidgetSelectionRange(0, 0, 1, 1), True)
+        assert table.copy_column_names() == 'id, name'
+        assert table.copy_as_sql_literals() == "1, 'a', 2, 'b'"
+    finally:
+        table.close()
+
+
+def test_object_tree_filter_reports_match_count():
+    _app()
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QTreeWidgetItem
+
+    from lightdb_studio.ui.object_tree import (
+        NODE_CONN, NODE_DB, NODE_TABLE, NODE_TABLE_FOLDER, ObjectTree)
+
+    tree = ObjectTree()
+    try:
+        conn = QTreeWidgetItem(tree.tree)
+        conn.setData(0, Qt.UserRole, (NODE_CONN, 'demo'))
+        db = QTreeWidgetItem(conn)
+        db.setData(0, Qt.UserRole, (NODE_DB, 'default'))
+        folder = QTreeWidgetItem(db)
+        folder.setData(0, Qt.UserRole, (NODE_TABLE_FOLDER, '表'))
+        for name in ('alpha', 'beta'):
+            node = QTreeWidgetItem(folder)
+            node.setData(0, Qt.UserRole, (NODE_TABLE, name))
+        tree._filter_text = 'alp'
+        tree._apply_filter_now()
+        assert '匹配 1 张表' in tree.refresh_status_label.text()
+    finally:
+        tree.close()

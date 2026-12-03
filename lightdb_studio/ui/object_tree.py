@@ -812,6 +812,34 @@ class ObjectTree(QWidget):
                 expand(self.tree.invisibleRootItem())
             except Exception:
                 pass
+        self._show_filter_count()
+
+    def _visible_table_count(self):
+        count = 0
+
+        def walk(parent):
+            nonlocal count
+            for i in range(parent.childCount()):
+                child = parent.child(i)
+                data = child.data(0, Qt.UserRole)
+                if data and data[0] == NODE_TABLE and not child.isHidden():
+                    count += 1
+                walk(child)
+
+        walk(self.tree.invisibleRootItem())
+        return count
+
+    def _show_filter_count(self):
+        label = getattr(self, 'refresh_status_label', None)
+        if label is None:
+            return
+        if not self._filter_text:
+            if label.text().startswith(('匹配 ', '无匹配表')):
+                label.setText('')
+            return
+        count = self._visible_table_count()
+        label.setText(f'匹配 {count} 张表' if count else '无匹配表')
+        label.setStyleSheet('color: #8a8a8a;')
 
     def _filter_node(self, parent):
         for i in range(parent.childCount()):

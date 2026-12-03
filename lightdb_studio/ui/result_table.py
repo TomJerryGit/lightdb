@@ -1845,6 +1845,31 @@ class ResultTable(QWidget):
     def copy_without_headers(self):
         return self.copy_selection(include_headers=False)
 
+    def copy_column_names(self):
+        """复制选中列的列名（未选中时取当前单元格所在列）。"""
+        rows, cols, matrix = self._selected_matrix()
+        if not cols:
+            current = self.table.currentColumn()
+            if current < 0:
+                return ''
+            cols = [current]
+        names = [self._column_name(c) for c in cols]
+        text = ', '.join(names)
+        QApplication.clipboard().setText(text)
+        self.info_label.setText(f'已复制 {len(names)} 个列名')
+        return text
+
+    def copy_as_sql_literals(self):
+        """把选中单元格转成 SQL 常量（字符串加引号、NULL/数字原样）。"""
+        rows, cols, matrix = self._selected_matrix()
+        if not rows:
+            return ''
+        values = [value for row in matrix for value in row]
+        text = ', '.join(self._sql_literal(value) for value in values)
+        QApplication.clipboard().setText(text)
+        self.info_label.setText(f'已复制 {len(values)} 个 SQL 常量')
+        return text
+
     @staticmethod
     def _sql_literal(value):
         if value is None:
@@ -1899,6 +1924,11 @@ class ResultTable(QWidget):
         act.triggered.connect(self.copy_as_insert)
         act = menu.addAction('复制为 CSV')
         act.triggered.connect(self.copy_as_csv)
+        menu.addSeparator()
+        act = menu.addAction('复制列名')
+        act.triggered.connect(self.copy_column_names)
+        act = menu.addAction('复制为 SQL 常量')
+        act.triggered.connect(self.copy_as_sql_literals)
         return menu
 
     def build_context_menu(self, parent=None):
