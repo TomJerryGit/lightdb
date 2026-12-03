@@ -1223,18 +1223,20 @@ class MainWindow(QMainWindow):
                 widget.setParent(None)
                 widget.deleteLater()
 
+    def _update_window_title(self, conn_name=''):
+        base = f"{i18n.t('app.title')} v{_STUDIO_VERSION}"
+        self.setWindowTitle(f"{base} - {conn_name}" if conn_name else base)
+
     def _on_tab_changed(self, idx):
         conn = self._get_current_conn()
         if conn and conn.is_connected():
             info = conn.config
             self.conn_label.setText(
                 f"已连接: {info.name} @ {info.host}:{info.port}")
-            self.setWindowTitle(
-                f"{i18n.t('app.title')} v{_STUDIO_VERSION} - {info.name}")
+            self._update_window_title(info.name)
         else:
             self.conn_label.setText("未连接")
-            self.setWindowTitle(
-                f"{i18n.t('app.title')} v{_STUDIO_VERSION}")
+            self._update_window_title()
         self._update_cursor_status()
         # N1：Ribbon 依赖连接的动作显式禁用/启用
         self._update_ribbon_state()
@@ -1630,6 +1632,7 @@ class MainWindow(QMainWindow):
                 last_text = '自动连接: %s' % info.name
                 last_failed = False
                 self.object_tree.select_connection(info.name)
+                self._update_window_title(info.name)
             self._on_tab_changed(self.tabs.currentIndex())
 
         if last_text:
