@@ -11,12 +11,12 @@ task-52：图标加载优先级 **本地单色 SVG → QtAwesome（若安装）�
 from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QSize
+from PySide6.QtCore import Qt, QSize, QTimer
 from PySide6.QtGui import QAction, QIcon, QPixmap, QPainter, QColor
 from PySide6.QtWidgets import (
     QToolBar, QWidget, QHBoxLayout, QVBoxLayout, QLabel, QToolButton,
     QFrame, QApplication, QStyle, QDialog, QDialogButtonBox,
-    QTreeWidget, QTreeWidgetItem, QListWidget, QPushButton,
+    QTreeWidget, QTreeWidgetItem, QListWidget, QPushButton, QMenu,
 )
 
 from .theme import DESIGN_TOKENS, icon_color
@@ -300,6 +300,18 @@ class RibbonBar(QToolBar):
         self._connection_dependent = []
         self._compat_actions = []
         self._specs = list(specs or [])
+        self._group_separators = {}
+        self._hidden_groups = set()
+        self._overflow_guard = False
+        self._overflow_btn = QToolButton(self)
+        self._overflow_btn.setText('»')
+        self._overflow_btn.setToolTip('更多操作')
+        self._overflow_btn.setPopupMode(QToolButton.InstantPopup)
+        self._overflow_btn.setAutoRaise(True)
+        overflow_menu = QMenu(self._overflow_btn)
+        overflow_menu.aboutToShow.connect(self._populate_overflow_menu)
+        self._overflow_btn.setMenu(overflow_menu)
+        self._overflow_btn.setVisible(False)
         self._build()
         self.update_availability(False)
 
@@ -336,6 +348,8 @@ class RibbonBar(QToolBar):
             self._compat_actions.append(act)
         self.setWindowTitle('主功能区')
         self.setAccessibleName('主功能区 / Ribbon toolbar')
+        self._overflow_action = self.addWidget(self._overflow_btn)
+        self._overflow_action.setVisible(False)
 
     def _add_group(self, group_name, specs):
         frame = QFrame()
@@ -368,9 +382,71 @@ class RibbonBar(QToolBar):
             self.buttons_by_id[spec.action_id] = btn
         v.addLayout(row)
         self.addWidget(frame)
-        self.addSeparator()
+        separator = self.addSeparator()
         self.groups.append(group_name)
         self.group_frames[group_name] = frame
+        self._group_separators[group_name] = separator
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        QTimer.singleShot(0, self._update_overflow)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        QTimer.singleShot(0, self._update_overflow)
+
+    def _update_overflow(self):
+        """窄窗口时把放不下的分组收进「»」菜单（Navicat 式溢出）。"""
+        if self._overflow_guard or not self.isVisible() or self.width() <= 0:
+            return
+        self._overflow_guard = True
+        try:
+            self._hidden_groups = set()
+            for group, frame in self.group_frames.items():
+                frame.setVisible(True)
+                separator = self._group_separators.get(group)
+                if separator is not None:
+                    separator.setVisible(True)
+            self._overflow_btn.setVisible(False)
+            self._overflow_action.setVisible(False)
+            available = self.width() - 12
+            overflow_width = self._overflow_btn.sizeHint().width() + 10
+            widths = {group: self.group_frames[group].sizeHint().width()
+                      for group in self.groups}
+            visible_groups = list(self.groups)
+            while (visible_groups
+                   and sum(widths[g] for g in visible_groups) + overflow_width
+                   > available):
+                group = visible_groups.pop()
+                self._hidden_groups.add(group)
+                self.group_frames[group].setVisible(False)
+                separator = self._group_separators.get(group)
+                if separator is not None:
+                    separator.setVisible(False)
+            self._overflow_btn.setVisible(bool(self._hidden_groups))
+            self._overflow_action.setVisible(bool(self._hidden_groups))
+        finally:
+            self._overflow_guard = False
+
+    def _populate_overflow_menu(self):
+        menu = self._overflow_btn.menu()
+        if menu is None:
+            return
+        menu.clear()
+        for group in self.groups:
+            if group not in self._hidden_groups:
+                continue
+            if not menu.isEmpty():
+                menu.addSeparator()
+            for spec in self._specs:
+                if spec.group != group:
+                    continue
+                action = menu.addAction(spec.clean_label)
+                button = self.buttons_by_id.get(spec.action_id)
+                action.setEnabled(bool(button and button.isEnabled()))
+                action.triggered.connect(spec.callback)
+        if menu.isEmpty():
+            menu.addAction('（无隐藏操作）').setEnabled(False)
 
     def refresh_icons(self, color=None):
         """task-52：主题切换后按新 icon token 重新渲染本地 SVG 图标。"""

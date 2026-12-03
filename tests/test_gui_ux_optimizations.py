@@ -391,6 +391,7 @@ def test_navicat_theme_registered_and_runtime_tokens():
     assert colors['accent'] == '#1677ff'
     assert 'QToolBar#RibbonBar' in theme_qss('navicat')
     assert 'QStatusBar' in theme_qss('navicat')
+    assert 'QTabBar::close-button:hover' in theme_qss('navicat')
     assert DESIGN_TOKENS['ribbon_button']['min_height'] <= 52
     app = _QT_APP
     apply_theme(app, 'navicat')
@@ -449,6 +450,44 @@ def test_ribbon_uses_compact_navicat_layout():
         assert ribbon.groups == ['连接']
     finally:
         ribbon.close()
+
+
+def test_ribbon_overflow_menu_on_narrow_width():
+    _app()
+    from lightdb_studio.ui.toolbar import RibbonActionSpec, RibbonBar
+
+    specs = [
+        RibbonActionSpec(f'a{i}', f'动作{i}', f'动作{i}', lambda: None,
+                         group=f'组{i}')
+        for i in range(8)
+    ]
+    ribbon = RibbonBar(specs)
+    try:
+        ribbon.resize(240, 50)
+        ribbon.show()
+        _QT_APP.processEvents()
+        ribbon._update_overflow()
+        assert ribbon._hidden_groups, '窄窗口应隐藏部分分组'
+        assert ribbon._overflow_btn.isVisible()
+        ribbon._populate_overflow_menu()
+        assert not ribbon._overflow_btn.menu().isEmpty()
+
+        ribbon.resize(1500, 50)
+        _QT_APP.processEvents()
+        ribbon._update_overflow()
+        assert not ribbon._hidden_groups
+        assert not ribbon._overflow_btn.isVisible()
+    finally:
+        ribbon.close()
+
+
+def test_object_tree_column_and_index_icons():
+    _app()
+    from lightdb_studio.ui.object_tree import (
+        NODE_COLUMN, NODE_INDEX, mono_tree_icon)
+
+    assert not mono_tree_icon(NODE_COLUMN).isNull()
+    assert not mono_tree_icon(NODE_INDEX).isNull()
 
 
 def test_result_table_copy_as_where_in():

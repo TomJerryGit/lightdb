@@ -133,8 +133,17 @@ QTabBar::tab {{
 }}
 QTabBar::tab:selected {{
     background: {c['bg']};
-    color: {c['fg']};
+    color: {c['accent']};
+    font-weight: 600;
     border-bottom: 2px solid {c['accent']};
+}}
+QTabBar::close-button {{
+    subcontrol-position: right;
+    border-radius: 3px;
+    margin: 2px;
+}}
+QTabBar::close-button:hover {{
+    background: #ffd6d6;
 }}
 QTabBar::tab:hover:!selected {{
     background: {c['hover']};

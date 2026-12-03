@@ -44,6 +44,16 @@ def mono_tree_icon(kind):
         painter.drawLine(2, 6, 14, 6)
         painter.drawLine(6, 6, 6, 13)
         painter.drawLine(10, 6, 10, 13)
+    elif kind == NODE_COLUMN:
+        painter.drawRect(4, 2, 8, 12)
+        painter.drawLine(4, 5, 12, 5)
+        painter.drawLine(6, 8, 10, 8)
+        painter.drawLine(6, 11, 10, 11)
+    elif kind == NODE_INDEX:
+        painter.drawLine(3, 4, 13, 4)
+        painter.drawLine(3, 8, 13, 8)
+        painter.drawLine(3, 12, 13, 12)
+        painter.drawLine(5, 2, 5, 14)
     elif kind == NODE_CONN:
         painter.drawEllipse(3, 3, 6, 6)
         painter.drawLine(9, 9, 13, 13)
@@ -551,9 +561,11 @@ class ObjectTree(QWidget):
             for col in columns:
                 name = str(col.get('name', ''))
                 ctype = str(col.get('type', ''))
-                key_mark = '🔑 ' if str(col.get('key', '')).upper() == 'PRI' else ''
+                key_mark = ('PK ' if str(col.get('key', '')).upper() == 'PRI'
+                            else '')
                 citem = QTreeWidgetItem(item)
                 citem.setText(0, f"{key_mark}{name}  {ctype}".strip())
+                citem.setIcon(0, mono_tree_icon(NODE_COLUMN))
                 citem.setData(0, Qt.UserRole, (NODE_COLUMN, name))
                 citem.setData(0, Qt.UserRole + 1, {
                     'conn': key[0], 'db': key[1], 'table': key[2],
@@ -575,6 +587,7 @@ class ObjectTree(QWidget):
             iitem = QTreeWidgetItem(index_folder)
             mark = 'UNIQUE ' if idx.get('unique') else ''
             iitem.setText(0, f"{mark}{idx.get('name', '')}")
+            iitem.setIcon(0, mono_tree_icon(NODE_INDEX))
             iitem.setData(0, Qt.UserRole, (NODE_INDEX, str(idx.get('name', ''))))
             iitem.setData(0, Qt.UserRole + 1,
                           {'conn': key[0], 'db': key[1], 'table': key[2],
