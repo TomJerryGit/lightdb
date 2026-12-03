@@ -7773,9 +7773,29 @@ class Executor:
         """
         disp = list((p or {}).get('json_display') or [])
         cols = [str(c) for c in cols]
-        if not any(d for d in disp) or len(disp) != len(cols):
-            return cols
-        return [disp[i] or cols[i] for i in range(len(cols))]
+        if any(d for d in disp) and len(disp) == len(cols):
+            return [disp[i] or cols[i] for i in range(len(cols))]
+        # 2026-12-03：JOIN/计划路径的输出列名此前直接沿用计划执行器的
+        # `c.name` / `SUM(o.amount) AS total`，与 MySQL 不一致。这里按
+        # SELECT 列表逐项还原：有别名取别名；裸列去掉表限定；表达式
+        # 保留原文（含表限定，和 MySQL 显示一致）。
+        items = list((p or {}).get('columns') or [])
+        if (items and len(items) == len(cols)
+                and all(str(i).strip() != '*' for i in items)):
+            out = []
+            for item, fallback in zip(items, cols):
+                text = str(item).strip()
+                expr, alias = self._split_alias(text)
+                if alias:
+                    out.append(alias)
+                elif re.fullmatch(
+                        r'[`"]?[\w$]+[`"]?'
+                        r'(?:\.[`"]?[\w$]+[`"]?)*', expr):
+                    out.append(expr.split('.')[-1].strip('`"'))
+                else:
+                    out.append(expr or fallback)
+            return out
+        return cols
 
     def _join_qualifiers(self, p) -> list:
         """JOIN 查询里所有可作外层限定符的名字（别名优先，其次表名）

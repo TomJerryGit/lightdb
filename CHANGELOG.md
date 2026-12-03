@@ -97,6 +97,9 @@
   约 80s，预热后一次解释约 6.7–7.7s（CPU 约 10 tok/s）。
 - **演示数据脚本**：`scripts/seed_demo.py` 生成 `demo_customers` /
   `demo_products` / `demo_orders`（20/10/60 行），可重复执行。
+- **JOIN 结果列名 MySQL 兼容**：计划路径此前把 `c.name` 显示成
+  `c.name`、`SUM(o.amount) AS total` 显示成原文；现在按 SELECT 列表还原
+  别名（`total`）并去掉裸列的表限定（`name`），表达式无别名时保留原文。
 - **CI 门禁**：增加用例数下限（1900）与 skip 比例上限（8%），取消 pytest 原始
   退出码放行；Qt 不可用导致 GUI 文件未收集时直接失败（`0e22ace`）。
 - **发布**：`v4.0.1` 打 tag、发布说明写入产物 SHA256、清理旧安装包（`5eb67b6`）。
