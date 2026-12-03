@@ -568,12 +568,14 @@ def test_table_list_state_persistence(tmp_path, monkeypatch):
     first = TableListWidget()
     try:
         first.filter_edit.setText('orders')
+        first.table.setColumnWidth(0, 321)
         first.save_state()
     finally:
         first.close()
     second = TableListWidget()
     try:
         assert second.filter_edit.text() == 'orders'
+        assert second.table.columnWidth(0) == 321
     finally:
         second.close()
 
@@ -622,6 +624,54 @@ def test_navicat_category_bar_overflow_on_narrow_width():
         assert not bar._overflow_btn.isVisible()
     finally:
         bar.close()
+
+
+def test_navicat_category_bar_keyboard_left_right():
+    _app()
+    from lightdb_studio.ui.toolbar import NavicatCategoryBar
+
+    bar = NavicatCategoryBar([
+        ('连接', '连接', 'view'),
+        ('表', '表', 'view'),
+        ('查询', '查询', 'view'),
+    ])
+    selected = []
+    bar.category_selected.connect(selected.append)
+    try:
+        bar.select('连接')
+        bar._move_category(1)
+        bar._move_category(1)
+        bar._move_category(1)
+        assert selected == ['表', '查询', '连接']
+        assert bar._current_group == '连接'
+    finally:
+        bar.close()
+
+
+def _wcag_ratio(foreground, background):
+    def luminance(color):
+        value = color.lstrip('#')
+        channels = [int(value[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+        channels = [c / 12.92 if c <= 0.03928
+                    else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+        return (0.2126 * channels[0] + 0.7152 * channels[1]
+                + 0.0722 * channels[2])
+
+    first, second = luminance(foreground), luminance(background)
+    high, low = max(first, second), min(first, second)
+    return (high + 0.05) / (low + 0.05)
+
+
+def test_dark_theme_category_and_header_contrast():
+    _app()
+    from lightdb_studio.ui.theme import theme_tokens
+
+    for theme in ('dark', 'navicat', 'light', 'highcontrast'):
+        colors = theme_tokens(theme)['colors']
+        assert _wcag_ratio(colors['category_fg'], colors['bg']) >= 4.5, (
+            theme, 'category')
+        assert _wcag_ratio(colors['header_fg'], colors['panel']) >= 4.5, (
+            theme, 'header')
 
 
 def test_object_tree_column_and_index_icons():

@@ -53,16 +53,15 @@ class TableListWidget(QWidget):
         self.table.setAlternatingRowColors(True)
         self.table.setSortingEnabled(True)
         self.table.verticalHeader().setVisible(False)
-        self.table.horizontalHeader().setSectionResizeMode(
-            0, QHeaderView.Stretch)
-        self.table.horizontalHeader().setSectionResizeMode(
-            1, QHeaderView.ResizeToContents)
-        self.table.horizontalHeader().setSectionResizeMode(
-            2, QHeaderView.ResizeToContents)
-        self.table.horizontalHeader().setSectionResizeMode(
-            3, QHeaderView.Stretch)
+        self.table.horizontalHeader().setStretchLastSection(False)
+        for column in range(4):
+            self.table.horizontalHeader().setSectionResizeMode(
+                column, QHeaderView.Interactive)
+        self._apply_column_widths()
         self.table.cellDoubleClicked.connect(self._on_double_click)
         self.table.horizontalHeader().sortIndicatorChanged.connect(
+            self._schedule_save)
+        self.table.horizontalHeader().sectionResized.connect(
             self._schedule_save)
         self.table.setContextMenuPolicy(Qt.CustomContextMenu)
         self.table.customContextMenuRequested.connect(
@@ -93,6 +92,8 @@ class TableListWidget(QWidget):
             'sort_column': int(header.sortIndicatorSection()),
             'sort_order': int(header.sortIndicatorOrder().value),
             'selected_table': self._current_table_name(),
+            'column_widths': [int(self.table.columnWidth(i))
+                              for i in range(self.table.columnCount())],
         }
         try:
             self.state_path.parent.mkdir(parents=True, exist_ok=True)
@@ -107,6 +108,18 @@ class TableListWidget(QWidget):
         if not self._restoring:
             self._save_timer.start()
 
+    def _apply_column_widths(self):
+        widths = self._state.get('column_widths')
+        defaults = [220, 90, 90, 260]
+        for column, default in enumerate(defaults):
+            value = default
+            if isinstance(widths, list) and column < len(widths):
+                try:
+                    value = max(40, int(widths[column]))
+                except (TypeError, ValueError):
+                    value = default
+            self.table.setColumnWidth(column, value)
+
     def _on_filter_changed(self, text):
         self._apply_filter(text)
         self._schedule_save()
@@ -119,6 +132,7 @@ class TableListWidget(QWidget):
         return str(item.data(Qt.UserRole) or item.text()) if item else ''
 
     def _restore_sort_and_selection(self):
+        self._apply_column_widths()
         header = self.table.horizontalHeader()
         column = int(self._state.get('sort_column', 0) or 0)
         order = int(self._state.get('sort_order', 0) or 0)

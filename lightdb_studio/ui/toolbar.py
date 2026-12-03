@@ -11,7 +11,7 @@ task-52：图标加载优先级 **本地单色 SVG → QtAwesome（若安装）�
 from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QSize, QTimer, Signal
+from PySide6.QtCore import Qt, QSize, QTimer, Signal, QEvent
 from PySide6.QtGui import QAction, QIcon, QPixmap, QPainter, QColor, QPen
 from PySide6.QtWidgets import (
     QToolBar, QWidget, QHBoxLayout, QVBoxLayout, QLabel, QToolButton,
@@ -252,6 +252,7 @@ class NavicatCategoryBar(QToolBar):
         self._category_actions = {}
         self._hidden_categories = set()
         self._overflow_guard = False
+        self._current_group = categories[0][0] if categories else ''
         for group, label, icon_name in categories:
             button = QToolButton(self)
             button.setProperty('navCategory', True)
@@ -271,6 +272,7 @@ class NavicatCategoryBar(QToolBar):
             action = self.addWidget(button)
             self.buttons[group] = button
             self._category_actions[group] = action
+            button.installEventFilter(self)
         self._overflow_btn = QToolButton(self)
         self._overflow_btn.setText('»')
         self._overflow_btn.setToolTip('更多分类')
@@ -339,6 +341,31 @@ class NavicatCategoryBar(QToolBar):
             button.setProperty('navSelected', name == group)
             button.style().unpolish(button)
             button.style().polish(button)
+        if group in self.buttons:
+            self._current_group = group
+
+    def eventFilter(self, obj, event):
+        if (event.type() == QEvent.KeyPress
+                and event.key() in (Qt.Key_Left, Qt.Key_Right)):
+            self._move_category(-1 if event.key() == Qt.Key_Left else 1)
+            return True
+        return super().eventFilter(obj, event)
+
+    def keyPressEvent(self, event):
+        if event.key() in (Qt.Key_Left, Qt.Key_Right):
+            self._move_category(-1 if event.key() == Qt.Key_Left else 1)
+            return
+        super().keyPressEvent(event)
+
+    def _move_category(self, delta):
+        groups = list(self.buttons)
+        if not groups:
+            return
+        current = (self._current_group if self._current_group in groups
+                   else groups[0])
+        group = groups[(groups.index(current) + delta) % len(groups)]
+        self.select(group)
+        self.category_selected.emit(group)
 
 
 @dataclass

@@ -100,7 +100,7 @@ QTreeWidget::item:hover, QTreeView::item:hover {{
 }}
 QHeaderView::section {{
     background-color: {c['panel']};
-    color: {c['fg_dim']};
+    color: {c['header_fg']};
     padding: 3px 6px;
     font-size: 12px;
     border: none;
@@ -344,7 +344,7 @@ QToolButton[navCategory="true"]:hover {{
 }}
 QToolButton[navCategory="true"][navSelected="true"] {{
     background: {c['bg']};
-    color: {c['accent']};
+    color: {c['category_fg']};
     border-bottom: 3px solid {c['accent']};
     font-weight: 600;
 }}
@@ -434,6 +434,7 @@ DARK_THEME = Theme('dark', {
     'ribbon_bg': '#2b2b2b', 'ribbon_hover': '#37373d',
     'ribbon_text': '#d4d4d4', 'border_soft': '#4a4a4a',
     'focus_ring': '#4daafc', 'icon': '#d4d4d4',
+    'category_fg': '#4daafc', 'header_fg': '#c8c8c8',
 })
 
 LIGHT_THEME = Theme('light', {
@@ -449,6 +450,7 @@ LIGHT_THEME = Theme('light', {
     'ribbon_bg': '#eef1f5', 'ribbon_hover': '#e0e6ee',
     'ribbon_text': '#2c2c2c', 'border_soft': '#cdd3da',
     'focus_ring': '#0078d4', 'icon': '#2c2c2c',
+    'category_fg': '#005a9e', 'header_fg': '#4a4a4a',
 })
 
 NAVICAT_THEME = Theme('navicat', {
@@ -464,6 +466,7 @@ NAVICAT_THEME = Theme('navicat', {
     'ribbon_bg': '#f2f3f5', 'ribbon_hover': '#e6f4ff',
     'ribbon_text': '#1f1f1f', 'border_soft': '#e5e5e5',
     'focus_ring': '#1677ff', 'icon': '#404040',
+    'category_fg': '#0958d9', 'header_fg': '#4a4a4a',
 })
 
 HC_THEME = Theme('highcontrast', {
@@ -479,6 +482,7 @@ HC_THEME = Theme('highcontrast', {
     'ribbon_bg': '#1a1a1a', 'ribbon_hover': '#333333',
     'ribbon_text': '#ffffff', 'border_soft': '#ffff00',
     'focus_ring': '#ffff00', 'icon': '#ffffff',
+    'category_fg': '#ffff00', 'header_fg': '#ffffff',
 })
 
 
