@@ -1855,7 +1855,12 @@ class MainWindow(QMainWindow):
                 editor.clear_error_highlight()
         except Exception:
             pass
-        status = f"完成 ({elapsed:.1f} ms) · {len(rows)} 行"
+        status = f"完成 ({elapsed:.1f} ms)"
+        statement_count = len(ctx.get('statements') or [])
+        if statement_count > 1:
+            status += (f" · 共执行 {statement_count} 条语句"
+                       f"（结果显示最后一条）")
+        status += f" · {len(rows)} 行"
         message = payload.get('message') or ''
         if message and not cols:
             status += f" - {message}"

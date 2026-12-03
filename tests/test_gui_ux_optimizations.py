@@ -192,3 +192,33 @@ def test_result_table_ctrl_c_copies_selection():
         assert QApplication.clipboard().text() == 'a'
     finally:
         table.close()
+
+
+def test_ai_stop_discards_late_answer():
+    _app()
+    from lightdb_studio.ui.ai_chat import AIChatPanel
+
+    panel = AIChatPanel()
+    saved = {}
+
+    class _SlowClient:
+        def is_enabled(self):
+            return True
+
+        def chat(self, messages, schema, on_done, on_error):
+            saved['done'] = on_done
+
+    panel.client = _SlowClient()
+    panel.input_edit.setPlainText('hi')
+    panel._send()
+    try:
+        assert panel.stop_btn.isEnabled()
+        panel._stop_generation()
+        assert not panel.stop_btn.isEnabled()
+        saved['done']('late answer')
+        _QT_APP.processEvents()
+        text = panel.chat_view.toPlainText()
+        assert 'late answer' not in text
+        assert '已停止等待' in text
+    finally:
+        panel.close()

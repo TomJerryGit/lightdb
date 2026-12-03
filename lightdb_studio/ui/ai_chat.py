@@ -20,8 +20,8 @@ class AIChatPanel(QWidget):
     # 2026-12-03：AIClient.chat 在线程里回调；直接改 QTextEdit 会触发
     # "QObject: Cannot create children for a parent in a different thread"
     # 并最终崩溃（Qt6Gui 0xc0000005）。回调只 emit 信号，由 GUI 线程处理。
-    _ai_done = Signal(str)
-    _ai_error = Signal(str)
+    _ai_done = Signal(int, str)
+    _ai_error = Signal(int, str)
     _ai_warm_done = Signal(bool)
 
     def __init__(self, schema_provider=None, conn_getter=None, parent=None):
@@ -32,6 +32,7 @@ class AIChatPanel(QWidget):
         self.config = self.store.load()
         self.client = AIClient(self.config)
         self.messages = []      # [{'role': 'user'/'assistant', 'content': str}]
+        self._request_id = 0
         self._ai_done.connect(self._on_ai_done)
         self._ai_error.connect(self._on_ai_error)
         self._ai_warm_done.connect(self._on_ai_warm_done)
@@ -72,6 +73,7 @@ class AIChatPanel(QWidget):
     def _start_wait(self):
         self._wait_seconds = 0
         self._wait_timer.start()
+        self.stop_btn.setEnabled(True)
         self._tick_wait()
 
     def _tick_wait(self):
@@ -83,7 +85,16 @@ class AIChatPanel(QWidget):
 
     def _stop_wait(self):
         self._wait_timer.stop()
+        self.stop_btn.setEnabled(False)
         self._check_status()
+
+    def _stop_generation(self):
+        """放弃等待：递增请求号，迟到的回调会被丢弃。"""
+        if self._wait_timer.isActive():
+            self._request_id += 1
+            self._stop_wait()
+            self._append_message(
+                'assistant', '⏹ 已停止等待本次回答（后台请求可能仍在生成）')
 
     def _build_ui(self):
         layout = QVBoxLayout(self)
@@ -166,6 +177,11 @@ class AIChatPanel(QWidget):
         self.copy_btn.setEnabled(False)
         self.copy_btn.clicked.connect(self._copy_last_answer)
         action_row.addWidget(self.copy_btn)
+        self.stop_btn = QPushButton("⏹ 停止")
+        self.stop_btn.setToolTip("放弃等待本次回答（后台请求可能仍在生成）")
+        self.stop_btn.setEnabled(False)
+        self.stop_btn.clicked.connect(self._stop_generation)
+        action_row.addWidget(self.stop_btn)
         action_row.addStretch()
         layout.addLayout(action_row)
 
@@ -286,17 +302,19 @@ class AIChatPanel(QWidget):
 
         # 调用 AI
         self._append_message('assistant', '思考中...')
+        self._request_id += 1
+        rid = self._request_id
 
         def on_done(response):
             # 不要在这里碰任何 QWidget：本回调运行在 AIClient 的线程里。
             try:
-                self._ai_done.emit(str(response))
+                self._ai_done.emit(rid, str(response))
             except RuntimeError:                  # 面板已销毁
                 pass
 
         def on_error(err):
             try:
-                self._ai_error.emit(str(err))
+                self._ai_error.emit(rid, str(err))
             except RuntimeError:
                 pass
 
@@ -305,16 +323,20 @@ class AIChatPanel(QWidget):
             self.client.chat(self.messages, schema, on_done, on_error)
         except Exception as e:                    # noqa: BLE001
             self._stop_wait()
-            self._on_ai_error(str(e))
+            self._on_ai_error(rid, str(e))
 
-    def _on_ai_done(self, response: str):
+    def _on_ai_done(self, rid: int, response: str):
+        if rid != self._request_id:
+            return                                # 已被「停止」放弃
         self._stop_wait()
         self.messages.append({'role': 'assistant', 'content': response})
         self._rewrite_chat()
         self.insert_btn.setEnabled(True)
         self.copy_btn.setEnabled(True)
 
-    def _on_ai_error(self, err: str):
+    def _on_ai_error(self, rid: int, err: str):
+        if rid != self._request_id:
+            return
         self._stop_wait()
         # 移除"思考中..."占位（只存在于视图，不在 messages 里）
         self._rewrite_chat()
