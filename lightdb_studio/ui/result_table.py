@@ -1870,6 +1870,23 @@ class ResultTable(QWidget):
         self.info_label.setText(f'已复制 {len(values)} 个 SQL 常量')
         return text
 
+    def copy_as_where_in(self):
+        """把选中行的某一列复制成 `col IN (v1, v2, ...)`。"""
+        rows, cols, matrix = self._selected_matrix()
+        if not rows or not cols:
+            return ''
+        index = 0
+        if not self._virtual_active:
+            current = self.table.currentColumn()
+            if current in cols:
+                index = cols.index(current)
+        name = self._column_name(cols[index])
+        values = [self._sql_literal(row[index]) for row in matrix]
+        text = f"{name} IN ({', '.join(values)})"
+        QApplication.clipboard().setText(text)
+        self.info_label.setText(f'已复制 WHERE IN 条件（{len(values)} 个值）')
+        return text
+
     @staticmethod
     def _sql_literal(value):
         if value is None:
@@ -1929,6 +1946,8 @@ class ResultTable(QWidget):
         act.triggered.connect(self.copy_column_names)
         act = menu.addAction('复制为 SQL 常量')
         act.triggered.connect(self.copy_as_sql_literals)
+        act = menu.addAction('复制为 WHERE IN 条件')
+        act.triggered.connect(self.copy_as_where_in)
         return menu
 
     def build_context_menu(self, parent=None):

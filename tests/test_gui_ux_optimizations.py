@@ -266,3 +266,49 @@ def test_object_tree_filter_reports_match_count():
         assert '匹配 1 张表' in tree.refresh_status_label.text()
     finally:
         tree.close()
+
+
+def test_query_history_fail_only_filter():
+    _app()
+    from lightdb_studio.ui.query_history import QueryHistoryPanel
+
+    entries = [
+        {'ts': 1, 'sql': 'SELECT 1;', 'success': True},
+        {'ts': 2, 'sql': 'SELECT bad;', 'success': False},
+    ]
+
+    class _FakeHistory:
+        def recent(self, n):
+            return list(entries)
+
+        def search(self, text):
+            return [e for e in entries if text in e['sql']]
+
+        def clear(self):
+            pass
+
+    panel = QueryHistoryPanel(_FakeHistory())
+    try:
+        assert panel.list_widget.count() == 2
+        panel.fail_only.setChecked(True)
+        assert panel.list_widget.count() == 1
+        assert 'SELECT bad;' in panel.list_widget.item(0).text()
+    finally:
+        panel.close()
+
+
+def test_result_table_copy_as_where_in():
+    _app()
+    from PySide6.QtWidgets import QTableWidgetSelectionRange
+
+    from lightdb_studio.ui.result_table import ResultTable
+
+    table = ResultTable()
+    try:
+        table.show_result(['id', 'name'], [[1, 'a'], [2, 'b']])
+        table.table.clearSelection()
+        table.table.setRangeSelected(
+            QTableWidgetSelectionRange(0, 1, 1, 1), True)
+        assert table.copy_as_where_in() == "name IN ('a', 'b')"
+    finally:
+        table.close()

@@ -1,7 +1,8 @@
 """查询历史面板"""
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QListWidget, QListWidgetItem, QLineEdit,
-    QHBoxLayout, QPushButton, QMenu, QMessageBox, QApplication
+    QHBoxLayout, QPushButton, QMenu, QMessageBox, QApplication,
+    QCheckBox,
 )
 from PySide6.QtCore import Qt, Signal
 from datetime import datetime
@@ -28,6 +29,11 @@ class QueryHistoryPanel(QWidget):
         self.search_edit.textChanged.connect(self._on_search)
         row.addWidget(self.search_edit)
 
+        self.fail_only = QCheckBox("只看失败")
+        self.fail_only.setToolTip("仅显示执行失败的历史")
+        self.fail_only.toggled.connect(self._on_search)
+        row.addWidget(self.fail_only)
+
         clear_btn = QPushButton("清空")
         clear_btn.setMaximumWidth(60)
         clear_btn.clicked.connect(self._clear)
@@ -41,9 +47,7 @@ class QueryHistoryPanel(QWidget):
         layout.addWidget(self.list_widget)
 
     def refresh(self):
-        self.list_widget.clear()
-        for entry in self.history.recent(200):
-            self._add_entry(entry)
+        self._on_search()
 
     def _add_entry(self, entry):
         ts = datetime.fromtimestamp(entry['ts']).strftime('%m-%d %H:%M:%S')
@@ -59,10 +63,15 @@ class QueryHistoryPanel(QWidget):
             item.setForeground(Qt.red)
         self.list_widget.addItem(item)
 
-    def _on_search(self, text):
+    def _on_search(self, _text=None):
+        text = self.search_edit.text()
+        results = (self.history.search(text) if text
+                   else self.history.recent(200))
+        entries = list(results)[-200:][::-1]
+        if self.fail_only.isChecked():
+            entries = [e for e in entries if not e.get('success')]
         self.list_widget.clear()
-        results = self.history.search(text) if text else self.history.recent(200)
-        for entry in list(results)[-200:][::-1]:
+        for entry in entries:
             self._add_entry(entry)
 
     def _on_double_click(self, item):
