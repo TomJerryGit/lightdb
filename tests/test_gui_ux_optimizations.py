@@ -481,6 +481,44 @@ def test_ribbon_overflow_menu_on_narrow_width():
         ribbon.close()
 
 
+def test_ribbon_show_group_hides_other_context_groups():
+    _app()
+    from lightdb_studio.ui.toolbar import RibbonActionSpec, RibbonBar
+
+    ribbon = RibbonBar([
+        RibbonActionSpec('conn', '连接', '连接', lambda: None, group='连接'),
+        RibbonActionSpec('table', '表', '表', lambda: None, group='表'),
+    ])
+    try:
+        ribbon.show()
+        _QT_APP.processEvents()
+        ribbon.show_group('表')
+        assert not ribbon.group_frames['连接'].isVisible()
+        assert not ribbon._group_actions['连接'].isVisible()
+        assert ribbon.group_frames['表'].isVisible()
+        assert ribbon._group_actions['表'].isVisible()
+    finally:
+        ribbon.close()
+
+
+def test_navicat_category_bar_selects_group():
+    _app()
+    from lightdb_studio.ui.toolbar import NavicatCategoryBar
+
+    bar = NavicatCategoryBar([
+        ('连接', '连接', 'new_connection'),
+        ('表', '表', 'new_table'),
+    ])
+    try:
+        assert set(bar.buttons) == {'连接', '表'}
+        bar.select('表')
+        assert bar.buttons['表'].property('navSelected') is True
+        assert bar.buttons['连接'].property('navSelected') is False
+        assert not bar.buttons['表'].icon().isNull()
+    finally:
+        bar.close()
+
+
 def test_object_tree_column_and_index_icons():
     _app()
     from lightdb_studio.ui.object_tree import (

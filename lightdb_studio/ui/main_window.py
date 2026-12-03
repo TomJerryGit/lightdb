@@ -920,8 +920,8 @@ class MainWindow(QMainWindow):
             pass
 
     def _build_toolbar(self):
-        """N1：Ribbon 分组大图标工具栏（保留现有动作 + 显式禁用态）。"""
-        from .toolbar import RibbonActionSpec, RibbonBar
+        """N1：Ribbon 分组工具栏 + Navicat 式分类页签。"""
+        from .toolbar import (NavicatCategoryBar, RibbonActionSpec, RibbonBar)
         specs = [
             RibbonActionSpec(
                 'new_connection', i18n.t('action.new_connection'), '新建连接',
@@ -994,13 +994,36 @@ class MainWindow(QMainWindow):
             rank = {group: index for index, group in enumerate(group_order)}
             specs.sort(key=lambda spec: rank.get(spec.group, len(rank)))
         tb = RibbonBar(specs, self)
+        categories = [
+            ('连接', '连接', 'new_connection'),
+            ('表', '表', 'new_table'),
+            ('视图', '视图', 'view'),
+            ('查询', '查询', 'new_query'),
+            ('工具', '工具', 'settings'),
+        ]
+        category_bar = NavicatCategoryBar(categories, self)
+        category_bar.category_selected.connect(self._select_navicat_category)
+        self.addToolBar(category_bar)
+        self.addToolBarBreak()
         self.addToolBar(tb)
+        self._category_bar = category_bar
         tb.setAccessibleName(i18n.t('a11y.toolbar'))
         if getattr(self, 'env_bar', None) is not None:
             tb.addWidget(self.env_bar)
         self._ribbon = tb
+        self._select_navicat_category(
+            getattr(self, '_active_category', '连接'))
         self._update_ribbon_state()
         return tb
+
+    def _select_navicat_category(self, group):
+        self._active_category = group
+        bar = getattr(self, '_category_bar', None)
+        if bar is not None:
+            bar.select(group)
+        ribbon = getattr(self, '_ribbon', None)
+        if ribbon is not None:
+            ribbon.show_group(group)
 
     def _customize_toolbar(self):
         from .toolbar import RibbonCustomizeDialog
@@ -1025,14 +1048,17 @@ class MainWindow(QMainWindow):
         self._set_status('工具栏已更新')
 
     def _rebuild_toolbar(self):
-        old = getattr(self, '_ribbon', None)
+        old_ribbon = getattr(self, '_ribbon', None)
+        old_categories = getattr(self, '_category_bar', None)
         self._ribbon = None
-        if old is not None:
-            try:
-                self.removeToolBar(old)
-                old.deleteLater()
-            except Exception:
-                pass
+        self._category_bar = None
+        for bar in (old_categories, old_ribbon):
+            if bar is not None:
+                try:
+                    self.removeToolBar(bar)
+                    bar.deleteLater()
+                except Exception:
+                    pass
         self._ensure_toolbar()
 
     def _ensure_toolbar(self):

@@ -11,7 +11,7 @@ task-52：图标加载优先级 **本地单色 SVG → QtAwesome（若安装）�
 from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QSize, QTimer
+from PySide6.QtCore import Qt, QSize, QTimer, Signal
 from PySide6.QtGui import QAction, QIcon, QPixmap, QPainter, QColor
 from PySide6.QtWidgets import (
     QToolBar, QWidget, QHBoxLayout, QVBoxLayout, QLabel, QToolButton,
@@ -186,6 +186,43 @@ def local_misses():
     return list(_LOCAL_MISSES)
 
 
+class NavicatCategoryBar(QToolBar):
+    """Navicat 式顶部大分类页签（连接/表/视图/查询/工具）。"""
+
+    category_selected = Signal(str)
+
+    def __init__(self, categories, parent=None):
+        super().__init__('NavicatCategories', parent)
+        self.setObjectName('NavicatCategoryBar')
+        self.setMovable(False)
+        self.setFloatable(False)
+        self.setIconSize(QSize(28, 28))
+        self.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
+        self.buttons = {}
+        for group, label, icon_name in categories:
+            button = QToolButton(self)
+            button.setProperty('navCategory', True)
+            button.setText(label)
+            button.setToolTip(label)
+            button.setIcon(make_icon('', 'table', local_name=icon_name))
+            button.setIconSize(QSize(28, 28))
+            button.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
+            button.setMinimumWidth(78)
+            button.setMinimumHeight(56)
+            button.clicked.connect(
+                lambda _checked=False, g=group:
+                self.category_selected.emit(g))
+            self.addWidget(button)
+            self.buttons[group] = button
+        self.setAccessibleName('Navicat 分类')
+
+    def select(self, group):
+        for name, button in self.buttons.items():
+            button.setProperty('navSelected', name == group)
+            button.style().unpolish(button)
+            button.style().polish(button)
+
+
 @dataclass
 class RibbonActionSpec:
     action_id: str
@@ -301,7 +338,9 @@ class RibbonBar(QToolBar):
         self._compat_actions = []
         self._specs = list(specs or [])
         self._group_separators = {}
+        self._group_actions = {}
         self._hidden_groups = set()
+        self._active_group = None
         self._overflow_guard = False
         self._overflow_btn = QToolButton(self)
         self._overflow_btn.setText('»')
@@ -381,11 +420,26 @@ class RibbonBar(QToolBar):
             row.addWidget(btn)
             self.buttons_by_id[spec.action_id] = btn
         v.addLayout(row)
-        self.addWidget(frame)
+        group_action = self.addWidget(frame)
         separator = self.addSeparator()
         self.groups.append(group_name)
         self.group_frames[group_name] = frame
+        self._group_actions[group_name] = group_action
         self._group_separators[group_name] = separator
+
+    def show_group(self, group):
+        """Navicat 分类栏：只显示当前分类的上下文动作。"""
+        self._active_group = group if group in self.group_frames else None
+        for name, frame in self.group_frames.items():
+            visible = self._active_group is None or name == self._active_group
+            frame.setVisible(visible)
+            action = self._group_actions.get(name)
+            if action is not None:
+                action.setVisible(visible)
+            separator = self._group_separators.get(name)
+            if separator is not None:
+                separator.setVisible(visible)
+        self._update_overflow()
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -402,24 +456,33 @@ class RibbonBar(QToolBar):
         self._overflow_guard = True
         try:
             self._hidden_groups = set()
+            active = self._active_group
             for group, frame in self.group_frames.items():
-                frame.setVisible(True)
+                visible = active is None or group == active
+                frame.setVisible(visible)
+                action = self._group_actions.get(group)
+                if action is not None:
+                    action.setVisible(visible)
                 separator = self._group_separators.get(group)
                 if separator is not None:
-                    separator.setVisible(True)
+                    separator.setVisible(visible)
             self._overflow_btn.setVisible(False)
             self._overflow_action.setVisible(False)
             available = self.width() - 12
             overflow_width = self._overflow_btn.sizeHint().width() + 10
             widths = {group: self.group_frames[group].sizeHint().width()
                       for group in self.groups}
-            visible_groups = list(self.groups)
+            visible_groups = ([active] if active in widths
+                              else list(self.groups))
             while (visible_groups
                    and sum(widths[g] for g in visible_groups) + overflow_width
                    > available):
                 group = visible_groups.pop()
                 self._hidden_groups.add(group)
                 self.group_frames[group].setVisible(False)
+                action = self._group_actions.get(group)
+                if action is not None:
+                    action.setVisible(False)
                 separator = self._group_separators.get(group)
                 if separator is not None:
                     separator.setVisible(False)

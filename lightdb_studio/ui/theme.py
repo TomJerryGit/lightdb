@@ -323,6 +323,34 @@ QToolBar#RibbonBar {{
     spacing: {t['spacing']['xs']}px;
     padding: {t['spacing']['xs']}px {t['spacing']['sm']}px;
 }}
+QToolBar#NavicatCategoryBar {{
+    background: {c['panel']};
+    border: none;
+    border-bottom: 1px solid {c['border']};
+    spacing: 2px;
+    padding: 2px {t['spacing']['sm']}px;
+}}
+QToolButton[navCategory="true"] {{
+    background: transparent;
+    border: none;
+    border-bottom: 3px solid transparent;
+    padding: 3px 12px;
+    min-width: 60px;
+    color: {c['fg_dim']};
+    font-size: 13px;
+}}
+QToolButton[navCategory="true"]:hover {{
+    background: {c['hover']};
+}}
+QToolButton[navCategory="true"][navSelected="true"] {{
+    background: {c['bg']};
+    color: {c['accent']};
+    border-bottom: 3px solid {c['accent']};
+    font-weight: 600;
+}}
+QToolButton[navCategory="true"][navSelected="true"]:hover {{
+    background: {c['bg']};
+}}
 QToolBar#RibbonBar::separator {{
     width: 1px;
     background: {c['border']};
