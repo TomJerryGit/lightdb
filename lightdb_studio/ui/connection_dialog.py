@@ -23,8 +23,10 @@ from datetime import datetime
 from PySide6.QtWidgets import (
     QDialog, QFormLayout, QLineEdit, QSpinBox, QComboBox,
     QDialogButtonBox, QVBoxLayout, QHBoxLayout, QPushButton,
-    QMessageBox, QCheckBox, QLabel, QFileDialog
+    QMessageBox, QCheckBox, QLabel, QFileDialog,
+    QScrollArea, QWidget, QFrame,
 )
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtCore import Qt
 
 from ..config import ConnectionInfo
@@ -65,6 +67,14 @@ class ConnectionDialog(QDialog):
 
     def _build_ui(self):
         layout = QVBoxLayout(self)
+
+        # 2026-12-03：表单行数多（SSL/SSH 共约 20 行），整窗高度会超过
+        # 1080p 可用高度；对话框被居中后标题栏与底部按钮落到屏幕外，
+        # 表现为"不能移动/关闭/确认/缩放"。表单放进滚动区，按钮固定在底部。
+        body = QWidget()
+        body_layout = QVBoxLayout(body)
+        body_layout.setContentsMargins(0, 0, 0, 0)
+        body_layout.setSpacing(10)
 
         form = QFormLayout()
         form.setSpacing(10)
@@ -223,7 +233,7 @@ class ConnectionDialog(QDialog):
         self.ssh_check.toggled.connect(self._update_ssh_controls)
         self._update_ssh_controls()
 
-        layout.addLayout(form)
+        body_layout.addLayout(form)
 
         # 即时提示（一行 label，不弹窗）：LightDB 给可照抄的启动命令；端口
         # 联动；不支持的类型给原因。
@@ -232,7 +242,15 @@ class ConnectionDialog(QDialog):
         self.type_hint_label.setTextFormat(Qt.PlainText)
         self.type_hint_label.setStyleSheet('color: #8a8a8a;')
         self.type_hint_label.setObjectName('type_hint_label')
-        layout.addWidget(self.type_hint_label)
+        body_layout.addWidget(self.type_hint_label)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setWidget(body)
+        layout.addWidget(scroll, 1)
+        self.scroll = scroll
+        self._fit_to_screen()
 
         # 按钮
         btn_row = QHBoxLayout()
@@ -257,6 +275,20 @@ class ConnectionDialog(QDialog):
         btn_row.addWidget(self.buttons)
 
         layout.addLayout(btn_row)
+
+    def _fit_to_screen(self):
+        """把对话框限制在屏幕可用区域内并居中，保证标题栏/按钮可达。"""
+        screen = self.screen() or QGuiApplication.primaryScreen()
+        if screen is None:                        # pragma: no cover - 无屏环境
+            return
+        avail = screen.availableGeometry()
+        width = max(460, min(620, avail.width() - 80))
+        height = max(420, min(860, avail.height() - 120))
+        self.setMinimumSize(440, 360)
+        self.resize(width, height)
+        geo = self.frameGeometry()
+        geo.moveCenter(avail.center())
+        self.move(geo.topLeft())
 
     def _fill_fields(self):
         # 新建连接（没给 info）：先按默认类型填好默认值（端口 8899 → 用户点
