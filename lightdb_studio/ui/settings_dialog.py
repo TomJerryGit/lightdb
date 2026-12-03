@@ -69,6 +69,7 @@ class SettingsDialog(FitToScreenMixin, QDialog):
 
         self.theme_combo = self._a11y(QComboBox(), '主题 / Theme')
         self.theme_combo.addItems(['深色 (Dark)', '浅色 (Light)',
+                                   'Navicat 风格 (Light)',
                                    '高对比度 (High Contrast)'])
         self.theme_combo.setToolTip(
             'N1 主题：深色/浅色 Navicat 风格；切换立即预览，Apply 后持久化')
@@ -222,7 +223,7 @@ class SettingsDialog(FitToScreenMixin, QDialog):
         try:
             from PySide6.QtWidgets import QApplication
             from .theme import apply_theme
-            names = ['dark', 'light', 'highcontrast']
+            names = ['dark', 'light', 'navicat', 'highcontrast']
             apply_theme(QApplication.instance(),
                         names[self.theme_combo.currentIndex()])
         except Exception:
@@ -230,7 +231,8 @@ class SettingsDialog(FitToScreenMixin, QDialog):
 
     def _load_values(self):
         s = self.settings
-        theme_map = {'dark': 0, 'light': 1, 'highcontrast': 2}
+        theme_map = {'dark': 0, 'light': 1, 'navicat': 2,
+                     'highcontrast': 3}
         self.theme_combo.setCurrentIndex(theme_map.get(s.theme, 0))
         lang_map = {'zh_CN': 0, 'en_US': 1}
         self.lang_combo.setCurrentIndex(lang_map.get(s.language, 0))
@@ -258,7 +260,7 @@ class SettingsDialog(FitToScreenMixin, QDialog):
 
     def _collect(self):
         s = self.settings
-        s.theme = ['dark', 'light', 'highcontrast'][
+        s.theme = ['dark', 'light', 'navicat', 'highcontrast'][
             self.theme_combo.currentIndex()]
         s.language = ['zh_CN', 'en_US'][self.lang_combo.currentIndex()]
         s.page_size = self.page_size_spin.value()

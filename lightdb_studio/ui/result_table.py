@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt, Signal, QAbstractTableModel, QModelIndex
 from PySide6.QtGui import QColor, QFont, QAction, QKeySequence, QShortcut
+from .theme import theme_color
 
 # 从 `format_db_error` 的文本里回捞字段（如 `错误码  : 1064` / `SQLSTATE: 42000`）。
 # 目的：错误以字符串形式到达界面时（DBConnection.execute 的返回值就是这种
@@ -466,7 +467,10 @@ class ResultTable(QWidget):
 
         # 状态栏
         info_bar = QWidget()
-        info_bar.setStyleSheet("background: #252526; border-top: 1px solid #3c3c3c;")
+        info_bar.setStyleSheet(
+            "background: %s; border-top: 1px solid %s;"
+            % (theme_color('panel', '#252526'),
+               theme_color('border', '#3c3c3c')))
         info_layout = QHBoxLayout(info_bar)
         info_layout.setContentsMargins(8, 3, 8, 3)
         self.info_label = QLabel("就绪")
@@ -499,7 +503,9 @@ class ResultTable(QWidget):
         # 过滤条（P0-2）
         self.filter_bar = QWidget()
         self.filter_bar.setStyleSheet(
-            "background: #2d2d30; border-bottom: 1px solid #3c3c3c;")
+            "background: %s; border-bottom: 1px solid %s;"
+            % (theme_color('panel', '#2d2d30'),
+               theme_color('border', '#3c3c3c')))
         fl = QHBoxLayout(self.filter_bar)
         fl.setContentsMargins(8, 3, 8, 3)
         fl.setSpacing(6)
@@ -530,7 +536,9 @@ class ResultTable(QWidget):
         self.empty_label = QLabel("无匹配行")
         self.empty_label.setAlignment(Qt.AlignCenter)
         self.empty_label.setStyleSheet(
-            "color: #969696; font-size: 14px; background: #1e1e1e;")
+            "color: %s; font-size: 14px; background: %s;"
+            % (theme_color('fg_dim', '#969696'),
+               theme_color('bg', '#1e1e1e')))
         self.empty_label.setVisible(False)
         layout.addWidget(self.empty_label)
 
@@ -638,8 +646,10 @@ class ResultTable(QWidget):
         self.error_text.setTextInteractionFlags(
             Qt.TextSelectableByMouse | Qt.TextSelectableByKeyboard)  # 可选中复制
         self.error_text.setStyleSheet(
-            "QPlainTextEdit { background: #1e1e1e; color: #f48771; "
-            "border: 1px solid #3c3c3c; }")
+            "QPlainTextEdit { background: %s; color: #f48771; "
+            "border: 1px solid %s; }"
+            % (theme_color('bg', '#1e1e1e'),
+               theme_color('border', '#3c3c3c')))
         ev.addWidget(self.error_text)
 
         self.error_view.setVisible(False)

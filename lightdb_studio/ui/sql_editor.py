@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QLabel, QHBoxLayout, QMessageBox, QTextEdit, QCompleter, QLineEdit,
     QCheckBox, QGridLayout, QInputDialog,
 )
+from .theme import theme_color
 from PySide6.QtCore import (
     Qt, Signal, QRect, QSize, QTimer, QStringListModel, QRegularExpression,
 )
@@ -194,7 +195,7 @@ class SQLEditor(QPlainTextEdit):
 
     def line_number_area_paint_event(self, event):
         painter = QPainter(self.line_number_area)
-        painter.fillRect(event.rect(), QColor("#252526"))
+        painter.fillRect(event.rect(), QColor(theme_color('panel', '#252526')))
 
         block = self.firstVisibleBlock()
         block_number = block.blockNumber()
@@ -205,7 +206,7 @@ class SQLEditor(QPlainTextEdit):
 
         while block.isValid() and top <= event.rect().bottom():
             if block.isVisible() and bottom >= event.rect().top():
-                painter.setPen(QColor("#858585"))
+                painter.setPen(QColor(theme_color('fg_dim', '#858585')))
                 painter.drawText(
                     0, int(top), self.line_number_area.width() - 6,
                     height, Qt.AlignRight, str(block_number + 1))
@@ -221,7 +222,7 @@ class SQLEditor(QPlainTextEdit):
         extra = []
         if not self.isReadOnly():
             sel = QTextEdit.ExtraSelection()
-            sel.format.setBackground(QColor("#2a2d2e"))
+            sel.format.setBackground(QColor(theme_color('hover', '#2a2d2e')))
             sel.format.setProperty(QTextFormat.FullWidthSelection, True)
             sel.cursor = self.textCursor()
             sel.cursor.clearSelection()
@@ -231,10 +232,10 @@ class SQLEditor(QPlainTextEdit):
                 continue
             sel = QTextEdit.ExtraSelection()
             if idx == getattr(self, '_find_index', -1):
-                sel.format.setBackground(QColor('#d7ba7d'))
-                sel.format.setForeground(QColor('#1e1e1e'))
+                sel.format.setBackground(QColor(theme_color('accent', '#d7ba7d')))
+                sel.format.setForeground(QColor(theme_color('button_fg', '#1e1e1e')))
             else:
-                sel.format.setBackground(QColor('#264f78'))
+                sel.format.setBackground(QColor(theme_color('selection', '#264f78')))
             cursor = QTextCursor(self.document())
             cursor.setPosition(start)
             cursor.setPosition(start + length, QTextCursor.KeepAnchor)

@@ -411,6 +411,21 @@ LIGHT_THEME = Theme('light', {
     'focus_ring': '#0078d4', 'icon': '#2c2c2c',
 })
 
+NAVICAT_THEME = Theme('navicat', {
+    'bg': '#ffffff', 'fg': '#1f1f1f', 'fg_dim': '#6b6b6b',
+    'panel': '#f5f5f5', 'border': '#d9d9d9',
+    'hover': '#e8f3ff', 'selection': '#cfe8ff', 'selection_fg': '#000000',
+    'input_bg': '#ffffff', 'input_border': '#bdbdbd',
+    'button': '#1677ff', 'button_fg': '#ffffff',
+    'button_hover': '#4096ff', 'button_pressed': '#0958d9',
+    'accent': '#1677ff',
+    'alt_bg': '#fafafa',
+    'scrollbar': '#c1c1c1', 'scrollbar_hover': '#a6a6a6',
+    'ribbon_bg': '#f2f3f5', 'ribbon_hover': '#e6f4ff',
+    'ribbon_text': '#1f1f1f', 'border_soft': '#e5e5e5',
+    'focus_ring': '#1677ff', 'icon': '#404040',
+})
+
 HC_THEME = Theme('highcontrast', {
     'bg': '#000000', 'fg': '#ffffff', 'fg_dim': '#cccccc',
     'panel': '#1a1a1a', 'border': '#ffff00',
@@ -430,6 +445,7 @@ HC_THEME = Theme('highcontrast', {
 THEMES = {
     'dark': DARK_THEME,
     'light': LIGHT_THEME,
+    'navicat': NAVICAT_THEME,
     'highcontrast': HC_THEME,
 }
 
@@ -458,6 +474,19 @@ def theme_tokens(theme_name='dark'):
 
 def theme_qss(theme_name='dark'):
     return THEMES.get(theme_name, DARK_THEME).qss()
+
+
+def theme_color(key, default=None, theme_name=None):
+    """当前主题的颜色 token（控件在 paint/style 时用，避免硬编码深色）。"""
+    if not theme_name:
+        try:
+            from PySide6.QtWidgets import QApplication
+            app = QApplication.instance()
+            theme_name = getattr(app, '_lightdb_theme_name', 'dark')
+        except Exception:
+            theme_name = 'dark'
+    colors = THEMES.get(theme_name, DARK_THEME).colors
+    return colors.get(key, default if default is not None else '#000000')
 
 
 def icon_color(theme_name=None):

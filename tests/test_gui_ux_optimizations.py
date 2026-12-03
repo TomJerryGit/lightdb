@@ -379,6 +379,25 @@ def test_settings_roundtrip_ribbon_customization(tmp_path, monkeypatch):
     assert loaded.ribbon_group_order == ['查询', '连接']
 
 
+def test_navicat_theme_registered_and_runtime_tokens():
+    _app()
+    from lightdb_studio.ui.theme import (
+        THEMES, apply_theme, theme_color, theme_qss, theme_tokens)
+
+    assert 'navicat' in THEMES
+    colors = theme_tokens('navicat')['colors']
+    assert colors['bg'] == '#ffffff'
+    assert colors['accent'] == '#1677ff'
+    assert 'QToolBar#RibbonBar' in theme_qss('navicat')
+    app = _QT_APP
+    apply_theme(app, 'navicat')
+    try:
+        assert theme_color('bg') == '#ffffff'
+        assert theme_color('accent') == '#1677ff'
+    finally:
+        apply_theme(app, 'dark')
+
+
 def test_result_table_copy_as_where_in():
     _app()
     from PySide6.QtWidgets import QTableWidgetSelectionRange

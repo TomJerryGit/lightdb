@@ -56,9 +56,6 @@ class AgentChatPanel(QWidget):
         self.chat_view = QTextEdit()
         self.chat_view.setReadOnly(True)
         self.chat_view.setFont(QFont("Microsoft YaHei", 10))
-        self.chat_view.setStyleSheet(
-            "QTextEdit { background: #1e1e1e; color: #d4d4d4; "
-            "border: 1px solid #3c3c3c; padding: 8px; }")
         cl.addWidget(self.chat_view, 1)
 
         input_row = QHBoxLayout()
@@ -100,9 +97,6 @@ class AgentChatPanel(QWidget):
         self.diag_view = QTextEdit()
         self.diag_view.setReadOnly(True)
         self.diag_view.setFont(QFont("Microsoft YaHei", 10))
-        self.diag_view.setStyleSheet(
-            "QTextEdit { background: #1e1e1e; color: #d4d4d4; "
-            "border: 1px solid #3c3c3c; padding: 8px; }")
         dl.addWidget(self.diag_view, 1)
 
         self.tabs.addTab(diag_w, "自主诊断")
