@@ -106,6 +106,23 @@ _LEGACY_RESTORE = _LEGACY_STARTUP or (
     .strip().lower() not in ('', '0', 'false', 'no', 'off'))
 
 
+def cursor_status_text(editor) -> str:
+    """状态栏光标信息：`Ln 3, Col 12 · 选中 5`；无编辑器返回空。"""
+    if editor is None:
+        return ''
+    try:
+        cursor = editor.textCursor()
+        line = cursor.blockNumber() + 1
+        col = cursor.positionInBlock() + 1
+        selected = len(cursor.selectedText())
+    except Exception:                             # noqa: BLE001
+        return ''
+    text = f'Ln {line}, Col {col}'
+    if selected:
+        text += f' · 选中 {selected}'
+    return text
+
+
 class MainWindow(QMainWindow):
     """LightDB Studio 主窗口"""
 
@@ -1011,8 +1028,20 @@ class MainWindow(QMainWindow):
         self.status_label.setStyleSheet(
             "QLineEdit { background: transparent; border: none; color: #cccccc; }")
         sb.addWidget(self.status_label)
+        self.cursor_label = QLabel('')
+        self.cursor_label.setStyleSheet('color: #969696;')
+        sb.addPermanentWidget(self.cursor_label)
         self.conn_label = QLabel(i18n.t('status.disconnected'))
         sb.addPermanentWidget(self.conn_label)
+
+    def _update_cursor_status(self, editor=None):
+        if editor is None:
+            editor, _ = self._current_widgets()
+        else:
+            current, _ = self._current_widgets()
+            if current is not editor:
+                return
+        self.cursor_label.setText(cursor_status_text(editor))
 
     def _set_status(self, text: str, error: bool = False, tooltip: str = None):
         """设置状态栏文本；**不截断**，全文同时放进 tooltip 方便悬停查看。"""
@@ -1028,6 +1057,8 @@ class MainWindow(QMainWindow):
 
     def _add_new_query_tab(self, auto_switch=True):
         editor = SQLEditor()
+        editor.cursorPositionChanged.connect(
+            lambda ed=editor: self._update_cursor_status(ed))
         result = ResultTable()
 
         splitter = QSplitter(Qt.Vertical)
@@ -1134,6 +1165,7 @@ class MainWindow(QMainWindow):
                 f"已连接: {info.name} @ {info.host}:{info.port}")
         else:
             self.conn_label.setText("未连接")
+        self._update_cursor_status()
         # N1：Ribbon 依赖连接的动作显式禁用/启用
         self._update_ribbon_state()
 

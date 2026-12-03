@@ -330,11 +330,19 @@ class AIChatPanel(QWidget):
     # ==================== 快捷操作 ====================
 
     def _get_editor_sql(self):
-        """通过主窗口获取编辑器 SQL"""
+        """通过主窗口获取编辑器 SQL：优先选中文本，否则全文。"""
         win = self.window()
         if hasattr(win, '_current_widgets'):
             editor, _ = win._current_widgets()
             if editor:
+                try:
+                    cursor = editor.textCursor()
+                    selected = cursor.selectedText().replace(
+                        '\u2029', '\n').strip()
+                except Exception:
+                    selected = ''
+                if selected:
+                    return selected
                 return editor.toPlainText().strip()
         return ''
 

@@ -82,3 +82,78 @@ def test_ai_settings_detect_without_models_gives_pull_hint(monkeypatch):
         assert 'ollama pull' in dialog.model_hint.text()
     finally:
         dialog.close()
+
+
+def test_cursor_status_text_reports_line_column_and_selection():
+    _app()
+    from PySide6.QtGui import QTextCursor
+    from PySide6.QtWidgets import QPlainTextEdit
+
+    from lightdb_studio.ui.main_window import cursor_status_text
+
+    editor = QPlainTextEdit()
+    editor.setPlainText('SELECT 1;\nFROM demo_orders')
+    cursor = editor.textCursor()
+    cursor.movePosition(QTextCursor.End)
+    editor.setTextCursor(cursor)
+    assert cursor_status_text(editor).startswith('Ln 2, Col ')
+
+    cursor = editor.textCursor()
+    cursor.movePosition(QTextCursor.Start)
+    cursor.movePosition(QTextCursor.Down)
+    cursor.movePosition(QTextCursor.EndOfLine, QTextCursor.KeepAnchor)
+    editor.setTextCursor(cursor)
+    assert cursor_status_text(editor).startswith('Ln 2, Col 1')
+    assert '选中' in cursor_status_text(editor)
+    editor.close()
+
+
+def test_ai_quick_action_prefers_selected_sql():
+    _app()
+    from PySide6.QtGui import QTextCursor
+    from PySide6.QtWidgets import QPlainTextEdit
+
+    from lightdb_studio.ui.ai_chat import AIChatPanel
+
+    panel = AIChatPanel()
+    editor = QPlainTextEdit()
+    editor.setPlainText('SELECT 1;\nSELECT 2;')
+    cursor = editor.textCursor()
+    cursor.movePosition(QTextCursor.Start)
+    cursor.movePosition(QTextCursor.Down)
+    cursor.movePosition(QTextCursor.EndOfLine, QTextCursor.KeepAnchor)
+    editor.setTextCursor(cursor)
+
+    class _FakeWindow:
+        def _current_widgets(self):
+            return editor, None
+
+    panel.window = lambda: _FakeWindow()
+    try:
+        assert panel._get_editor_sql() == 'SELECT 2;'
+    finally:
+        panel.close()
+        editor.close()
+
+
+def test_query_history_tooltip_shows_full_sql():
+    _app()
+    from lightdb_studio.ui.query_history import QueryHistoryPanel
+
+    sql = 'SELECT ' + ', '.join(str(i) for i in range(40)) + ' FROM t;'
+
+    class _FakeHistory:
+        def recent(self, n):
+            return [{'ts': 0, 'sql': sql, 'success': True}]
+
+        def search(self, text):
+            return []
+
+        def clear(self):
+            pass
+
+    panel = QueryHistoryPanel(_FakeHistory())
+    try:
+        assert panel.list_widget.item(0).toolTip() == sql
+    finally:
+        panel.close()

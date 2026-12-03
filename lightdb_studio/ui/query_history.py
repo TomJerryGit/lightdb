@@ -54,6 +54,7 @@ class QueryHistoryPanel(QWidget):
         text = f"[{ts}] {prefix} {sql}"
         item = QListWidgetItem(text)
         item.setData(Qt.UserRole, entry['sql'])
+        item.setToolTip(entry['sql'])
         if not entry.get('success'):
             item.setForeground(Qt.red)
         self.list_widget.addItem(item)
