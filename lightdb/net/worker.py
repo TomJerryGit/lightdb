@@ -208,6 +208,7 @@ class RemoteDB:
         self.autocommit = True
         self._db_names = []
         self._visible_tables = {}
+        self._last_user_refresh = 0.0
 
     def refresh(self, timeout: float = 15.0) -> bool:
         ok, snap = self.rpc.call('snapshot', None, timeout=timeout)
@@ -226,6 +227,25 @@ class RemoteDB:
             for db, names in raw_visible.items()
         }
         return True
+
+    def get_user(self, username: str):
+        """取用户；未知用户时触发一次**节流**的元数据刷新。
+
+        2026-12-03：多进程下 `CREATE USER` 后立即登录，worker 的 5s 周期
+        快照可能还没同步到新用户，导致合法用户被判 1045。这里在"查不到"
+        时主动刷新一次（≥1s 节流，避免被枚举打爆 RPC）。
+        """
+        user = self.users.get(username)
+        if user is not None or not username:
+            return user
+        now = time.time()
+        if now - self._last_user_refresh >= 1.0:
+            self._last_user_refresh = now
+            try:
+                self.refresh(timeout=5.0)
+            except Exception:                     # pragma: no cover - 防御
+                pass
+        return self.users.get(username)
 
     # ---- handler 元数据接口（与 Database 同名同语义） ----
 

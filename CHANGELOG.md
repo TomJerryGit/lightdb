@@ -75,6 +75,10 @@
   'weakref.ReferenceType' object`，CI 首个失败）；新增 `detach_manager()`，
   Manager 由 Master 持有并在 shutdown 关闭，worker 只接收可序列化的 proxy。
   回归：`tests/regression_v4/test_multiprocess_server.py` 端到端通过。
+- **多进程新用户立即可登录**：`CREATE USER` 后立即登录时，worker 的 5s
+  周期元数据快照可能尚未同步 → 误判 1045；worker 认证对未知用户触发一次
+  节流（≥1s）刷新。回归：`test_multiproc_authz_matrix` 与
+  `test_multiproc_security_e2e` 通过。
 - **CI 门禁**：增加用例数下限（1900）与 skip 比例上限（8%），取消 pytest 原始
   退出码放行；Qt 不可用导致 GUI 文件未收集时直接失败（`0e22ace`）。
 - **发布**：`v4.0.1` 打 tag、发布说明写入产物 SHA256、清理旧安装包（`5eb67b6`）。

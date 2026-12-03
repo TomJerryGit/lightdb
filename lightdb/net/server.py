@@ -364,7 +364,9 @@ class MySQLHandler(socketserver.BaseRequestHandler):
                     f"(login temporarily locked, retry in "
                     f"{int(remaining) + 1}s)")
 
-        user_info = self.db.users.get(self.user)
+        lookup = getattr(self.db, 'get_user', None)
+        user_info = (lookup(self.user) if callable(lookup)
+                     else self.db.users.get(self.user))
         if not user_info:
             # 2026-12-01 P2：不暴露"用户是否存在"——报文与口令错误一致，
             # 并做一次等价哈希运算，避免响应时间差异被用来枚举用户名。
