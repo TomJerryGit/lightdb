@@ -134,6 +134,28 @@ def test_warmup_runs_in_background_thread(monkeypatch):
     assert done == [True]
 
 
+def test_ai_panel_renders_code_fences_and_copies_answer():
+    global _QT_APP
+    pytest.importorskip('PySide6')
+    from PySide6.QtWidgets import QApplication
+
+    from lightdb_studio.ui.ai_chat import AIChatPanel
+
+    _QT_APP = QApplication.instance() or _QT_APP or QApplication([])
+    panel = AIChatPanel()
+    try:
+        answer = '推荐索引：\n```sql\nCREATE INDEX idx ON demo_orders(amount);\n```\n以上。'
+        panel._append_message('assistant', answer)
+        text = panel.chat_view.toPlainText()
+        assert '```' not in text
+        assert 'CREATE INDEX idx ON demo_orders(amount);' in text
+        panel.messages.append({'role': 'assistant', 'content': answer})
+        panel._copy_last_answer()
+        assert QApplication.clipboard().text() == answer
+    finally:
+        panel.close()
+
+
 def test_ai_panel_removes_thinking_placeholder_on_error():
     global _QT_APP
     pytest.importorskip('PySide6')

@@ -1,4 +1,6 @@
 """AI 对话面板"""
+import re
+
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QTextEdit, QPushButton,
     QLabel, QComboBox, QLineEdit, QListWidget, QListWidgetItem,
@@ -160,6 +162,10 @@ class AIChatPanel(QWidget):
         self.insert_btn.setEnabled(False)
         self.insert_btn.clicked.connect(self._insert_last)
         action_row.addWidget(self.insert_btn)
+        self.copy_btn = QPushButton("📋 复制回答")
+        self.copy_btn.setEnabled(False)
+        self.copy_btn.clicked.connect(self._copy_last_answer)
+        action_row.addWidget(self.copy_btn)
         action_row.addStretch()
         layout.addLayout(action_row)
 
@@ -202,13 +208,50 @@ class AIChatPanel(QWidget):
         html = f"""
         <div style="margin: 8px 0;">
           <span style="color: {color}; font-weight: bold;">{label}:</span>
-          <div style="margin-top: 4px; white-space: pre-wrap;">{self._escape(content)}</div>
+          <div style="margin-top: 4px;">{self._message_html(content)}</div>
         </div>
         """
         self.chat_view.append(html)
         # 滚动到底部
         sb = self.chat_view.verticalScrollBar()
         sb.setValue(sb.maximum())
+
+    def _message_html(self, content: str) -> str:
+        """轻量 Markdown：``` 代码块渲染成等宽 pre，去掉围栏。
+
+        截图反馈：模型回答里的 ```sql ... ``` 之前原样显示，阅读体验差。
+        """
+        parts = str(content).split('```')
+        out = []
+        for index, part in enumerate(parts):
+            if index % 2 == 1:
+                code = part
+                lines = code.split('\n', 1)
+                if (len(lines) == 2 and lines[0].strip()
+                        and re.fullmatch(r'[A-Za-z0-9_+.-]*',
+                                         lines[0].strip())):
+                    code = lines[1]
+                out.append(
+                    '<pre style="background:#1e1e1e;color:#d4d4d4;'
+                    'padding:8px;border-radius:4px;white-space:pre-wrap;'
+                    'font-family:Consolas,monospace;margin:6px 0;">'
+                    + self._escape(code.strip('\n')) + '</pre>')
+            else:
+                text = self._escape(part)
+                if text.strip():
+                    out.append(
+                        '<div style="white-space: pre-wrap;">'
+                        + text + '</div>')
+        return ''.join(out)
+
+    def _copy_last_answer(self):
+        for message in reversed(self.messages):
+            if message.get('role') == 'assistant':
+                QApplication.clipboard().setText(
+                    str(message.get('content', '')))
+                self.status_label.setText('已复制最后一条回答')
+                QTimer.singleShot(1500, self._check_status)
+                return
 
     def _escape(self, s):
         return (s.replace('&', '&amp;')
@@ -269,6 +312,7 @@ class AIChatPanel(QWidget):
         self.messages.append({'role': 'assistant', 'content': response})
         self._rewrite_chat()
         self.insert_btn.setEnabled(True)
+        self.copy_btn.setEnabled(True)
 
     def _on_ai_error(self, err: str):
         self._stop_wait()

@@ -107,6 +107,17 @@ QHeaderView::section {{
     border-bottom: 1px solid {c['border']};
     font-weight: bold;
 }}
+/* 2026-12-03：结果表左侧行号列/左上角默认是白色，和深色主题割裂 */
+QHeaderView {{
+    background-color: {c['panel']};
+    border: none;
+}}
+QTableCornerButton::section {{
+    background-color: {c['panel']};
+    border: none;
+    border-right: 1px solid {c['border']};
+    border-bottom: 1px solid {c['border']};
+}}
 QTabWidget::pane {{
     border: 1px solid {c['border']};
     background: {c['bg']};
