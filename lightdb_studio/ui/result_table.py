@@ -467,8 +467,10 @@ class ResultTable(QWidget):
 
         # 状态栏
         info_bar = QWidget()
+        info_bar.setObjectName('resultInfoBar')
         info_bar.setStyleSheet(
-            "background: %s; border-top: 1px solid %s;"
+            "QWidget#resultInfoBar { background: %s; "
+            "border-top: 1px solid %s; }"
             % (theme_color('panel', '#252526'),
                theme_color('border', '#3c3c3c')))
         info_layout = QHBoxLayout(info_bar)
@@ -489,6 +491,13 @@ class ResultTable(QWidget):
             btn = QPushButton(label)
             btn.setToolTip(f'导出当前全部结果为 {label}')
             btn.setMaximumWidth(52)
+            btn.setFlat(True)
+            btn.setCursor(Qt.PointingHandCursor)
+            btn.setStyleSheet(
+                "QPushButton { background: transparent; border: none; "
+                "color: %s; padding: 2px 4px; }"
+                "QPushButton:hover { text-decoration: underline; }"
+                % theme_color('accent', '#1677ff'))
             btn.clicked.connect(lambda _c=False, f=fmt: self._quick_export(f))
             info_layout.addWidget(btn)
             self.quick_export_btns[fmt] = btn
@@ -502,8 +511,10 @@ class ResultTable(QWidget):
 
         # 过滤条（P0-2）
         self.filter_bar = QWidget()
+        self.filter_bar.setObjectName('resultFilterBar')
         self.filter_bar.setStyleSheet(
-            "background: %s; border-bottom: 1px solid %s;"
+            "QWidget#resultFilterBar { background: %s; "
+            "border-bottom: 1px solid %s; }"
             % (theme_color('panel', '#2d2d30'),
                theme_color('border', '#3c3c3c')))
         fl = QHBoxLayout(self.filter_bar)

@@ -41,6 +41,7 @@ from ..core.metrics import get_registry
 # ---------- i18n ----------
 from ..utils.i18n import i18n, STRINGS
 from ..utils.history import QueryHistory
+from .theme import theme_color
 
 # ---------- DB 错误字段（errno / sqlstate / message，绝不丢） ----------
 from ..db.connection import error_code, error_sqlstate
@@ -617,9 +618,11 @@ class MainWindow(QMainWindow):
             lambda: self.tree_dock.setVisible(not self.tree_dock.isVisible()))
         m_view.addAction(a)
         m_theme = m_view.addMenu("主题")
-        for theme_id, label in (('dark', '深色（Navicat）'),
-                                ('light', '浅色（Navicat）'),
-                                ('highcontrast', '高对比度')):
+        for theme_id, label in (
+                ('dark', '深色 (Dark)'),
+                ('light', '浅色 (Light)'),
+                ('navicat', 'Navicat 风格（浅色）'),
+                ('highcontrast', '高对比度')):
             act = QAction(label, self)
             act.triggered.connect(
                 lambda _checked=False, t=theme_id:
@@ -1072,10 +1075,12 @@ class MainWindow(QMainWindow):
         self.status_label.setReadOnly(True)
         self.status_label.setFrame(False)
         self.status_label.setStyleSheet(
-            "QLineEdit { background: transparent; border: none; color: #cccccc; }")
+            "QLineEdit { background: transparent; border: none; color: %s; }"
+            % theme_color('fg'))
         sb.addWidget(self.status_label)
         self.cursor_label = QLabel('')
-        self.cursor_label.setStyleSheet('color: #969696;')
+        self.cursor_label.setStyleSheet(
+            'color: %s;' % theme_color('fg_dim'))
         sb.addPermanentWidget(self.cursor_label)
         self.conn_label = QLabel(i18n.t('status.disconnected'))
         sb.addPermanentWidget(self.conn_label)
@@ -1089,6 +1094,17 @@ class MainWindow(QMainWindow):
                 return
         self.cursor_label.setText(cursor_status_text(editor))
 
+    def _refresh_theme_colors(self):
+        """主题切换后重设少量硬编码颜色的状态栏文本。"""
+        try:
+            self.status_label.setStyleSheet(
+                "QLineEdit { background: transparent; border: none; "
+                "color: %s; }" % theme_color('fg'))
+            self.cursor_label.setStyleSheet(
+                'color: %s;' % theme_color('fg_dim'))
+        except Exception:
+            pass
+
     def _set_status(self, text: str, error: bool = False, tooltip: str = None):
         """设置状态栏文本；**不截断**，全文同时放进 tooltip 方便悬停查看。"""
         text = '' if text is None else str(text)
@@ -1097,7 +1113,7 @@ class MainWindow(QMainWindow):
         self.status_label.setToolTip(text if tooltip is None else tooltip)
         self.status_label.setStyleSheet(
             "QLineEdit { background: transparent; border: none; color: %s; }"
-            % ('#f48771' if error else '#cccccc'))
+            % ('#f48771' if error else theme_color('fg')))
 
     # ==================== 标签页 ====================
 
@@ -2196,6 +2212,7 @@ class MainWindow(QMainWindow):
             except Exception:
                 pass
             apply_theme(QApplication.instance(), self.settings.theme)
+            self._refresh_theme_colors()
             ribbon = getattr(self, '_ribbon', None)
             if ribbon is not None:
                 ribbon.refresh_icons()
@@ -2833,6 +2850,7 @@ class MainWindow(QMainWindow):
             from PySide6.QtWidgets import QApplication
             from .theme import apply_theme
             apply_theme(QApplication.instance(), self.settings.theme)
+            self._refresh_theme_colors()
             ribbon = getattr(self, '_ribbon', None)
             if ribbon is not None:
                 ribbon.refresh_icons()

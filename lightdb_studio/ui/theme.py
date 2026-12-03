@@ -186,8 +186,9 @@ QToolBar QToolButton:pressed {{
     background: {c['selection']};
 }}
 QStatusBar {{
-    background: {c['accent']};
-    color: #ffffff;
+    background: {c['panel']};
+    color: {c['fg_dim']};
+    border-top: 1px solid {c['border']};
 }}
 QMenuBar {{
     background: {c['panel']};

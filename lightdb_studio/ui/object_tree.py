@@ -113,12 +113,15 @@ class ObjectTree(QWidget):
 
         # 未连接空态（2026-12-03）：不插入树节点，避免影响 topLevelItemCount
         self.empty_hint = QLabel(
-            "未连接\n点击「新建连接」或「编辑连接」建立连接")
+            "<div style='font-size:15px; font-weight:600;'>未连接</div>"
+            "<div style='margin-top:6px;'>点击「新建连接」或「编辑连接」"
+            "建立连接</div>")
+        self.empty_hint.setTextFormat(Qt.RichText)
         self.empty_hint.setAlignment(Qt.AlignCenter)
         self.empty_hint.setWordWrap(True)
         self.empty_hint.setStyleSheet(
-            'color: #969696; padding: 16px; font-size: 13px;')
-        layout.addWidget(self.empty_hint)
+            'color: #6b6b6b; padding: 24px;')
+        layout.addWidget(self.empty_hint, 1)
 
         # 树
         self.tree = _DraggableTree(self)
@@ -209,10 +212,12 @@ class ObjectTree(QWidget):
         self._refresh_empty_hint()
 
     def _refresh_empty_hint(self):
-        """有连接时隐藏空态提示，无连接时显示。"""
+        """有连接时显示树，无连接时显示居中的空态提示。"""
         hint = getattr(self, 'empty_hint', None)
         if hint is not None:
-            hint.setVisible(not self.connections)
+            empty = not self.connections
+            hint.setVisible(empty)
+            self.tree.setVisible(not empty)
 
     def refresh_all(self):
         """重建整棵树；保留展开的库/当前选择，反馈刷新结果（task-87）。"""

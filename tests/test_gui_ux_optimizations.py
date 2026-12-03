@@ -389,6 +389,7 @@ def test_navicat_theme_registered_and_runtime_tokens():
     assert colors['bg'] == '#ffffff'
     assert colors['accent'] == '#1677ff'
     assert 'QToolBar#RibbonBar' in theme_qss('navicat')
+    assert 'QStatusBar' in theme_qss('navicat')
     app = _QT_APP
     apply_theme(app, 'navicat')
     try:
