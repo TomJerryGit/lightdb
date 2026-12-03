@@ -210,6 +210,11 @@ class TableListWidget(QWidget):
         for r, (name, count, engine, comment) in enumerate(rows):
             name_item = QTableWidgetItem(str(name))
             name_item.setData(Qt.UserRole, str(name))
+            try:
+                from .object_tree import NODE_TABLE, mono_tree_icon
+                name_item.setIcon(mono_tree_icon(NODE_TABLE))
+            except Exception:
+                pass
             self.table.setItem(r, 0, name_item)
             count_item = QTableWidgetItem()
             count_item.setData(Qt.DisplayRole,

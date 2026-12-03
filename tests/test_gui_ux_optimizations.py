@@ -529,6 +529,7 @@ def test_table_list_widget_shows_metadata_and_double_click():
         assert widget.table.rowCount() == 2
         assert widget.table.item(0, 0).text() in ('orders', 'customers')
         assert widget.table.item(0, 1).text() in ('60', '20')
+        assert not widget.table.item(0, 0).icon().isNull()
         widget._on_double_click(0, 0)
         assert activated == [widget.table.item(0, 0).text()]
     finally:
@@ -597,12 +598,14 @@ def test_navicat_category_bar_selects_group():
 
 def test_navicat_category_bar_overflow_on_narrow_width():
     _app()
-    from lightdb_studio.ui.toolbar import NavicatCategoryBar
+    from lightdb_studio.ui.toolbar import NavicatCategoryBar, category_icon
 
     names = ['连接', '用户', '表', '视图', '查询', '报表', '备份',
              '计划', '模型', '工具']
     bar = NavicatCategoryBar([(n, n, 'view') for n in names])
     try:
+        for kind in ('user', 'report', 'backup', 'schedule', 'model'):
+            assert not category_icon(kind).isNull()
         bar.resize(260, 70)
         bar.show()
         _QT_APP.processEvents()

@@ -5,7 +5,8 @@ import re
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QTreeWidget, QTreeWidgetItem,
     QMenu, QMessageBox, QInputDialog, QToolBar, QLineEdit,
-    QPushButton, QHBoxLayout, QLabel, QApplication, QAbstractItemView
+    QPushButton, QHBoxLayout, QLabel, QApplication, QAbstractItemView,
+    QToolButton,
 )
 from PySide6.QtCore import Qt, Signal, QMimeData, QTimer, QSize
 from PySide6.QtGui import (
@@ -165,6 +166,7 @@ class ObjectTree(QWidget):
     """对象浏览器"""
 
     table_double_clicked = Signal(str)       # table_name
+    new_connection_requested = Signal()
     query_requested = Signal(str)            # sql（当前编辑器执行）
     new_query_requested = Signal(str)        # sql（新查询页，不自动执行）
     connection_selected = Signal(object)     # DBConnection
@@ -198,8 +200,20 @@ class ObjectTree(QWidget):
         self.filter_edit.textChanged.connect(self._apply_filter)
         bar_layout.addWidget(self.filter_edit)
 
-        refresh_btn = QPushButton("🔄")
-        refresh_btn.setFixedWidth(32)
+        new_btn = QToolButton()
+        new_btn.setText("＋")
+        new_btn.setFixedWidth(26)
+        new_btn.setAutoRaise(True)
+        new_btn.setToolTip('新建连接')
+        new_btn.clicked.connect(
+            lambda: self.new_connection_requested.emit())
+        bar_layout.addWidget(new_btn)
+
+        refresh_btn = QToolButton()
+        refresh_btn.setText("🔄")
+        refresh_btn.setFixedWidth(28)
+        refresh_btn.setAutoRaise(True)
+        refresh_btn.setToolTip('刷新对象树')
         refresh_btn.clicked.connect(self.refresh_all)
         bar_layout.addWidget(refresh_btn)
         self.refresh_status_label = QLabel('')

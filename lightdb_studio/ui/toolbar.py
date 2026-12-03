@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QSize, QTimer, Signal
-from PySide6.QtGui import QAction, QIcon, QPixmap, QPainter, QColor
+from PySide6.QtGui import QAction, QIcon, QPixmap, QPainter, QColor, QPen
 from PySide6.QtWidgets import (
     QToolBar, QWidget, QHBoxLayout, QVBoxLayout, QLabel, QToolButton,
     QFrame, QApplication, QStyle, QDialog, QDialogButtonBox,
@@ -186,6 +186,56 @@ def local_misses():
     return list(_LOCAL_MISSES)
 
 
+_CATEGORY_ICON_CACHE = {}
+
+
+def category_icon(kind):
+    """Navicat 分类页签的单色图标（用户/报表/备份/计划/模型）。"""
+    color = icon_color()
+    key = (kind, color)
+    cached = _CATEGORY_ICON_CACHE.get(key)
+    if cached is not None:
+        return cached
+    pix = QPixmap(28, 28)
+    pix.fill(Qt.transparent)
+    painter = QPainter(pix)
+    painter.setRenderHint(QPainter.Antialiasing, True)
+    pen = QPen(QColor(color))
+    pen.setWidthF(1.8)
+    painter.setPen(pen)
+    painter.setBrush(Qt.NoBrush)
+    if kind == 'user':
+        painter.drawEllipse(9, 4, 10, 10)
+        painter.drawArc(5, 15, 18, 16, 0, 180 * 16)
+    elif kind == 'report':
+        painter.drawRect(6, 3, 16, 21)
+        painter.drawLine(9, 18, 9, 14)
+        painter.drawLine(13, 18, 13, 10)
+        painter.drawLine(17, 18, 17, 12)
+    elif kind == 'backup':
+        painter.drawEllipse(6, 4, 16, 6)
+        painter.drawLine(6, 7, 6, 21)
+        painter.drawLine(22, 7, 22, 21)
+        painter.drawArc(6, 18, 16, 6, 180 * 16, 180 * 16)
+    elif kind == 'schedule':
+        painter.drawEllipse(5, 5, 18, 18)
+        painter.drawLine(14, 14, 14, 9)
+        painter.drawLine(14, 14, 18, 16)
+    elif kind == 'model':
+        painter.drawRect(4, 4, 7, 6)
+        painter.drawRect(17, 4, 7, 6)
+        painter.drawRect(10, 18, 8, 6)
+        painter.drawLine(11, 7, 17, 7)
+        painter.drawLine(8, 10, 12, 18)
+        painter.drawLine(20, 10, 16, 18)
+    else:
+        painter.drawRect(5, 5, 18, 18)
+    painter.end()
+    icon = QIcon(pix)
+    _CATEGORY_ICON_CACHE[key] = icon
+    return icon
+
+
 class NavicatCategoryBar(QToolBar):
     """Navicat 式顶部大分类页签（连接/表/视图/查询/工具）。"""
 
@@ -207,7 +257,10 @@ class NavicatCategoryBar(QToolBar):
             button.setProperty('navCategory', True)
             button.setText(label)
             button.setToolTip(label)
-            button.setIcon(make_icon('', 'table', local_name=icon_name))
+            if icon_name.startswith('cat_'):
+                button.setIcon(category_icon(icon_name[4:]))
+            else:
+                button.setIcon(make_icon('', 'table', local_name=icon_name))
             button.setIconSize(QSize(28, 28))
             button.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
             button.setMinimumWidth(78)

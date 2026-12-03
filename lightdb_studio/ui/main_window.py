@@ -371,6 +371,8 @@ class MainWindow(QMainWindow):
         # 左侧：对象浏览器
         self.object_tree = ObjectTree()
         self.object_tree.tree.setUniformRowHeights(True)
+        self.object_tree.new_connection_requested.connect(
+            self._new_connection)
         self.object_tree.query_requested.connect(self._on_query_requested)
         self.object_tree.new_query_requested.connect(self._open_sql_in_new_tab)
         # G1：对象树里的设计表/导入/导出动作接线到现有实现
@@ -1016,14 +1018,14 @@ class MainWindow(QMainWindow):
         tb = RibbonBar(specs, self)
         categories = [
             ('连接', '连接', 'new_connection'),
-            ('用户', '用户', 'settings'),
+            ('用户', '用户', 'cat_user'),
             ('表', '表', 'new_table'),
             ('视图', '视图', 'view'),
             ('查询', '查询', 'new_query'),
-            ('报表', '报表', 'view'),
-            ('备份', '备份', 'backup'),
-            ('计划', '计划', 'new_query'),
-            ('模型', '模型', 'view'),
+            ('报表', '报表', 'cat_report'),
+            ('备份', '备份', 'cat_backup'),
+            ('计划', '计划', 'cat_schedule'),
+            ('模型', '模型', 'cat_model'),
             ('工具', '工具', 'settings'),
         ]
         category_bar = NavicatCategoryBar(categories, self)
@@ -1034,7 +1036,7 @@ class MainWindow(QMainWindow):
         self._category_bar = category_bar
         tb.setAccessibleName(i18n.t('a11y.toolbar'))
         if getattr(self, 'env_bar', None) is not None:
-            tb.addWidget(self.env_bar)
+            self._env_action = tb.addWidget(self.env_bar)
         self._ribbon = tb
         self._select_navicat_category(
             getattr(self, '_active_category', '连接'))
@@ -1049,6 +1051,9 @@ class MainWindow(QMainWindow):
         ribbon = getattr(self, '_ribbon', None)
         if ribbon is not None:
             ribbon.show_group(group)
+        env_action = getattr(self, '_env_action', None)
+        if env_action is not None:
+            env_action.setVisible(group == '连接')
         if group == '表':
             self._show_table_list()
         else:
@@ -1143,6 +1148,7 @@ class MainWindow(QMainWindow):
         old_categories = getattr(self, '_category_bar', None)
         self._ribbon = None
         self._category_bar = None
+        self._env_action = None
         for bar in (old_categories, old_ribbon):
             if bar is not None:
                 try:
