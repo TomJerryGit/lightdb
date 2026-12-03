@@ -99,6 +99,41 @@ def test_list_ollama_models_returns_empty_on_failure(monkeypatch):
 _QT_APP = None
 
 
+def test_ollama_payload_keeps_model_warm(monkeypatch):
+    captured = {}
+
+    class _Resp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps({'message': {'content': 'ok'}}).encode()
+
+    def _fake_urlopen(req, timeout=None):
+        captured['payload'] = json.loads(req.data.decode())
+        return _Resp()
+
+    monkeypatch.setattr(ai.urllib.request, 'urlopen', _fake_urlopen)
+    text = _client()._call_ollama([{'role': 'user', 'content': 'hi'}], None)
+    assert text == 'ok'
+    payload = captured['payload']
+    assert payload['keep_alive'] == '30m'
+    assert payload['options']['num_ctx'] == 2048
+
+
+def test_warmup_runs_in_background_thread(monkeypatch):
+    client = _client()
+    monkeypatch.setattr(client, '_call_ollama',
+                        lambda *a, **k: 'ok')
+    done = []
+    thread = client.warmup(lambda ok: done.append(ok))
+    thread.join(timeout=5)
+    assert done == [True]
+
+
 def test_ai_panel_removes_thinking_placeholder_on_error():
     global _QT_APP
     pytest.importorskip('PySide6')

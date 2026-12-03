@@ -6,7 +6,7 @@ from PySide6.QtWidgets import (
     QDialogButtonBox, QFormLayout, QDoubleSpinBox, QSpinBox,
     QApplication
 )
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, Signal, QTimer
 from PySide6.QtGui import QFont, QColor, QAction, QKeySequence
 
 from ..core.ai_integration import (AIClient, AIConfig, AIConfigStore,
@@ -20,6 +20,7 @@ class AIChatPanel(QWidget):
     # 并最终崩溃（Qt6Gui 0xc0000005）。回调只 emit 信号，由 GUI 线程处理。
     _ai_done = Signal(str)
     _ai_error = Signal(str)
+    _ai_warm_done = Signal(bool)
 
     def __init__(self, schema_provider=None, conn_getter=None, parent=None):
         super().__init__(parent)
@@ -31,7 +32,55 @@ class AIChatPanel(QWidget):
         self.messages = []      # [{'role': 'user'/'assistant', 'content': str}]
         self._ai_done.connect(self._on_ai_done)
         self._ai_error.connect(self._on_ai_error)
+        self._ai_warm_done.connect(self._on_ai_warm_done)
+        self._warmup_started = False
+        self._wait_seconds = 0
+        self._wait_timer = QTimer(self)
+        self._wait_timer.setInterval(500)
+        self._wait_timer.timeout.connect(self._tick_wait)
         self._build_ui()
+        self._check_status()
+        # 本地模型冷加载约 60-90s：面板建好后后台预热一次，用户点 AI 时已就绪。
+        QTimer.singleShot(2000, self._warmup_local)
+
+    def _warmup_local(self):
+        if self._warmup_started:
+            return
+        try:
+            provider = self.config.provider
+        except Exception:
+            return
+        if provider != 'ollama' or not self.client.is_enabled():
+            return
+        self._warmup_started = True
+        self.status_label.setText(
+            f"AI: ollama / {self.config.model} · 预热中（首次加载约 1 分钟）")
+        self.status_label.setStyleSheet("color: #d7ba7d;")
+        self.client.warmup(lambda ok: self._ai_warm_done.emit(bool(ok)))
+
+    def _on_ai_warm_done(self, ok):
+        if ok:
+            self._check_status()
+        else:
+            self.status_label.setText(
+                f"AI: {self.config.provider} / {self.config.model} · 预热失败，"
+                f"首次请求会较慢")
+            self.status_label.setStyleSheet("color: #f48771;")
+
+    def _start_wait(self):
+        self._wait_seconds = 0
+        self._wait_timer.start()
+        self._tick_wait()
+
+    def _tick_wait(self):
+        self._wait_seconds += 0.5
+        self.status_label.setText(
+            f"AI: {self.config.provider} / {self.config.model} · "
+            f"生成中 {int(self._wait_seconds)}s")
+        self.status_label.setStyleSheet("color: #d7ba7d;")
+
+    def _stop_wait(self):
+        self._wait_timer.stop()
         self._check_status()
 
     def _build_ui(self):
@@ -208,14 +257,21 @@ class AIChatPanel(QWidget):
             except RuntimeError:
                 pass
 
-        self.client.chat(self.messages, schema, on_done, on_error)
+        try:
+            self._start_wait()
+            self.client.chat(self.messages, schema, on_done, on_error)
+        except Exception as e:                    # noqa: BLE001
+            self._stop_wait()
+            self._on_ai_error(str(e))
 
     def _on_ai_done(self, response: str):
+        self._stop_wait()
         self.messages.append({'role': 'assistant', 'content': response})
         self._rewrite_chat()
         self.insert_btn.setEnabled(True)
 
     def _on_ai_error(self, err: str):
+        self._stop_wait()
         # 移除"思考中..."占位（只存在于视图，不在 messages 里）
         self._rewrite_chat()
         self._append_message('assistant', f'❌ 错误: {err}')

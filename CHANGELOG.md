@@ -92,6 +92,11 @@
   会触发 Qt 警告并最终在 Qt6Gui 0xc0000005 崩溃。AI 助手与 Agent 面板改为
   Signal 排队到 GUI 线程处理；新增线程回归测试。
   `LIGHTDB_QT_WARN_STACK=1` 可让 Qt 警告附带 Python 调用栈（排障用）。
+- **本地 AI 响应优化**：Ollama 请求固定 `num_ctx=2048`、`keep_alive=30m`；
+  AI 面板启动后后台预热模型，状态栏显示「预热中 / 生成中 Ns」。实测冷加载
+  约 80s，预热后一次解释约 6.7–7.7s（CPU 约 10 tok/s）。
+- **演示数据脚本**：`scripts/seed_demo.py` 生成 `demo_customers` /
+  `demo_products` / `demo_orders`（20/10/60 行），可重复执行。
 - **CI 门禁**：增加用例数下限（1900）与 skip 比例上限（8%），取消 pytest 原始
   退出码放行；Qt 不可用导致 GUI 文件未收集时直接失败（`0e22ace`）。
 - **发布**：`v4.0.1` 打 tag、发布说明写入产物 SHA256、清理旧安装包（`5eb67b6`）。

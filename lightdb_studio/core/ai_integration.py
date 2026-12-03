@@ -34,6 +34,9 @@ class AIConfig:
     temperature: float = 0.2
     max_tokens: int = 2000
     timeout: int = 30
+    # 2026-12-03：本地模型冷加载约 60-90s；保活 + 固定上下文避免反复重载。
+    keep_alive: str = "30m"
+    num_ctx: int = 2048
 
 
 class AIClient:
@@ -191,8 +194,10 @@ class AIClient:
             'model': self.config.model or 'llama3',
             'messages': msgs,
             'stream': False,
+            'keep_alive': getattr(self.config, 'keep_alive', '30m'),
             'options': {
                 'temperature': self.config.temperature,
+                'num_ctx': int(getattr(self.config, 'num_ctx', 2048)),
             },
         }
         data = json.dumps(payload).encode('utf-8')
@@ -229,6 +234,28 @@ class AIClient:
                 f"请确认已运行 ollama serve，且端口与 AI 设置一致")
 
         return result.get('message', {}).get('content', '').strip()
+
+    def warmup(self, on_done=None) -> threading.Thread:
+        """后台预热本地模型（加载权重并保活），避免首次对话等 60-90s。
+
+        ``on_done(ok: bool)`` 在工作线程回调；Qt 调用方应转成 Signal。
+        """
+        def _run():
+            ok = False
+            try:
+                self._call_ollama(
+                    [{'role': 'user', 'content': 'hi'}], None)
+                ok = True
+            except Exception:                         # noqa: BLE001 - 预热失败
+                ok = False
+            if on_done is not None:
+                try:
+                    on_done(ok)
+                except Exception:
+                    pass
+        thread = threading.Thread(target=_run, daemon=True, name='ai-warmup')
+        thread.start()
+        return thread
 
     # ==================== 高级功能 ====================
 
