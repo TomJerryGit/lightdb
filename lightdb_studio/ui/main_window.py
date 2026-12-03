@@ -7,7 +7,7 @@ import time
 from PySide6.QtWidgets import (
     QMainWindow, QDockWidget, QTabWidget, QWidget, QVBoxLayout,
     QHBoxLayout, QToolBar, QStatusBar, QMessageBox, QFileDialog,
-    QSplitter, QLabel, QInputDialog, QDialog, QLineEdit, QMenu,
+    QSplitter, QLabel, QInputDialog, QDialog, QLineEdit, QMenu, QStyle,
 )
 from PySide6.QtCore import Qt, QSize, QTimer, QThreadPool
 from PySide6.QtGui import QAction, QKeySequence
@@ -442,6 +442,9 @@ class MainWindow(QMainWindow):
         self.tabs.setMovable(True)
         self.tabs.tabCloseRequested.connect(self._close_tab)
         self.tabs.currentChanged.connect(self._on_tab_changed)
+        self.tabs.tabBar().setContextMenuPolicy(Qt.CustomContextMenu)
+        self.tabs.tabBar().customContextMenuRequested.connect(
+            self._show_tab_context_menu)
         self.setCentralWidget(self.tabs)
 
         # 环境条
@@ -1199,6 +1202,63 @@ class MainWindow(QMainWindow):
         idx = self.tabs.addTab(editor, f"📋 {table_name}")
         self.tabs.setTabToolTip(idx, f"数据编辑器: {table_name}")
         self.tabs.setCurrentIndex(idx)
+
+    def _show_tab_context_menu(self, pos):
+        bar = self.tabs.tabBar()
+        index = bar.tabAt(pos)
+        menu = QMenu(self)
+        style = self.style()
+        if index >= 0:
+            act = menu.addAction(
+                style.standardIcon(QStyle.SP_TitleBarCloseButton), '关闭')
+            act.triggered.connect(
+                lambda _checked=False, i=index: self._close_tab(i))
+            menu.addSeparator()
+        act = menu.addAction(
+            style.standardIcon(QStyle.SP_FileDialogDetailedView),
+            '关闭其他')
+        act.setEnabled(index >= 0 and self.tabs.count() > 1)
+        act.triggered.connect(
+            lambda _checked=False, i=index: self._close_other_tabs(i))
+        act = menu.addAction(
+            style.standardIcon(QStyle.SP_BrowserStop), '关闭全部')
+        act.setEnabled(self.tabs.count() > 0)
+        act.triggered.connect(self._close_all_tabs)
+        menu.addSeparator()
+        act = menu.addAction('新建查询')
+        act.triggered.connect(lambda: self._add_new_query_tab(True))
+        menu.exec(bar.mapToGlobal(pos))
+
+    def _close_other_tabs(self, keep_index):
+        if not (0 <= keep_index < self.tabs.count()):
+            return
+        for index in range(self.tabs.count() - 1, -1, -1):
+            if index != keep_index:
+                self._close_tab(index)
+
+    def _close_all_tabs(self):
+        for index in range(self.tabs.count() - 1, -1, -1):
+            self._close_tab(index)
+        if self.tabs.count() == 1 and not isinstance(
+                self.tabs.widget(0), QSplitter):
+            widget = self.tabs.widget(0)
+            self.tabs.removeTab(0)
+            if widget is not None:
+                widget.deleteLater()
+        if self.tabs.count() == 0:
+            self._add_new_query_tab(True)
+            return
+        editor, result = self._current_widgets()
+        if editor is not None:
+            try:
+                editor.clear()
+            except Exception:
+                pass
+        if result is not None and hasattr(result, 'show_message'):
+            try:
+                result.show_message('执行查询后，结果显示在这里')
+            except Exception:
+                pass
 
     def _close_tab(self, idx):
         if self.tabs.count() <= 1:

@@ -490,6 +490,73 @@ def test_object_tree_column_and_index_icons():
     assert not mono_tree_icon(NODE_INDEX).isNull()
 
 
+def test_object_tree_context_menu_icons_and_separators():
+    _app()
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QTreeWidgetItem
+
+    from lightdb_studio.ui.object_tree import NODE_TABLE, ObjectTree
+
+    tree = ObjectTree()
+    try:
+        item = QTreeWidgetItem(tree.tree)
+        item.setData(0, Qt.UserRole, (NODE_TABLE, 'demo_orders'))
+        item.setData(0, Qt.UserRole + 1,
+                     {'conn': 'demo', 'db': 'default'})
+        menu, handlers = tree.build_context_menu(item)
+        actions = [a for a in menu.actions() if not a.isSeparator()]
+        assert len(actions) >= 8
+        assert all(not a.icon().isNull() for a in actions), (
+            [a.text() for a in actions if a.icon().isNull()])
+        assert sum(1 for a in menu.actions() if a.isSeparator()) >= 2
+        assert handlers
+    finally:
+        tree.close()
+
+
+def test_result_header_menu_icons_and_separators():
+    _app()
+    from lightdb_studio.ui.result_table import ResultTable
+
+    table = ResultTable()
+    try:
+        table.show_result(['id', 'name'], [[1, 'a']])
+        menu = table.build_header_menu(0)
+        actions = [a for a in menu.actions() if not a.isSeparator()]
+        assert actions
+        assert all(not a.icon().isNull() for a in actions), (
+            [a.text() for a in actions if a.icon().isNull()])
+        assert sum(1 for a in menu.actions() if a.isSeparator()) >= 3
+    finally:
+        table.close()
+
+
+def test_tab_close_other_and_all_helpers():
+    _app()
+    from PySide6.QtWidgets import QLabel, QTabWidget
+
+    from lightdb_studio.ui.main_window import MainWindow
+
+    window = MainWindow.__new__(MainWindow)
+    window.tabs = QTabWidget()
+    for i in range(3):
+        window.tabs.addTab(QLabel(str(i)), str(i))
+    calls = []
+    window._close_tab = lambda idx: (calls.append(idx),
+                                      window.tabs.removeTab(idx))
+    window._close_other_tabs(1)
+    assert calls == [2, 0]
+    assert window.tabs.count() == 1
+
+    added = []
+    window._add_new_query_tab = lambda auto=True: added.append(auto)
+    window._current_widgets = lambda: (None, None)
+    calls.clear()
+    window._close_all_tabs()
+    assert calls == [0]
+    assert added
+
+
 def test_result_table_copy_as_where_in():
     _app()
     from PySide6.QtWidgets import QTableWidgetSelectionRange

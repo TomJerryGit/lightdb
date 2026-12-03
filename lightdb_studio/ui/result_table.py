@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
     QLabel, QHBoxLayout, QHeaderView, QAbstractItemView,
     QPlainTextEdit, QPushButton, QApplication, QLineEdit, QComboBox,
     QCheckBox, QMenu, QDialog, QDialogButtonBox, QListWidget,
-    QListWidgetItem, QFileDialog, QTableView,
+    QListWidgetItem, QFileDialog, QTableView, QStyle,
 )
 from PySide6.QtCore import Qt, Signal, QAbstractTableModel, QModelIndex
 from PySide6.QtGui import QColor, QFont, QAction, QKeySequence, QShortcut
@@ -1718,24 +1718,38 @@ class ResultTable(QWidget):
     def build_header_menu(self, section, parent=None):
         """表头右键菜单：排序/取消、按本列过滤、值列表、隐藏列、列统计。"""
         menu = QMenu(parent or self)
-        act = menu.addAction('升序排序')
+        style = self.style()
+        act = menu.addAction(
+            style.standardIcon(QStyle.SP_ArrowUp), '升序排序')
         act.triggered.connect(lambda: self.sort_ascending(section))
-        act = menu.addAction('降序排序')
+        act = menu.addAction(
+            style.standardIcon(QStyle.SP_ArrowDown), '降序排序')
         act.triggered.connect(lambda: self.sort_descending(section))
-        act = menu.addAction('取消排序')
+        act = menu.addAction(
+            style.standardIcon(QStyle.SP_BrowserStop), '取消排序')
         act.triggered.connect(self.clear_sort)
         menu.addSeparator()
-        act = menu.addAction('按本列过滤…')
+        act = menu.addAction(
+            style.standardIcon(QStyle.SP_FileDialogListView),
+            '按本列过滤…')
         act.triggered.connect(
             lambda: self.filter_by_column(
                 section, self.filter_edit.text()))
-        menu.addMenu(self.build_value_filter_menu(section))
-        act = menu.addAction('隐藏此列')
+        value_menu = self.build_value_filter_menu(section)
+        value_menu.setIcon(style.standardIcon(QStyle.SP_FileDialogContentsView))
+        menu.addMenu(value_menu)
+        menu.addSeparator()
+        act = menu.addAction(
+            style.standardIcon(QStyle.SP_FileDialogDetailedView),
+            '隐藏此列')
         act.triggered.connect(lambda: self.hide_column(section))
-        act = menu.addAction('列可见性…')
+        act = menu.addAction(
+            style.standardIcon(QStyle.SP_FileDialogDetailedView),
+            '列可见性…')
         act.triggered.connect(self._open_column_visibility_dialog)
         menu.addSeparator()
-        act = menu.addAction('列统计')
+        act = menu.addAction(
+            style.standardIcon(QStyle.SP_FileDialogInfoView), '列统计')
         act.triggered.connect(
             lambda: self._show_column_stats(section))
         return menu

@@ -54,6 +54,48 @@ def mono_tree_icon(kind):
         painter.drawLine(3, 8, 13, 8)
         painter.drawLine(3, 12, 13, 12)
         painter.drawLine(5, 2, 5, 14)
+    elif kind == 'refresh':
+        painter.drawArc(3, 3, 10, 10, 45 * 16, 270 * 16)
+        painter.drawLine(12, 3, 12, 7)
+        painter.drawLine(12, 3, 8, 3)
+    elif kind == 'copy':
+        painter.drawRect(2, 4, 8, 9)
+        painter.drawRect(6, 2, 8, 9)
+    elif kind == 'delete':
+        painter.drawLine(3, 4, 13, 4)
+        painter.drawRect(5, 5, 6, 8)
+        painter.drawLine(6, 2, 10, 2)
+    elif kind == 'code':
+        painter.drawLine(5, 4, 2, 8)
+        painter.drawLine(2, 8, 5, 12)
+        painter.drawLine(11, 4, 14, 8)
+        painter.drawLine(14, 8, 11, 12)
+    elif kind == 'eye':
+        painter.drawEllipse(2, 5, 12, 6)
+        painter.drawEllipse(7, 7, 2, 2)
+    elif kind == 'plus':
+        painter.drawLine(8, 3, 8, 13)
+        painter.drawLine(3, 8, 13, 8)
+    elif kind == 'edit':
+        painter.drawLine(3, 13, 4, 9)
+        painter.drawLine(4, 9, 11, 2)
+        painter.drawLine(11, 2, 14, 5)
+        painter.drawLine(14, 5, 7, 12)
+    elif kind == 'import':
+        painter.drawLine(8, 2, 8, 10)
+        painter.drawLine(5, 7, 8, 10)
+        painter.drawLine(11, 7, 8, 10)
+        painter.drawLine(3, 13, 13, 13)
+    elif kind == 'export':
+        painter.drawLine(8, 12, 8, 4)
+        painter.drawLine(5, 7, 8, 4)
+        painter.drawLine(11, 7, 8, 4)
+        painter.drawLine(3, 13, 13, 13)
+    elif kind == 'stats':
+        painter.drawLine(3, 13, 3, 8)
+        painter.drawLine(7, 13, 7, 5)
+        painter.drawLine(11, 13, 11, 2)
+        painter.drawLine(2, 13, 14, 13)
     elif kind == NODE_CONN:
         painter.drawEllipse(3, 3, 6, 6)
         painter.drawLine(9, 9, 13, 13)
@@ -670,9 +712,11 @@ class ObjectTree(QWidget):
         db_name = meta.get('db', '')
         conn_name = meta.get('conn', '')
 
-        def add(text, handler):
+        def add(text, handler, icon=None):
             act = menu.addAction(text)
             handlers[act] = handler
+            if icon is not None:
+                act.setIcon(mono_tree_icon(icon))
             return act
 
         def copy_text(value):
@@ -681,59 +725,63 @@ class ObjectTree(QWidget):
                 cb.setText(str(value))
 
         if node_type == NODE_CONN:
-            add("断开连接", lambda: self.remove_connection(name))
-            add("刷新", lambda: self._reload_connection(item, name))
+            add("断开连接", lambda: self.remove_connection(name), 'delete')
+            add("刷新", lambda: self._reload_connection(item, name),
+                'refresh')
         elif node_type == NODE_DB:
-            add("切换到此库", lambda: self._switch_database(name))
-            add("新建库…", lambda: self._ui_create_database(item))
-            add("删除库…", lambda: self._ui_drop_database(item, name))
-            add("复制库名", lambda: copy_text(name))
-            add("刷新", lambda: self._reload_db(item))
+            add("切换到此库", lambda: self._switch_database(name), NODE_DB)
+            add("新建库…", lambda: self._ui_create_database(item), 'plus')
+            add("删除库…", lambda: self._ui_drop_database(item, name),
+                'delete')
+            menu.addSeparator()
+            add("复制库名", lambda: copy_text(name), 'copy')
+            add("刷新", lambda: self._reload_db(item), 'refresh')
         elif node_type == NODE_TABLE_FOLDER:
-            add("刷新", lambda: self._reload_table_folder(item))
-            add("复制库名", lambda: copy_text(db_name))
+            add("刷新", lambda: self._reload_table_folder(item), 'refresh')
+            add("复制库名", lambda: copy_text(db_name), 'copy')
         elif node_type == NODE_TABLE:
-            add("打开表", lambda: self.table_double_clicked.emit(name))
-            add("复制表名", lambda: copy_text(name))
-            add("设计表", lambda: self._ui_design_table(item))
-            add("重命名表…", lambda: self._ui_rename_table(item))
-            add("导入数据…", lambda: self._ui_import_data(item))
-            add("导出数据…", lambda: self._ui_export_data(item))
+            add("打开表", lambda: self.table_double_clicked.emit(name),
+                NODE_TABLE)
+            add("复制表名", lambda: copy_text(name), 'copy')
+            add("设计表", lambda: self._ui_design_table(item), 'edit')
+            add("重命名表…", lambda: self._ui_rename_table(item), 'edit')
+            add("导入数据…", lambda: self._ui_import_data(item), 'import')
+            add("导出数据…", lambda: self._ui_export_data(item), 'export')
             menu.addSeparator()
             add("生成 SELECT LIMIT 200（新查询页）",
                 lambda: self.new_query_requested.emit(
-                    f"SELECT * FROM `{name}` LIMIT 200"))
+                    f"SELECT * FROM `{name}` LIMIT 200"), 'code')
             add("查看建表语句",
                 lambda: self.query_requested.emit(
-                    f"SHOW CREATE TABLE `{name}`"))
+                    f"SHOW CREATE TABLE `{name}`"), 'code')
             add("查看列信息",
                 lambda: self.query_requested.emit(
-                    f"SHOW COLUMNS FROM `{name}`"))
-            add("刷新此表", lambda: self._reload_table(item))
+                    f"SHOW COLUMNS FROM `{name}`"), 'eye')
+            add("刷新此表", lambda: self._reload_table(item), 'refresh')
             add("统计行数",
                 lambda: self.query_requested.emit(
-                    f"SELECT COUNT(*) FROM `{name}`"))
+                    f"SELECT COUNT(*) FROM `{name}`"), 'stats')
             menu.addSeparator()
-            add("复制结构…", lambda: self._ui_copy_structure(item))
-            add("删除表", lambda: self._drop_table(item, name))
-            add("清空表", lambda: self._truncate_table(name))
+            add("复制结构…", lambda: self._ui_copy_structure(item), 'copy')
+            add("删除表", lambda: self._drop_table(item, name), 'delete')
+            add("清空表", lambda: self._truncate_table(name), 'delete')
         elif node_type == NODE_COLUMN:
-            add("复制列名", lambda: copy_text(name))
-            add("查看列信息", lambda: self._show_column_info(item))
+            add("复制列名", lambda: copy_text(name), 'copy')
+            add("查看列信息", lambda: self._show_column_info(item), 'eye')
         elif node_type == NODE_PROC:
             add("查看定义",
                 lambda: self.query_requested.emit(
-                    f"SHOW CREATE PROCEDURE `{name}`"))
-            add("删除存储过程", lambda: self._drop_procedure(name))
+                    f"SHOW CREATE PROCEDURE `{name}`"), 'code')
+            add("删除存储过程", lambda: self._drop_procedure(name), 'delete')
         elif node_type == NODE_FUNC:
             add("查看定义",
                 lambda: self.query_requested.emit(
-                    f"SHOW CREATE FUNCTION `{name}`"))
+                    f"SHOW CREATE FUNCTION `{name}`"), 'code')
         elif node_type == NODE_TRIGGER:
-            add("复制触发器名", lambda: copy_text(name))
-            add("删除触发器", lambda: self._drop_trigger(name))
+            add("复制触发器名", lambda: copy_text(name), 'copy')
+            add("删除触发器", lambda: self._drop_trigger(name), 'delete')
         elif node_type == NODE_EVENT:
-            add("复制事件名", lambda: copy_text(name))
+            add("复制事件名", lambda: copy_text(name), 'copy')
         return menu, handlers
 
     def _show_menu(self, pos):
