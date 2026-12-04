@@ -13,6 +13,7 @@ import importlib.util
 import inspect
 import json
 import os
+import re
 import sys
 import time
 import traceback
@@ -20,6 +21,13 @@ from pathlib import Path
 
 DEFAULT_STATE_PATH = Path.home() / '.lightdb_studio' / 'plugins_state.json'
 MODULE_PREFIX = 'lightdb_plugin_'
+
+
+def normalize_menu_title(title: str) -> str:
+    """把 `工具(&O)`/`工具(O)`/`工具` 归一成 `工具`，供插件复用主菜单。"""
+    text = str(title or '').replace('&', '').strip()
+    text = re.sub(r'\([^)]*\)\s*$', '', text).strip()
+    return text
 
 
 class PluginBase:
@@ -451,7 +459,8 @@ class PluginManager:
                     title = action.property('menu') or '工具'
                     target_menu = None
                     for menu in menu_bar.findChildren(QMenu):
-                        if menu.title().replace('&', '') == title:
+                        if (normalize_menu_title(menu.title())
+                                == normalize_menu_title(title)):
                             target_menu = menu
                             break
                     if target_menu is None:

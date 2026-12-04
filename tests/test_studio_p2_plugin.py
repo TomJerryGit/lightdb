@@ -294,6 +294,27 @@ def test_reload_disabled_plugin_keeps_disabled(tmp_path):
 
 # ==================== 5. 菜单/工具栏注入 ====================
 
+def test_install_actions_reuses_existing_tool_menu(tmp_path, msgbox):
+    from PySide6.QtWidgets import QMainWindow, QMenu, QToolBar
+
+    qapp()
+    mgr, _pdir, _calls = make_mgr(tmp_path)
+    mgr.load_all()
+    win = QMainWindow()
+    tools = win.menuBar().addMenu('工具(&O)')
+    win.addToolBar(QToolBar('main', win))
+    try:
+        result = mgr.install_actions(win)
+        assert result['ok'] is True, result
+        titles = [menu.title() for menu in win.menuBar().findChildren(QMenu)]
+        normalized = [t.replace('&', '').replace('(O)', '') for t in titles]
+        assert normalized.count('工具') == 1, titles
+        plugin_texts = [a.text() for a in tools.actions()]
+        assert '示例：插入 SELECT 1' in plugin_texts, plugin_texts
+    finally:
+        win.close()
+
+
 def test_build_and_install_actions(tmp_path, msgbox):
     from PySide6.QtWidgets import QMainWindow, QToolBar
     qapp()
