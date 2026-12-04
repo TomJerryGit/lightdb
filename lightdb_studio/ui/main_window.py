@@ -3948,7 +3948,9 @@ class MainWindow(QMainWindow):
                 handle.requestActivate()
             try:
                 import ctypes
-                hwnd = int(self.winId())
+                qwindow = self.windowHandle()
+                hwnd = int(qwindow.winId()) if qwindow is not None \
+                    else int(self.winId())
                 ctypes.windll.user32.ShowWindow(hwnd, 9)  # SW_RESTORE
                 ctypes.windll.user32.SetForegroundWindow(hwnd)
             except Exception:
