@@ -17,6 +17,7 @@ from PySide6.QtGui import (
 from ..db.connection import DBConnection
 from ..db.metadata import MetadataLoader
 from .theme import icon_color
+from .perf import timed
 
 
 # 2026-12-03：Navicat 风格单色树图标（不再用 emoji，颜色跟随主题）
@@ -441,6 +442,7 @@ class ObjectTree(QWidget):
         # 惰性加载：先放一个占位节点
         QTreeWidgetItem(item).setText(0, "加载中...")
 
+    @timed('tree-expand')
     def _load_db_children(self, item: QTreeWidgetItem):
         """展开数据库节点时加载子节点"""
         item.takeChildren()

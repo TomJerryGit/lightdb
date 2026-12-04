@@ -755,8 +755,8 @@ class ConnectionDialog(QDialog):
             conn.connect()
             version = conn.server_version
             conn.close()
-            QMessageBox.information(self, "成功",
-                                    f"连接成功！\n服务器版本: {version}")
+            from .toast import show_toast
+            show_toast(self, f"连接成功！服务器版本: {version}")
         except Exception as e:
             # 不再只丢驱动原文：结论 + 下一步（本地 host 直接给可照抄的启动
             # 命令）+ 一字不删的原始报文，文本可选中复制。

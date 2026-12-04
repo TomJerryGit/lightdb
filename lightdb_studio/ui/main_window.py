@@ -67,6 +67,7 @@ from .connection_dialog import (
 from .error_prompts import (show_connection_error,
                             show_connection_error_nonblocking)
 from .object_tree import ObjectTree
+from .perf import timed
 from .sql_editor import SQLEditor
 from .result_table import ResultTable, parse_error_fields
 from .workers import QueryWorker
@@ -1059,6 +1060,7 @@ class MainWindow(QMainWindow):
         self._update_ribbon_state()
         return tb
 
+    @timed('category')
     def _select_navicat_category(self, group):
         self._active_category = group
         bar = getattr(self, '_category_bar', None)
@@ -1166,10 +1168,24 @@ class MainWindow(QMainWindow):
             self.tabs.setTabToolTip(index, f'{group}分类内容页')
         if group in ('用户', '模型'):
             if not self._category_cache_valid(page):
-                self._start_category_loader(group, page)
+                if group == '模型':
+                    cached = getattr(self, '_table_list_widget', None)
+                    if cached is not None and getattr(cached, '_tables', None):
+                        rows = [(name, [name, '表', '双击打开 ER 图'])
+                                for name, *_rest in cached._tables[:300]]
+                        page.set_content(
+                            '模型', ['表名', '类型', '说明'], rows,
+                            f'{len(rows)} 张表；双击打开当前库 ER 图')
+                        page.loaded_at = time.monotonic()
+                    else:
+                        self._start_category_loader(group, page)
+                else:
+                    self._start_category_loader(group, page)
         else:
-            if not self._category_cache_valid(page):
-                self._start_category_loader(group, page)
+            # 报表/备份/计划只读内存或本地目录，直接渲染，避免首点空页
+            headers, rows, hint = self._category_rows(group)
+            page.set_content(group, headers, rows, hint)
+            page.loaded_at = time.monotonic()
         self.tabs.setCurrentIndex(index)
 
     @staticmethod
@@ -1694,6 +1710,7 @@ class MainWindow(QMainWindow):
         base = f"{i18n.t('app.title')} v{_STUDIO_VERSION}"
         self.setWindowTitle(f"{base} - {conn_name}" if conn_name else base)
 
+    @timed('tab-change')
     def _on_tab_changed(self, idx):
         conn = self._get_current_conn()
         if conn and conn.is_connected():
@@ -3701,6 +3718,19 @@ class MainWindow(QMainWindow):
                 pass
             self._set_status(f'已恢复 {restored} 个查询页')
         return restored
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if not getattr(self, '_shown_once', False):
+            self._shown_once = True
+            QTimer.singleShot(0, self._activate_startup_window)
+
+    def _activate_startup_window(self):
+        try:
+            self.raise_()
+            self.activateWindow()
+        except Exception:
+            pass
 
     def closeEvent(self, event):
         self._save_session()
