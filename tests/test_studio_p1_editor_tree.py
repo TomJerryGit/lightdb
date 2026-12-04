@@ -387,10 +387,11 @@ def test_table_context_menu_actions_and_effects():
     assert QApplication.clipboard().text() == 't001'
 
     handlers[find_menu_action(menu, '生成 SELECT LIMIT 200（新查询页）')]()
-    assert new_query_sql == ['SELECT * FROM `t001` LIMIT 200'], new_query_sql
+    assert new_query_sql == [
+        'SELECT * FROM `fake_db`.`t001` LIMIT 200'], new_query_sql
 
     handlers[find_menu_action(menu, '查看建表语句')]()
-    assert query_sql[-1] == 'SHOW CREATE TABLE `t001`'
+    assert query_sql[-1] == 'SHOW CREATE TABLE `fake_db`.`t001`'
     print(f"  → 菜单项 {len(texts)} 个；复制/SELECT/DDL 均生效")
 
 

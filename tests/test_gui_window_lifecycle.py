@@ -252,6 +252,21 @@ def test_object_tree_batch_selection_and_menu(window):
     assert tree.tree.selectionMode().name == 'ExtendedSelection'
 
 
+def test_generated_table_sql_is_database_qualified(window):
+    from PySide6.QtWidgets import QTreeWidgetItem
+    tree = window.object_tree
+    parent = QTreeWidgetItem(tree.tree)
+    item = tree._add_table_node(parent, 'c', 'shop', 'orders')
+    tree.tree.setCurrentItem(item)
+    got = []
+    tree.new_query_requested.connect(got.append)
+    menu, handlers = tree.build_context_menu(item)
+    action = next(a for a in menu.actions() if a.text().startswith(
+        '生成 SELECT'))
+    handlers[action]()
+    assert got == ['SELECT * FROM `shop`.`orders` LIMIT 200']
+
+
 def test_shortcut_help_lists_shortcuts():
     _app()
     from lightdb_studio.ui.shortcut_help import ShortcutHelpDialog

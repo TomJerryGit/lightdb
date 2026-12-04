@@ -816,6 +816,24 @@ class ObjectTree(QWidget):
                     item.child(0).text(0) == _LOADING_TEXT):
                 self._load_table_children(item)
 
+    def _qualified_table(self, db_name, table_name):
+        table_name = str(table_name or '')
+        if db_name:
+            return f'`{db_name}`.`{table_name}`'
+        return f'`{table_name}`'
+
+    def _open_table_item(self, item):
+        data = item.data(0, Qt.UserRole) or ('', '')
+        meta = item.data(0, Qt.UserRole + 1) or {}
+        conn = self.connections.get(meta.get('conn'))
+        if conn is not None and meta.get('db'):
+            try:
+                conn.switch_database(meta['db'])
+            except Exception:
+                pass
+        if data and data[0] == NODE_TABLE:
+            self.table_double_clicked.emit(data[1])
+
     def _on_double_click(self, item, col):
         data = item.data(0, Qt.UserRole)
         if not data:
@@ -824,6 +842,13 @@ class ObjectTree(QWidget):
 
         if node_type == NODE_TABLE:
             # task-87：双击表 → 打开数据编辑器（信号由主窗口接线）
+            meta = item.data(0, Qt.UserRole + 1) or {}
+            conn = self.connections.get(meta.get('conn'))
+            if conn is not None and meta.get('db'):
+                try:
+                    conn.switch_database(meta['db'])
+                except Exception:
+                    pass
             self.table_double_clicked.emit(name)
 
         elif node_type == NODE_PROC:
@@ -885,7 +910,8 @@ class ObjectTree(QWidget):
             add("刷新", lambda: self._reload_table_folder(item), 'refresh')
             add("复制库名", lambda: copy_text(db_name), 'copy')
         elif node_type == NODE_TABLE:
-            add("打开表", lambda: self.table_double_clicked.emit(name),
+            table_ref = self._qualified_table(db_name, name)
+            add("打开表", lambda: self._open_table_item(item),
                 NODE_TABLE)
             add("复制表名", lambda: copy_text(name), 'copy')
             add("设计表", lambda: self._ui_design_table(item), 'edit')
@@ -895,17 +921,17 @@ class ObjectTree(QWidget):
             menu.addSeparator()
             add("生成 SELECT LIMIT 200（新查询页）",
                 lambda: self.new_query_requested.emit(
-                    f"SELECT * FROM `{name}` LIMIT 200"), 'code')
+                    f"SELECT * FROM {table_ref} LIMIT 200"), 'code')
             add("查看建表语句",
                 lambda: self.query_requested.emit(
-                    f"SHOW CREATE TABLE `{name}`"), 'code')
+                    f"SHOW CREATE TABLE {table_ref}"), 'code')
             add("查看列信息",
                 lambda: self.query_requested.emit(
-                    f"SHOW COLUMNS FROM `{name}`"), 'eye')
+                    f"SHOW COLUMNS FROM {table_ref}"), 'eye')
             add("刷新此表", lambda: self._reload_table(item), 'refresh')
             add("统计行数",
                 lambda: self.query_requested.emit(
-                    f"SELECT COUNT(*) FROM `{name}`"), 'stats')
+                    f"SELECT COUNT(*) FROM {table_ref}"), 'stats')
             menu.addSeparator()
             add("复制结构…", lambda: self._ui_copy_structure(item), 'copy')
             add("删除表", lambda: self._drop_table(item, name), 'delete')
@@ -919,7 +945,8 @@ class ObjectTree(QWidget):
                 add(f"批量生成 SELECT（{len(batch)} 张表）",
                     lambda: self.new_query_requested.emit(
                         ';\n'.join(
-                            f"SELECT * FROM `{n}` LIMIT 200"
+                            f"SELECT * FROM {self._qualified_table(db_name, n)}"
+                            f" LIMIT 200"
                             for n in batch)), 'code')
                 add(f"复制 {len(batch)} 个表名",
                     lambda: copy_text('\n'.join(batch)), 'copy')
@@ -1039,7 +1066,8 @@ class ObjectTree(QWidget):
         exported = 0
         for name in names:
             try:
-                cols, rows = conn.query(f'SELECT * FROM `{name}`')
+                cols, rows = conn.query(
+                    f'SELECT * FROM {self._qualified_table(db_name, name)}')
                 target = Path(directory) / f'{name}.csv'
                 write_export_chunked(target, cols, rows, fmt='csv')
                 exported += 1

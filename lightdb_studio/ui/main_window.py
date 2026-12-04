@@ -1830,15 +1830,28 @@ class MainWindow(QMainWindow):
             self.tabs.setCurrentIndex(idx)
         return idx
 
-    def _open_data_editor(self, table_name):
+    def _open_data_editor(self, table_name, db_name=None):
         conn = self._get_current_conn()
         if conn is None:
             QMessageBox.warning(self, "提示", "请先选择一个连接")
             return
-        if (str(getattr(conn.config, 'database', '') or '').lower()
-                == 'information_schema'):
+        if not db_name:
+            item = self.object_tree.tree.currentItem()
+            data = item.data(0, Qt.UserRole) if item is not None else None
+            meta = item.data(0, Qt.UserRole + 1) \
+                if item is not None else None
+            if data and data[0] == 'table' and data[1] == table_name:
+                db_name = (meta or {}).get('db', '')
+        target_db = str(
+            db_name or getattr(conn.config, 'database', '') or '')
+        if target_db.lower() == 'information_schema':
             self._open_information_schema_table(table_name)
             return
+        if db_name:
+            try:
+                conn.switch_database(db_name)
+            except Exception:
+                pass
         try:
             cols_meta = conn.get_columns(table_name)
         except Exception as e:
