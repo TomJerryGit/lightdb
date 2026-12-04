@@ -961,6 +961,17 @@ class MainWindow(QMainWindow):
         a = QAction(i18n.t('action.open_logs'), self)
         a.triggered.connect(self._open_log_dir)
         utils_menu.addAction(a)
+        for label_key, tab_key in (
+                ('action.password_gen', 'password'),
+                ('action.regex_test', 'regex'),
+                ('action.base_convert', 'base'),
+                ('action.port_check', 'port'),
+                ('action.sql_param', 'sql_params')):
+            a = QAction(i18n.t(label_key), self)
+            a.triggered.connect(
+                lambda _checked=False, key=tab_key:
+                self._open_toolbox(key))
+            utils_menu.addAction(a)
         self._utils_menu = utils_menu
         self._normalize_menu_texts()
         self._tools_menu = m_tools
@@ -1868,9 +1879,9 @@ class MainWindow(QMainWindow):
             getattr(self.settings, 'shortcuts', {}) or {}, self)
         dlg.exec()
 
-    def _open_toolbox(self):
+    def _open_toolbox(self, tab=None):
         from .toolbox import ToolboxDialog
-        ToolboxDialog(self).exec()
+        ToolboxDialog(self, tab=tab).exec()
 
     def _copy_uuid(self):
         from PySide6.QtWidgets import QApplication
