@@ -166,6 +166,28 @@ def test_shortcut_help_accessible_table():
         dialog.close()
 
 
+def test_edit_menu_has_standard_actions(window):
+    edit_menu = window.menuBar().actions()[1].menu()
+    texts = [a.text() for a in edit_menu.actions()]
+    for expected in ('撤销', '重做', '剪切', '复制', '粘贴', '全选',
+                     '查找', '替换', '跳转到行', '注释/取消注释',
+                     '复制当前行', '上移一行', '下移一行'):
+        assert expected in texts, texts
+
+
+def test_category_pages_keep_one_tab(window):
+    from lightdb_studio.ui.category_pages import CategoryListPage
+    window._select_navicat_category('用户')
+    window._select_navicat_category('报表')
+    window._select_navicat_category('备份')
+    window._select_navicat_category('计划')
+    category_tabs = [window.tabs.tabText(i)
+                     for i in range(window.tabs.count())
+                     if isinstance(window.tabs.widget(i), CategoryListPage)]
+    assert category_tabs == ['计划'], category_tabs
+    assert window.tabs.currentWidget() is not None
+
+
 def test_shortcut_help_lists_shortcuts():
     _app()
     from lightdb_studio.ui.shortcut_help import ShortcutHelpDialog

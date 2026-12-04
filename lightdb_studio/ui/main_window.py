@@ -630,6 +630,52 @@ class MainWindow(QMainWindow):
         a.triggered.connect(self._format_sql)
         m_edit.addAction(a)
 
+        m_edit.addSeparator()
+        for label, method in (
+                ('撤销', 'undo'), ('重做', 'redo')):
+            act = QAction(label, self)
+            act.triggered.connect(
+                lambda _checked=False, m=method: self._editor_call(m))
+            m_edit.addAction(act)
+        m_edit.addSeparator()
+        for label, method in (
+                ('剪切', 'cut'), ('复制', 'copy'), ('粘贴', 'paste'),
+                ('全选', 'selectAll')):
+            act = QAction(label, self)
+            act.triggered.connect(
+                lambda _checked=False, m=method: self._editor_call(m))
+            m_edit.addAction(act)
+        m_edit.addSeparator()
+        for label, method, arg in (
+                ('查找', 'open_find_bar', False),
+                ('替换', 'open_find_bar', True),
+                ('跳转到行', 'goto_line_dialog', None)):
+            act = QAction(label, self)
+            if arg is None:
+                act.triggered.connect(
+                    lambda _checked=False, m=method: self._editor_call(m))
+            else:
+                act.triggered.connect(
+                    lambda _checked=False, m=method, a=arg:
+                    self._editor_call(m, a))
+            m_edit.addAction(act)
+        m_edit.addSeparator()
+        for label, method, arg in (
+                ('注释/取消注释', 'toggle_comment', None),
+                ('复制当前行', 'duplicate_line', None),
+                ('上移一行', 'move_line', -1),
+                ('下移一行', 'move_line', 1)):
+            act = QAction(label, self)
+            if arg is None:
+                act.triggered.connect(
+                    lambda _checked=False, m=method: self._editor_call(m))
+            else:
+                act.triggered.connect(
+                    lambda _checked=False, m=method, a=arg:
+                    self._editor_call(m, a))
+            m_edit.addAction(act)
+        m_edit.addSeparator()
+
         self._command_palette_action = QAction("命令面板...", self)
         self._command_palette_action.setShortcut(QKeySequence("Ctrl+K"))
         self._command_palette_action.triggered.connect(
@@ -1251,6 +1297,7 @@ class MainWindow(QMainWindow):
             pages = {}
             self._category_pages = pages
         page = pages.get(group)
+        self._dispose_other_category_pages(pages, group)
         if page is None:
             from .category_pages import CategoryListPage
             page = CategoryListPage(group, self)
@@ -1377,6 +1424,23 @@ class MainWindow(QMainWindow):
             page.loaded_at = time.monotonic()
         except RuntimeError:
             pages.pop(group, None)
+
+    def _dispose_other_category_pages(self, pages, keep_group):
+        """分类内容页只保留一个，避免模型/计划/备份/报表来回点满标签栏。"""
+        for name, other in list(pages.items()):
+            if name == keep_group:
+                continue
+            try:
+                index = self.tabs.indexOf(other)
+            except RuntimeError:
+                index = -1
+            if index >= 0:
+                self.tabs.removeTab(index)
+            try:
+                other.deleteLater()
+            except RuntimeError:
+                pass
+            pages.pop(name, None)
 
     def _category_rows(self, group):
         if group == '用户':
@@ -2335,6 +2399,15 @@ class MainWindow(QMainWindow):
         sql = editor.toPlainText().strip().rstrip(';')
         if sql:
             self._execute_sql_async(sql, editor, result)
+
+    def _editor_call(self, method, *args):
+        editor, _result = self._current_widgets()
+        if editor is None:
+            return
+        try:
+            getattr(editor, method)(*args)
+        except Exception:
+            pass
 
     def _exec_selection(self):
         editor, result = self._current_widgets()
