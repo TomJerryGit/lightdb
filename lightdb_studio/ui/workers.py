@@ -61,13 +61,17 @@ class QueryWorker(QRunnable):
          'thread_id': int|None}
     """
 
-    def __init__(self, conn, statements, max_rows=None, chunk_size=1000):
+    def __init__(self, conn, statements, max_rows=None, chunk_size=1000,
+                 params=None):
         super().__init__()
         self.setAutoDelete(False)
         self.conn = conn
         self.statements = [str(s).strip() for s in statements if str(s).strip()]
         self.max_rows = int(max_rows) if max_rows and int(max_rows) > 0 else None
         self.chunk_size = max(50, int(chunk_size or 1000))
+        self.params = params
+        if self.params is not None and len(self.statements) > 1:
+            raise ValueError('参数化执行只支持单条 SQL 语句')
         self.signals = QuerySignals()
         self._cancel_event = threading.Event()
         self._cancel_reason = ''
@@ -104,7 +108,7 @@ class QueryWorker(QRunnable):
                     raise QueryCancelled(self._cancel_reason)
                 if is_query_statement(stmt):
                     res = self.conn.query_chunked(
-                        stmt, max_rows=self.max_rows,
+                        stmt, params=self.params, max_rows=self.max_rows,
                         chunk_size=self.chunk_size)
                     last_cols = list(res.get('columns') or [])
                     last_rows = list(res.get('rows') or [])
@@ -112,7 +116,7 @@ class QueryWorker(QRunnable):
                     last_msg = f"查询返回 {len(last_rows)} 行" + (
                         '（已截断）' if truncated else '')
                 else:
-                    rowcount, err = self.conn.execute(stmt)
+                    rowcount, err = self.conn.execute(stmt, params=self.params)
                     if err:
                         raise QueryStatementError(str(err), stmt)
                     affected += int(rowcount or 0)

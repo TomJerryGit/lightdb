@@ -218,7 +218,8 @@ class MainWindow(QMainWindow):
         # 延迟创建会把"调度器是否在跑"变成不确定状态。
         self.scheduler = Scheduler(
             connection_provider=self._get_conn_by_name,
-            report_engine=self.report_engine)
+            report_engine=self.report_engine,
+            backup_runner=self._run_scheduled_backup)
 
         if _LEGACY_STARTUP:                 # 对照测量用：立即建（老行为）
             self.workflow_engine = WorkflowEngine(
@@ -752,6 +753,11 @@ class MainWindow(QMainWindow):
         a = QAction(i18n.t('action.execute_statement'), self)
         a.setToolTip("按分号切分，执行光标所在语句（编辑器快捷键 Ctrl+Shift+E）")
         a.triggered.connect(self._exec_statement)
+        m_query.addAction(a)
+
+        a = QAction("参数化执行...", self)
+        a.setToolTip('用 ? 占位，参数每行一个，通过 pymysql 参数绑定执行')
+        a.triggered.connect(self._open_parameterized_query)
         m_query.addAction(a)
 
         a = QAction("EXPLAIN", self)
@@ -2575,6 +2581,24 @@ class MainWindow(QMainWindow):
         if sql:
             self._execute_sql_async(sql, editor, result)
 
+    def _open_parameterized_query(self):
+        editor, result = self._current_widgets()
+        if editor is None:
+            self._add_new_query_tab(auto_switch=True)
+            editor, result = self._current_widgets()
+        if editor is None:
+            return
+        sql = editor.selectedText() or editor.toPlainText()
+        from .param_query import ParameterizedQueryDialog
+        dlg = ParameterizedQueryDialog(sql, self)
+        if dlg.exec() != QDialog.Accepted:
+            return
+        if dlg.original_sql != sql:
+            editor.set_sql(dlg.original_sql)
+        bound, params = dlg.result_query()
+        self._execute_sql_async(
+            bound, editor, result, params=params)
+
     def _editor_call(self, method, *args):
         editor, _result = self._current_widgets()
         if editor is None:
@@ -2768,12 +2792,17 @@ class MainWindow(QMainWindow):
         self._query_pool.start(worker)
 
     def _execute_sql_async(self, sql: str, editor: SQLEditor,
-                           result: ResultTable, load_more: bool = False):
+                           result: ResultTable, load_more: bool = False,
+                           params=None):
         """真实 UI 查询入口：后台线程执行，主线程只更新 UI。"""
         if result is None:
             return
         statements = self._split_statements(sql)
         if not statements:
+            return
+        if params is not None and len(statements) > 1:
+            QMessageBox.warning(
+                self, '提示', '参数化执行只支持单条 SQL 语句。')
             return
         conn = self._get_current_conn()
         if conn is None or not conn.is_connected():
@@ -2786,7 +2815,8 @@ class MainWindow(QMainWindow):
 
         max_rows = self._effective_max_rows()
         worker = QueryWorker(conn, statements, max_rows=max_rows,
-                             chunk_size=self._query_chunk_size())
+                             chunk_size=self._query_chunk_size(),
+                             params=params)
         ctx = {
             'editor': editor, 'result': result, 'sql': sql,
             'statements': statements, 'max_rows': max_rows,
@@ -3514,6 +3544,37 @@ class MainWindow(QMainWindow):
         dlg = SchedulerPanel(
             self.scheduler, conn_names, report_names, parent=self)
         dlg.exec()
+
+    def _run_scheduled_backup(self, job):
+        """调度器线程调用：init 自动建链，incr 追加到最新链。"""
+        from .backup_center import (
+            load_backup_root, list_chains, next_chain_dir, run_chain_cli)
+        data_dir = str(getattr(job, 'backup_data_dir', '') or '').strip()
+        if not data_dir or not Path(data_dir).is_dir():
+            return {'ok': False, 'error': f'data 目录不存在: {data_dir}'}
+        root = str(getattr(job, 'backup_root', '') or '').strip() \
+            or load_backup_root()
+        action = str(getattr(job, 'backup_action', 'init') or 'init')
+        if action == 'init':
+            chain_dir = next_chain_dir(root)
+        else:
+            listing = list_chains(root)
+            chains = listing.get('chains') or []
+            if not chains:
+                return {'ok': False, 'error': f'没有可追加的备份链: {root}'}
+            chain_dir = Path(chains[-1]['path'])
+        result = run_chain_cli(
+            action, chain_dir=str(chain_dir), data_dir=data_dir)
+        output = '\n'.join(
+            part for part in (result.get('stdout'),
+                              result.get('stderr')) if part)
+        return {
+            'ok': bool(result.get('ok')),
+            'output': output[-4000:],
+            'rows': 0,
+            'error': result.get('error') or '',
+            'chain_dir': str(chain_dir),
+        }
 
     def _open_assets(self):
         dlg = AssetsDashboard(self.catalog, parent=self)

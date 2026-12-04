@@ -3,12 +3,13 @@ import json
 import os
 import re
 import threading
+from pathlib import Path
 
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QTreeWidget, QTreeWidgetItem,
     QMenu, QMessageBox, QInputDialog, QToolBar, QLineEdit,
     QPushButton, QHBoxLayout, QLabel, QApplication, QAbstractItemView,
-    QToolButton,
+    QToolButton, QFileDialog,
 )
 from PySide6.QtCore import Qt, Signal, QMimeData, QTimer, QSize, QObject
 from PySide6.QtGui import (
@@ -922,6 +923,11 @@ class ObjectTree(QWidget):
                             for n in batch)), 'code')
                 add(f"复制 {len(batch)} 个表名",
                     lambda: copy_text('\n'.join(batch)), 'copy')
+                add(f"批量导出 {len(batch)} 张表（CSV）…",
+                    lambda: self._export_tables_batch(
+                        batch, conn_name, db_name), 'export')
+                add("批量刷新所选表",
+                    lambda: self._refresh_conn_root(conn_name), 'refresh')
         elif node_type == NODE_COLUMN:
             add("复制列名", lambda: copy_text(name), 'copy')
             add("查看列信息", lambda: self._show_column_info(item), 'eye')
@@ -1016,6 +1022,39 @@ class ObjectTree(QWidget):
             if data[1] not in names:
                 names.append(data[1])
         return names
+
+    def _export_tables_batch(self, names, conn_name, db_name):
+        names = [str(n) for n in names or [] if n]
+        if not names:
+            return {'ok': False, 'error': '未选择表'}
+        directory = QFileDialog.getExistingDirectory(
+            self, '选择批量导出目录')
+        if not directory:
+            return {'ok': False, 'error': '用户取消'}
+        conn = self._conn_for_meta({'conn': conn_name, 'db': db_name})
+        if conn is None:
+            return {'ok': False, 'error': '未选择连接'}
+        from .import_export import write_export_chunked
+        errors = []
+        exported = 0
+        for name in names:
+            try:
+                cols, rows = conn.query(f'SELECT * FROM `{name}`')
+                target = Path(directory) / f'{name}.csv'
+                write_export_chunked(target, cols, rows, fmt='csv')
+                exported += 1
+            except Exception as exc:                  # noqa: BLE001
+                errors.append(f'{name}: {exc}')
+        if errors:
+            QMessageBox.warning(
+                self, '批量导出结果',
+                f'成功 {exported} 张，失败 {len(errors)} 张:\n'
+                + '\n'.join(errors[:20]))
+        else:
+            self.notified.emit(
+                f'已批量导出 {exported} 张表到 {directory}')
+        return {'ok': not errors, 'exported': exported, 'errors': errors,
+                'directory': directory}
 
     def _drop_tables_batch(self, names, conn_name, db_name):
         names = [str(n) for n in names or [] if n]

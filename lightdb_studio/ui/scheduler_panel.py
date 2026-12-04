@@ -3,7 +3,8 @@ from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QTableWidget, QTableWidgetItem,
     QPushButton, QDialogButtonBox, QFormLayout, QLineEdit, QComboBox,
     QSpinBox, QCheckBox, QMessageBox, QTabWidget, QWidget, QLabel,
-    QTextEdit, QListWidget, QListWidgetItem, QGroupBox, QTimeEdit
+    QTextEdit, QListWidget, QListWidgetItem, QGroupBox, QTimeEdit,
+    QFileDialog,
 )
 from PySide6.QtCore import Qt, QTime
 from PySide6.QtGui import QColor, QFont
@@ -33,7 +34,7 @@ class JobEditorDialog(FitToScreenMixin, QDialog):
         form.addRow("任务名称:", self.name_edit)
 
         self.type_combo = QComboBox()
-        self.type_combo.addItems(['执行 SQL', '生成报表'])
+        self.type_combo.addItems(['执行 SQL', '生成报表', '备份链'])
         self.type_combo.currentIndexChanged.connect(self._on_type_change)
         form.addRow("任务类型:", self.type_combo)
 
@@ -60,6 +61,30 @@ class JobEditorDialog(FitToScreenMixin, QDialog):
         self.report_combo = QComboBox()
         self.report_combo.addItems(self.report_names)
         layout.addWidget(self.report_combo)
+
+        self.backup_group = QGroupBox("备份链")
+        bg = QFormLayout(self.backup_group)
+        self.backup_data_edit = QLineEdit()
+        self.backup_data_edit.setPlaceholderText('LightDB data 目录')
+        data_row = QHBoxLayout()
+        data_row.addWidget(self.backup_data_edit)
+        data_btn = QPushButton('浏览...')
+        data_btn.clicked.connect(self._browse_backup_data)
+        data_row.addWidget(data_btn)
+        bg.addRow("data 目录:", data_row)
+        self.backup_root_edit = QLineEdit()
+        self.backup_root_edit.setPlaceholderText('留空使用工具中设置的备份根目录')
+        root_row = QHBoxLayout()
+        root_row.addWidget(self.backup_root_edit)
+        root_btn = QPushButton('浏览...')
+        root_btn.clicked.connect(self._browse_backup_root)
+        root_row.addWidget(root_btn)
+        bg.addRow("备份根目录:", root_row)
+        self.backup_action_combo = QComboBox()
+        self.backup_action_combo.addItems(
+            ['初始化新链', '追加增量到最新链'])
+        bg.addRow("动作:", self.backup_action_combo)
+        layout.addWidget(self.backup_group)
 
         # 触发
         trigger_group = QGroupBox("触发条件")
@@ -97,6 +122,7 @@ class JobEditorDialog(FitToScreenMixin, QDialog):
 
         # 导出
         exp_group = QGroupBox("导出")
+        self.exp_group = exp_group
         eg = QFormLayout(exp_group)
         self.exp_format = QComboBox()
         self.exp_format.addItems(['不导出', 'CSV', 'Excel', 'HTML'])
@@ -128,7 +154,7 @@ class JobEditorDialog(FitToScreenMixin, QDialog):
     def _fill(self):
         j = self.job
         self.name_edit.setText(j.name)
-        idx = 0 if j.job_type == 'sql' else 1
+        idx = {'sql': 0, 'report': 1, 'backup': 2}.get(j.job_type, 0)
         self.type_combo.setCurrentIndex(idx)
         self.conn_combo.setCurrentText(j.connection)
         self.db_edit.setText(j.database)
@@ -137,6 +163,10 @@ class JobEditorDialog(FitToScreenMixin, QDialog):
             ri = self.report_combo.findText(j.report_template)
             if ri >= 0:
                 self.report_combo.setCurrentIndex(ri)
+        self.backup_data_edit.setText(j.backup_data_dir)
+        self.backup_root_edit.setText(j.backup_root)
+        self.backup_action_combo.setCurrentIndex(
+            1 if j.backup_action == 'incr' else 0)
 
         # 触发
         trigger_map = {'once': 0, 'interval': 1,
@@ -165,11 +195,28 @@ class JobEditorDialog(FitToScreenMixin, QDialog):
         self._on_trigger_change()
 
     def _on_type_change(self):
-        is_sql = self.type_combo.currentIndex() == 0
+        idx = self.type_combo.currentIndex()
+        is_sql = idx == 0
+        is_report = idx == 1
+        is_backup = idx == 2
         self.sql_label.setVisible(is_sql)
         self.sql_edit.setVisible(is_sql)
-        self.report_label.setVisible(not is_sql)
-        self.report_combo.setVisible(not is_sql)
+        self.report_label.setVisible(is_report)
+        self.report_combo.setVisible(is_report)
+        self.backup_group.setVisible(is_backup)
+        self.exp_group.setVisible(not is_backup)
+
+    def _browse_backup_data(self):
+        path = QFileDialog.getExistingDirectory(
+            self, '选择 LightDB data 目录', self.backup_data_edit.text())
+        if path:
+            self.backup_data_edit.setText(path)
+
+    def _browse_backup_root(self):
+        path = QFileDialog.getExistingDirectory(
+            self, '选择备份链根目录', self.backup_root_edit.text())
+        if path:
+            self.backup_root_edit.setText(path)
 
     def _on_trigger_change(self):
         idx = self.trigger_combo.currentIndex()
@@ -182,11 +229,16 @@ class JobEditorDialog(FitToScreenMixin, QDialog):
         j = self.job
 
         j.name = self.name_edit.text().strip()
-        j.job_type = 'sql' if self.type_combo.currentIndex() == 0 else 'report'
+        j.job_type = ['sql', 'report', 'backup'][
+            self.type_combo.currentIndex()]
         j.connection = self.conn_combo.currentText().strip()
         j.database = self.db_edit.text().strip()
         j.sql = self.sql_edit.toPlainText().strip()
         j.report_template = self.report_combo.currentText().strip()
+        j.backup_data_dir = self.backup_data_edit.text().strip()
+        j.backup_root = self.backup_root_edit.text().strip()
+        j.backup_action = (
+            'incr' if self.backup_action_combo.currentIndex() == 1 else 'init')
 
         trigger_map = ['once', 'interval', 'daily', 'weekly', 'monthly']
         j.trigger = trigger_map[self.trigger_combo.currentIndex()]
@@ -311,7 +363,8 @@ class SchedulerPanel(FitToScreenMixin, QDialog):
             self.jobs_table.setItem(r, 1, QTableWidgetItem(j.name))
             self.jobs_table.setItem(
                 r, 2, QTableWidgetItem(
-                    'SQL' if j.job_type == 'sql' else '报表'))
+                    {'sql': 'SQL', 'report': '报表',
+                     'backup': '备份链'}.get(j.job_type, j.job_type)))
 
             # 频率描述
             freq = self._fmt_freq(j)

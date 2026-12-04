@@ -20,12 +20,16 @@ SCHEDULE_FILE = Path.home() / '.lightdb_studio' / 'schedules.json'
 @dataclass
 class ScheduledJob:
     name: str = ""
-    # 任务类型: 'sql' | 'report'
+    # 任务类型: 'sql' | 'report' | 'backup'
     job_type: str = "sql"
     connection: str = ""
     database: str = ""
     sql: str = ""                  # job_type=sql 时
     report_template: str = ""      # job_type=report 时
+    # job_type=backup 时
+    backup_data_dir: str = ""
+    backup_root: str = ""
+    backup_action: str = "init"    # init / incr
     export_format: str = "csv"     # csv / excel / html
     export_dir: str = ""
     # 触发: 'once' | 'interval' | 'daily' | 'weekly' | 'monthly'
@@ -71,15 +75,18 @@ class JobRun:
 
 class Scheduler:
     def __init__(self, connection_provider: Callable = None,
-                 report_engine=None):
+                 report_engine=None, backup_runner: Callable = None):
         """
         connection_provider: 函数，接受连接名返回 DBConnection
+        backup_runner: 可选函数，接受 ScheduledJob，返回
+                       {'ok': bool, 'output': str, 'error': str}
         """
         self.file = SCHEDULE_FILE
         self.jobs: List[ScheduledJob] = []
         self.history = deque(maxlen=500)
         self.connection_provider = connection_provider
         self.report_engine = report_engine
+        self.backup_runner = backup_runner
 
         self._running = False
         self._thread = None
@@ -205,26 +212,36 @@ class Scheduler:
         output = ''
 
         try:
-            conn = self._get_conn(job.connection)
-            if conn is None:
-                raise RuntimeError(f"连接 '{job.connection}' 不可用")
-
-            if job.database:
-                try:
-                    conn.switch_database(job.database)
-                except Exception:
-                    pass
-
-            if job.job_type == 'sql':
-                cols, data = conn.query(job.sql)
-                rows = len(data)
-                if job.export_format and job.export_dir:
-                    output = self._export(cols, data, job)
-            elif job.job_type == 'report':
-                output = self._run_report(conn, job)
-                rows = -1
+            if job.job_type == 'backup':
+                if self.backup_runner is None:
+                    raise RuntimeError('未配置备份执行器')
+                result = self.backup_runner(job) or {}
+                if not result.get('ok'):
+                    raise RuntimeError(
+                        result.get('error') or '备份任务失败')
+                output = str(result.get('output') or '')
+                rows = int(result.get('rows') or 0)
             else:
-                raise RuntimeError(f"未知任务类型: {job.job_type}")
+                conn = self._get_conn(job.connection)
+                if conn is None:
+                    raise RuntimeError(f"连接 '{job.connection}' 不可用")
+
+                if job.database:
+                    try:
+                        conn.switch_database(job.database)
+                    except Exception:
+                        pass
+
+                if job.job_type == 'sql':
+                    cols, data = conn.query(job.sql)
+                    rows = len(data)
+                    if job.export_format and job.export_dir:
+                        output = self._export(cols, data, job)
+                elif job.job_type == 'report':
+                    output = self._run_report(conn, job)
+                    rows = -1
+                else:
+                    raise RuntimeError(f"未知任务类型: {job.job_type}")
 
         except Exception as e:
             status = 'failed'
