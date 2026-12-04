@@ -73,6 +73,50 @@ def make_chain(tmp_path, incr_rows=3):
     return chain
 
 
+def test_backup_root_persistence_and_create(home, tmp_path, monkeypatch):
+    from lightdb_studio.ui import backup_center as bc
+    settings = tmp_path / 'backup_settings.json'
+    monkeypatch.setattr(bc, 'BACKUP_SETTINGS_FILE', settings)
+    target = tmp_path / 'my-backups'
+    assert bc.save_backup_root(str(target)) is True
+    assert bc.load_backup_root() == str(target)
+    dialog = bc.BackupCenterDialog()
+    try:
+        new_root = tmp_path / 'new-chains'
+        dialog.root_edit.setText(str(new_root))
+        dialog._create_root()
+        assert new_root.is_dir()
+        assert dialog.chain_status.text()
+    finally:
+        dialog.close()
+
+
+def test_backup_root_menu_actions(tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QApplication
+    if QApplication.instance() is None:
+        QApplication([])
+    import lightdb_studio.config as cfg_mod
+    from lightdb_studio.ui.main_window import MainWindow
+    monkeypatch.setenv('LIGHTDB_STUDIO_LAYOUT_DIR', str(tmp_path / 'layout'))
+    monkeypatch.setattr(cfg_mod, 'CONFIG_DIR', tmp_path / 'cfg')
+    monkeypatch.setattr(cfg_mod, 'CONFIG_FILE',
+                        tmp_path / 'connections.json')
+    monkeypatch.setattr(cfg_mod, 'SETTINGS_FILE',
+                        tmp_path / 'settings.json')
+    cfg = cfg_mod.AppConfig()
+    cfg.settings.auto_connect = False
+    win = MainWindow(cfg)
+    win.do_startup_restore = lambda: None
+    try:
+        all_texts = [a.text() for m in win.findChildren(
+            __import__('PySide6.QtWidgets', fromlist=['QMenu']).QMenu)
+            for a in m.actions()]
+        assert '新建默认备份根目录' in all_texts
+        assert '设置备份根目录...' in all_texts
+    finally:
+        win.close()
+
+
 def test_chain_parse_preview_and_invalid(home, tmp_path):
     from lightdb_studio.ui import backup_center as bc
     chain = make_chain(tmp_path)

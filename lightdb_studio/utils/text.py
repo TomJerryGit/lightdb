@@ -2,7 +2,8 @@
 import re
 
 _EMOJI_RE = re.compile(
-    '[\U0001F300-\U0001FAFF\u2600-\u27BF\uFE0F\u2B00-\u2BFF]')
+    '[\U0001F300-\U0001FAFF\u2300-\u23FF\u2600-\u27BF'
+    '\uFE0F\u2B00-\u2BFF]')
 
 
 def strip_emoji(text):

@@ -849,6 +849,16 @@ class MainWindow(QMainWindow):
         a.triggered.connect(self._open_production_panel)
         m_tools.addAction(a)
 
+        a = QAction("新建默认备份根目录", self)
+        a.setToolTip('创建 ~/.lightdb_studio/backup_chains 并设为当前备份根目录')
+        a.triggered.connect(self._create_default_backup_root)
+        m_tools.addAction(a)
+
+        a = QAction("设置备份根目录...", self)
+        a.setToolTip('选择或创建增量备份链根目录；会记住选择并用于备份分类页')
+        a.triggered.connect(self._choose_backup_root)
+        m_tools.addAction(a)
+
         a = QAction("💾 备份中心（增量链）...", self)
         a.setToolTip('增量备份链：基线/增量列表、创建、prune、恢复向导')
         a.triggered.connect(self._open_backup_center)
@@ -1468,13 +1478,13 @@ class MainWindow(QMainWindow):
             return (['名称', '描述', '连接', '更新时间'], data,
                     f'{len(data)} 个报表模板；双击打开报表构建器')
         if group == '备份':
-            from .backup_center import DEFAULT_CHAIN_ROOT, list_chains
-            root = DEFAULT_CHAIN_ROOT or str(
-                Path.home() / '.lightdb_studio' / 'backup_chains')
+            from .backup_center import list_chains, load_backup_root
+            root = load_backup_root()
             result = list_chains(root)
             if not result.get('ok'):
                 return (['链名称', '段数', '路径'], [],
-                        str(result.get('error') or '备份链目录不可用'))
+                        f"{result.get('error') or '备份链目录不可用'}；"
+                        "工具 → 运维 → 设置备份根目录，或双击「打开管理…」创建。")
             data = []
             for chain in result.get('chains') or []:
                 count = len(chain.get('entries') or chain.get('segments') or [])
@@ -3224,7 +3234,42 @@ class MainWindow(QMainWindow):
         from .backup_center import BackupCenterDialog
         dlg = BackupCenterDialog(parent=self)
         dlg.exec()
+        page = getattr(self, '_category_pages', {}).get('备份')
+        if page is not None:
+            page.loaded_at = 0.0
         return dlg
+
+    def _choose_backup_root(self):
+        from .backup_center import load_backup_root
+        start = load_backup_root()
+        chosen = QFileDialog.getExistingDirectory(
+            self, '选择备份根目录（可新建文件夹）', start)
+        if not chosen:
+            return
+        self._apply_backup_root(chosen)
+
+    def _create_default_backup_root(self):
+        self._apply_backup_root(
+            str(Path.home() / '.lightdb_studio' / 'backup_chains'))
+
+    def _apply_backup_root(self, root):
+        from .backup_center import save_backup_root
+        try:
+            Path(root).expanduser().mkdir(parents=True, exist_ok=True)
+        except Exception as exc:                      # noqa: BLE001
+            QMessageBox.critical(
+                self, '创建失败', f'无法创建备份根目录:\n{root}\n\n{exc}')
+            return False
+        saved = save_backup_root(root)
+        self._toast(
+            f'备份根目录已设置: {root}'
+            + ('' if saved else '（注意：路径记忆写入失败）'))
+        page = getattr(self, '_category_pages', {}).get('备份')
+        if page is not None:
+            page.loaded_at = 0.0
+            if self.tabs.currentWidget() is page:
+                self._show_category_page('备份')
+        return True
 
     def _tick_snapshot_schedule(self):
         """P2-5：主窗口定时器回调——到点才创建定时快照。

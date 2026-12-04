@@ -26,7 +26,38 @@ from PySide6.QtWidgets import (
 ROOT = Path(__file__).resolve().parents[2]
 CLI = ROOT / 'scripts' / 'backup_chain.py'
 DEFAULT_CHAIN_ROOT = os.environ.get('LIGHTDB_BACKUP_CHAIN_DIR', '')
+BACKUP_SETTINGS_FILE = (Path.home() / '.lightdb_studio'
+                        / 'backup_settings.json')
 SHA_HEX_LEN = 64
+
+
+def load_backup_root():
+    """优先 env，其次用户上次选择，最后默认 ~/.lightdb_studio/backup_chains。"""
+    env_root = os.environ.get('LIGHTDB_BACKUP_CHAIN_DIR', '')
+    if env_root:
+        return env_root
+    try:
+        data = json.loads(BACKUP_SETTINGS_FILE.read_text(encoding='utf-8'))
+        root = str(data.get('root') or '').strip()
+        if root:
+            return root
+    except Exception:
+        pass
+    return str(Path.home() / '.lightdb_studio' / 'backup_chains')
+
+
+def save_backup_root(root):
+    root = str(root or '').strip()
+    if not root:
+        return False
+    try:
+        BACKUP_SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
+        BACKUP_SETTINGS_FILE.write_text(
+            json.dumps({'root': root}, ensure_ascii=False, indent=2),
+            encoding='utf-8')
+        return True
+    except Exception:
+        return False
 
 
 def _sha256_file(path) -> str:
@@ -318,9 +349,7 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
         self.current_chain = None
         self.last_result = None
         self._build_ui()
-        root = DEFAULT_CHAIN_ROOT or str(
-            Path.home() / '.lightdb_studio' / 'backup_chains')
-        self.root_edit.setText(root)
+        self.root_edit.setText(load_backup_root())
         self.refresh_chains()
 
     def _build_ui(self):
@@ -332,6 +361,10 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
         browse = QPushButton('浏览...')
         browse.clicked.connect(self._browse_root)
         top.addWidget(browse)
+        create = QPushButton('创建目录')
+        create.setToolTip('创建当前根目录（含父目录），并记住选择')
+        create.clicked.connect(self._create_root)
+        top.addWidget(create)
         refresh = QPushButton('刷新链列表')
         refresh.clicked.connect(self.refresh_chains)
         top.addWidget(refresh)
@@ -415,10 +448,27 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
     # ---------- 文件/链 ----------
 
     def _browse_root(self):
-        d = QFileDialog.getExistingDirectory(self, '选择备份链根目录')
+        d = QFileDialog.getExistingDirectory(
+            self, '选择备份链根目录', self.root_edit.text().strip())
         if d:
             self.root_edit.setText(d)
+            save_backup_root(d)
             self.refresh_chains()
+
+    def _create_root(self):
+        root = self.root_edit.text().strip() or load_backup_root()
+        try:
+            Path(root).expanduser().mkdir(parents=True, exist_ok=True)
+        except Exception as exc:                      # noqa: BLE001
+            QMessageBox.critical(
+                self, '创建失败', f'无法创建备份根目录:\n{root}\n\n{exc}')
+            return
+        self.root_edit.setText(root)
+        save_backup_root(root)
+        self.refresh_chains()
+        if hasattr(self, 'chain_status'):
+            self.chain_status.setText(f'已创建备份根目录: {root}')
+            self.chain_status.setStyleSheet('color: #89d185;')
 
     def _browse_target(self):
         d = QFileDialog.getExistingDirectory(self, '选择恢复目标目录')
@@ -426,12 +476,17 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
             self.target_edit.setText(d)
 
     def refresh_chains(self):
-        res = list_chains(self.root_edit.text().strip())
+        root = self.root_edit.text().strip()
+        if root:
+            save_backup_root(root)
+        res = list_chains(root)
         self.chain_table.setRowCount(0)
         self.chain_combo.clear()
         self.current_chain = None
         if not res.get('ok'):
-            self.chain_status.setText(f"读取失败: {res.get('error')}")
+            self.chain_status.setText(
+                f"读取失败: {res.get('error')}\n"
+                "可点「创建目录」创建该路径，或「浏览...」选择其他目录。")
             self.chain_status.setStyleSheet('color: #f48771;')
             return res
         chains = res.get('chains') or []
