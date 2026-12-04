@@ -951,6 +951,17 @@ class MainWindow(QMainWindow):
         self.addAction(self._menu_focus_action)
 
         self._reorganize_tools_menu(m_tools)
+        utils_menu = m_tools.addMenu(i18n.t('menu.utilities'))
+        a = QAction(i18n.t('action.toolbox'), self)
+        a.triggered.connect(self._open_toolbox)
+        utils_menu.addAction(a)
+        a = QAction(i18n.t('action.generate_uuid'), self)
+        a.triggered.connect(self._copy_uuid)
+        utils_menu.addAction(a)
+        a = QAction(i18n.t('action.open_logs'), self)
+        a.triggered.connect(self._open_log_dir)
+        utils_menu.addAction(a)
+        self._utils_menu = utils_menu
         self._normalize_menu_texts()
         self._tools_menu = m_tools
         self._action_registry = ActionRegistry.from_window(self)
@@ -1856,6 +1867,27 @@ class MainWindow(QMainWindow):
         dlg = ShortcutHelpDialog(
             getattr(self.settings, 'shortcuts', {}) or {}, self)
         dlg.exec()
+
+    def _open_toolbox(self):
+        from .toolbox import ToolboxDialog
+        ToolboxDialog(self).exec()
+
+    def _copy_uuid(self):
+        from PySide6.QtWidgets import QApplication
+        from .toolbox import new_uuid
+        value = new_uuid()
+        QApplication.clipboard().setText(value)
+        self._toast(f'已生成 UUID: {value}')
+
+    def _open_log_dir(self):
+        try:
+            from PySide6.QtCore import QUrl
+            from PySide6.QtGui import QDesktopServices
+            path = Path.home() / '.lightdb_studio' / 'logs'
+            path.mkdir(parents=True, exist_ok=True)
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
+        except Exception as exc:                      # noqa: BLE001
+            self._set_status(f'打开日志目录失败: {exc}')
 
     # ==================== 连接 ====================
 

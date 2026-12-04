@@ -205,6 +205,9 @@
   环境条用颜色圆点替代缺字形的 emoji；对象树刷新改用主题图标；C 阶段
   文案补齐 zh_CN/en_US；分类管理按钮与快捷键表增加 accessibleName；
   新增 `scripts/gui_screenshot.py` 与 100%/125%/150% 高 DPI 截图回归。
+- **实用工具菜单**：工具 → 实用工具新增开发者工具箱（JSON 格式化/压缩、
+  Base64、URL、MD5/SHA1/SHA256/SHA512、Unix 时间戳、SQL 字符串转义）、
+  生成 UUID 并复制、打开日志目录；文案支持 zh_CN/en_US。
 - **CI 门禁**：增加用例数下限（1900）与 skip 比例上限（8%），取消 pytest 原始
   退出码放行；Qt 不可用导致 GUI 文件未收集时直接失败（`0e22ace`）。
 - **发布**：`v4.0.1` 打 tag、发布说明写入产物 SHA256、清理旧安装包（`5eb67b6`）。
