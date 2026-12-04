@@ -124,6 +124,46 @@ def test_category_page_has_manage_button(window):
     assert page is not None
     assert page.manage_btn.text() == '打开管理…'
     assert page.manage_btn.toolTip()
+    assert page.manage_btn.accessibleName()
+
+
+def test_menu_actions_are_emoji_free(window):
+    from PySide6.QtGui import QAction
+    from lightdb_studio.utils.text import strip_emoji
+    actions = window.findChildren(QAction)
+    assert actions
+    assert all(strip_emoji(a.text()) == a.text()
+               for a in actions if not a.isSeparator())
+
+
+def test_c_menu_translates_to_english(window):
+    from lightdb_studio.utils.i18n import i18n
+    try:
+        i18n.set_lang('en_US')
+        window._retranslate_ui()
+        query_texts = [a.text() for a in window.menuBar().actions()[3]
+                       .menu().actions()]
+        assert 'Execute Selection' in query_texts
+        assert 'Execute Current Statement' in query_texts
+        table_texts = [a.text() for a in window.menuBar().actions()[4]
+                       .menu().actions()]
+        assert 'Design Current Table...' in table_texts
+    finally:
+        i18n.set_lang('zh_CN')
+        window._retranslate_ui()
+
+
+def test_shortcut_help_accessible_table():
+    _app()
+    from PySide6.QtWidgets import QTableWidget
+    from lightdb_studio.ui.shortcut_help import ShortcutHelpDialog
+    dialog = ShortcutHelpDialog()
+    try:
+        table = dialog.findChild(QTableWidget)
+        assert table.accessibleName()
+        assert table.accessibleDescription()
+    finally:
+        dialog.close()
 
 
 def test_shortcut_help_lists_shortcuts():

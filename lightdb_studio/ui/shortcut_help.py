@@ -17,6 +17,8 @@ class ShortcutHelpDialog(QDialog):
         hint.setWordWrap(True)
         layout.addWidget(hint)
         table = QTableWidget(0, 2)
+        table.setAccessibleName('快捷键表')
+        table.setAccessibleDescription('功能与默认/自定义快捷键对照')
         table.setHorizontalHeaderLabels(['功能', '快捷键'])
         table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         table.verticalHeader().setVisible(False)

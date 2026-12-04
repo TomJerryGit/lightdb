@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QTableWidget,
     QTableWidgetItem, QHeaderView, QAbstractItemView, QPushButton,
 )
+from ..utils.i18n import i18n
 
 
 class CategoryListPage(QWidget):
@@ -26,8 +27,10 @@ class CategoryListPage(QWidget):
         header = QHBoxLayout()
         header.addWidget(self.title_label)
         header.addStretch()
-        self.manage_btn = QPushButton('打开管理…')
+        self.manage_btn = QPushButton(i18n.t('category.manage'))
         self.manage_btn.setToolTip(f'直接打开{category}管理对话框')
+        self.manage_btn.setAccessibleName(
+            f'{i18n.t("category.manage")} {category}')
         self.manage_btn.clicked.connect(self.manage_requested.emit)
         header.addWidget(self.manage_btn)
         layout.addLayout(header)

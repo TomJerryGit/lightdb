@@ -71,6 +71,7 @@ from .object_tree import ObjectTree
 from .perf import timed
 from .action_registry import ActionRegistry
 from .sql_editor import SQLEditor
+from ..utils.text import strip_emoji
 from .result_table import ResultTable, parse_error_fields
 from .workers import QueryWorker
 from .data_editor import DataEditor
@@ -674,12 +675,12 @@ class MainWindow(QMainWindow):
         a.triggered.connect(self._exec_current)
         m_query.addAction(a)
 
-        a = QAction("执行选中", self)
+        a = QAction(i18n.t('action.execute_selection'), self)
         a.setToolTip("执行编辑器中选中的 SQL（编辑器快捷键 Ctrl+Shift+Return）")
         a.triggered.connect(self._exec_selection)
         m_query.addAction(a)
 
-        a = QAction("执行当前语句", self)
+        a = QAction(i18n.t('action.execute_statement'), self)
         a.setToolTip("按分号切分，执行光标所在语句（编辑器快捷键 Ctrl+Shift+E）")
         a.triggered.connect(self._exec_statement)
         m_query.addAction(a)
@@ -710,11 +711,11 @@ class MainWindow(QMainWindow):
         a.triggered.connect(self._open_query_builder)
         m_query.addAction(a)
 
-        a = QAction("查询历史", self)
+        a = QAction(i18n.t('action.query_history'), self)
         a.triggered.connect(
             lambda: self._show_right_panel(self.history_panel))
         m_query.addAction(a)
-        a = QAction("SQL 片段", self)
+        a = QAction(i18n.t('action.sql_snippets'), self)
         a.triggered.connect(
             lambda: self._show_right_panel(self.snippet_panel))
         m_query.addAction(a)
@@ -738,19 +739,19 @@ class MainWindow(QMainWindow):
         a.triggered.connect(self._new_table_designer)
         m_table.addAction(a)
 
-        a = QAction("设计当前表...", self)
+        a = QAction(i18n.t('action.design_table'), self)
         a.triggered.connect(self._design_current_table)
         m_table.addAction(a)
         a = QAction("编辑当前表数据", self)
         a.triggered.connect(self._edit_current_table)
         m_table.addAction(a)
-        a = QAction("导入当前表...", self)
+        a = QAction(i18n.t('action.import_table'), self)
         a.triggered.connect(self._import_current_table)
         m_table.addAction(a)
-        a = QAction("导出当前表...", self)
+        a = QAction(i18n.t('action.export_table'), self)
         a.triggered.connect(self._export_current_table)
         m_table.addAction(a)
-        a = QAction("删除当前表...", self)
+        a = QAction(i18n.t('action.delete_table'), self)
         a.triggered.connect(self._delete_current_table)
         m_table.addAction(a)
 
@@ -936,7 +937,7 @@ class MainWindow(QMainWindow):
         a = QAction("关于", self)
         a.triggered.connect(self._show_about)
         m_help.addAction(a)
-        a = QAction("快捷键速查...", self)
+        a = QAction(i18n.t('action.shortcut_help'), self)
         a.triggered.connect(self._open_shortcut_help)
         m_help.addAction(a)
 
@@ -950,6 +951,7 @@ class MainWindow(QMainWindow):
         self.addAction(self._menu_focus_action)
 
         self._reorganize_tools_menu(m_tools)
+        self._normalize_menu_texts()
         self._tools_menu = m_tools
         self._action_registry = ActionRegistry.from_window(self)
         self._action_audit = self._action_registry.audit()
@@ -1121,7 +1123,8 @@ class MainWindow(QMainWindow):
         if getattr(self, 'env_bar', None) is not None:
             self._env_action = tb.addWidget(self.env_bar)
         menu_btn = QToolButton(self)
-        menu_btn.setText('☰ 菜单')
+        menu_btn.setText('菜单')
+        menu_btn.setToolButtonStyle(Qt.ToolButtonTextOnly)
         menu_btn.setToolTip('备用主菜单（菜单栏点不到时使用）')
         menu_btn.setPopupMode(QToolButton.InstantPopup)
         menu = QMenu(menu_btn)
@@ -3598,7 +3601,7 @@ class MainWindow(QMainWindow):
                         continue
                     key = key_of_text.get(act.text())
                     if key:
-                        act.setText(i18n.t(key))
+                        act.setText(strip_emoji(i18n.t(key)))
         except Exception:
             pass
         tb = getattr(self, '_ribbon', None)
@@ -3610,8 +3613,8 @@ class MainWindow(QMainWindow):
                     continue
                 key = key_of_text.get(act.text())
                 if key:
-                    act.setText(i18n.t(key))
-                    act.setToolTip(i18n.t(key))
+                    act.setText(strip_emoji(i18n.t(key)))
+                    act.setToolTip(strip_emoji(i18n.t(key)))
         cancel = getattr(self, '_cancel_action', None)
         if cancel is not None:
             cancel.setToolTip(i18n.t('action.cancel_query_tip'))
@@ -3982,6 +3985,16 @@ class MainWindow(QMainWindow):
             self._tray_icon = tray
         except Exception:
             self._tray_icon = None
+
+    def _normalize_menu_texts(self):
+        """菜单统一用图标而非 emoji，避免不同字体下宽度/颜色不一致。"""
+        for action in self.findChildren(QAction):
+            if action is None or action.isSeparator():
+                continue
+            text = action.text()
+            cleaned = strip_emoji(text)
+            if cleaned != text:
+                action.setText(cleaned)
 
     def _reorganize_tools_menu(self, tools):
         """把 27 项平铺的工具菜单按领域分组（保留原 QAction/快捷键）。"""

@@ -364,7 +364,7 @@ def test_main_window_g2b_menus_and_new_window(home, monkeypatch):
     try:
         from PySide6.QtWidgets import QMenu
         texts = [a.text() for m in win.findChildren(QMenu) for a in m.actions()]
-        for expected in ('📊 可视化 EXPLAIN...', '👥 用户管理...', '🪟 新建窗口'):
+        for expected in ('可视化 EXPLAIN...', '用户管理...', '新建窗口'):
             assert expected in texts, texts
 
         class FakeWin:

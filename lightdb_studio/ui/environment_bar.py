@@ -54,7 +54,7 @@ class EnvironmentBar(QWidget):
     def _refresh(self):
         env = self.env_mgr.get_current()
         if env is None:
-            self.current_label.setText("🌐 未选择环境")
+            self.current_label.setText("● 未选择环境")
             self.current_label.setStyleSheet(
             "color: %s;" % theme_color('fg_dim'))
             self.info_label.setText("")
@@ -64,7 +64,7 @@ class EnvironmentBar(QWidget):
                 % (theme_color('panel'), theme_color('border')))
             return
 
-        self.current_label.setText(f"{env.icon} {env.label}")
+        self.current_label.setText(f"● {env.label}")
         self.current_label.setStyleSheet(
             f"color: {env.color}; padding: 2px 6px;")
 
@@ -93,7 +93,7 @@ class EnvironmentBar(QWidget):
         menu = QMenu(self)
 
         for env in self.env_mgr.environments:
-            text = f"{env.icon} {env.label}"
+            text = f"{env.label}"
             if env.dangerous:
                 text += "  ⚠️"
             if env.readonly:

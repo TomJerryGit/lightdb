@@ -220,7 +220,8 @@ class ObjectTree(QWidget):
         bar_layout.addWidget(new_btn)
 
         refresh_btn = QToolButton()
-        refresh_btn.setText("🔄")
+        refresh_btn.setIcon(mono_tree_icon('refresh'))
+        refresh_btn.setIconSize(QSize(14, 14))
         refresh_btn.setFixedWidth(28)
         refresh_btn.setAutoRaise(True)
         refresh_btn.setToolTip('刷新对象树')
