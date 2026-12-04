@@ -5,6 +5,7 @@
 """
 import json
 import threading
+import time
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal, QTimer, QObject
@@ -35,6 +36,7 @@ class TableListWidget(QWidget):
         self._tables = []
         self._restoring = True
         self._load_generation = 0
+        self._last_refresh_at = 0.0
         self._state = self._load_state()
         self._load_signals = _TableLoadSignals(self)
         self._load_signals.loaded.connect(self._on_loaded)
@@ -165,8 +167,13 @@ class TableListWidget(QWidget):
 
     # ---------- 数据 ----------
 
-    def refresh(self, conn, async_load=True):
+    def refresh(self, conn, async_load=True, force=False):
+        if (not force and async_load and self._conn is conn
+                and self._tables
+                and time.monotonic() - self._last_refresh_at < 2.0):
+            return
         self._conn = conn
+        self._last_refresh_at = time.monotonic()
         self._load_generation += 1
         generation = self._load_generation
         self._tables = []
@@ -299,7 +306,7 @@ class TableListWidget(QWidget):
         self._fill(rows)
 
     def _refresh_clicked(self):
-        self.refresh(self._conn)
+        self.refresh(self._conn, force=True)
 
     def _copy_table_name(self, name):
         QApplication.clipboard().setText(name)

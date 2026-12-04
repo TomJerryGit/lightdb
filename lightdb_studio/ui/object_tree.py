@@ -462,9 +462,6 @@ class ObjectTree(QWidget):
             return
 
         loader = MetadataLoader(conn)
-        # task-89：500+ 表批量插入期间关闭动画/重绘，避免展开卡死 UI
-        self.tree.setUpdatesEnabled(False)
-        self.tree.setAnimated(False)
 
         # 表文件夹
         tables_folder = QTreeWidgetItem(item)
@@ -475,6 +472,9 @@ class ObjectTree(QWidget):
 
         try:
             if os.environ.get('LIGHTDB_SYNC_TREE') == '1':
+                # task-89：500+ 表批量插入期间关闭动画/重绘，避免展开卡死 UI
+                self.tree.setUpdatesEnabled(False)
+                self.tree.setAnimated(False)
                 tables = list(loader.tables())
                 shown = 0
                 for t in tables:
@@ -491,6 +491,8 @@ class ObjectTree(QWidget):
                 tables_folder.setText(0, "表（加载中…）")
                 self._start_table_loader(conn, conn_name, db_name,
                                          tables_folder)
+                self._create_lazy_info_folders(item, conn_name, db_name)
+                return
         except Exception:
             pass
 
@@ -613,6 +615,54 @@ class ObjectTree(QWidget):
 
         threading.Thread(target=_run, daemon=True,
                          name='tree-tables').start()
+
+    def _create_lazy_info_folders(self, item, conn_name, db_name):
+        """异步模式下只建文件夹；存储过程/函数/触发器/事件展开时才查。"""
+        folders = (
+            ('存储过程', NODE_PROC_FOLDER, 'procedures'),
+            ('函数', NODE_FUNC_FOLDER, 'functions'),
+            ('触发器', NODE_TRIGGER_FOLDER, 'triggers'),
+            ('事件', NODE_EVENT_FOLDER, 'events'),
+        )
+        for label, node_type, name in folders:
+            folder = QTreeWidgetItem(item)
+            folder.setText(0, label)
+            folder.setIcon(0, mono_tree_icon('folder'))
+            folder.setData(0, Qt.UserRole, (node_type, name))
+            folder.setData(0, Qt.UserRole + 1,
+                           {'conn': conn_name, 'db': db_name})
+            QTreeWidgetItem(folder).setText(0, _LOADING_TEXT)
+
+    def _load_info_folder(self, item):
+        data = item.data(0, Qt.UserRole)
+        meta = item.data(0, Qt.UserRole + 1) or {}
+        if not data:
+            return
+        conn = self.connections.get(meta.get('conn'))
+        if conn is None:
+            return
+        item.takeChildren()
+        try:
+            if meta.get('db'):
+                conn.switch_database(meta['db'])
+            loader = MetadataLoader(conn)
+            kind = data[0]
+            if kind == NODE_PROC_FOLDER:
+                names, node_type = loader.procedures(), NODE_PROC
+            elif kind == NODE_FUNC_FOLDER:
+                names, node_type = loader.functions(), NODE_FUNC
+            elif kind == NODE_TRIGGER_FOLDER:
+                names, node_type = loader.triggers(), NODE_TRIGGER
+            else:
+                names, node_type = loader.events(), NODE_EVENT
+            for name in names:
+                child = QTreeWidgetItem(item)
+                child.setText(0, name)
+                child.setData(0, Qt.UserRole, (node_type, name))
+                child.setData(0, Qt.UserRole + 1, meta)
+        except Exception as exc:                      # noqa: BLE001
+            err = QTreeWidgetItem(item)
+            err.setText(0, f"⚠ {exc}")
 
     def _on_tables_ready(self, folder, tables, error):
         try:
@@ -747,6 +797,11 @@ class ObjectTree(QWidget):
             if item.childCount() == 1 and \
                item.child(0).text(0) == _LOADING_TEXT:
                 self._load_db_children(item)
+        elif data[0] in (NODE_PROC_FOLDER, NODE_FUNC_FOLDER,
+                         NODE_TRIGGER_FOLDER, NODE_EVENT_FOLDER):
+            if (item.childCount() == 1
+                    and item.child(0).text(0) == _LOADING_TEXT):
+                self._load_info_folder(item)
         elif data[0] == NODE_TABLE:
             # P1-6/task-89：展开表才加载列/索引/触发器（缓存命中不重复查）；
             # 无占位子节点时 childCount()==0 也要加载。

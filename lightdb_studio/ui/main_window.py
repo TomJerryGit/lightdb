@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout, QToolBar, QStatusBar, QMessageBox, QFileDialog,
     QSplitter, QLabel, QInputDialog, QDialog, QLineEdit, QMenu, QStyle,
 )
-from PySide6.QtCore import Qt, QSize, QTimer, QThreadPool
+from PySide6.QtCore import Qt, QSize, QTimer, QThreadPool, QObject, Signal
 from PySide6.QtGui import QAction, QKeySequence, QTextCursor
 
 # ---------- 核心管理器 ----------
@@ -126,6 +126,10 @@ def cursor_status_text(editor) -> str:
     if selected:
         text += f' · 选中 {selected}'
     return text
+
+
+class _CategoryLoadSignals(QObject):
+    finished = Signal(str, int, object, object, str)
 
 
 class MainWindow(QMainWindow):
@@ -1160,9 +1164,100 @@ class MainWindow(QMainWindow):
         if index < 0:
             index = self.tabs.addTab(page, group)
             self.tabs.setTabToolTip(index, f'{group}分类内容页')
-        headers, rows, hint = self._category_rows(group)
-        page.set_content(group, headers, rows, hint)
+        if group in ('用户', '模型'):
+            if not self._category_cache_valid(page):
+                self._start_category_loader(group, page)
+        else:
+            if not self._category_cache_valid(page):
+                self._start_category_loader(group, page)
         self.tabs.setCurrentIndex(index)
+
+    @staticmethod
+    def _category_cache_valid(page):
+        loaded_at = float(getattr(page, 'loaded_at', 0) or 0)
+        return loaded_at > 0 and time.monotonic() - loaded_at < 30.0
+
+    def _start_category_loader(self, group, page):
+        if not hasattr(self, '_category_load_signals'):
+            self._category_load_signals = _CategoryLoadSignals(self)
+            self._category_load_signals.finished.connect(
+                self._on_category_loaded)
+            self._category_load_generations = {}
+        generations = self._category_load_generations
+        generation = int(generations.get(group, 0)) + 1
+        generations[group] = generation
+        page.set_loading(f'{group}加载中…')
+        conn = self._get_current_conn()
+        if conn is None and group in ('用户', '模型'):
+            self._on_category_loaded(
+                group, generation, ['名称'], [], '未连接')
+            return
+        config = conn.config if conn is not None else None
+
+        def worker():
+            headers, rows, hint = ['名称'], [], ''
+            work = None
+            try:
+                if group in ('用户', '模型'):
+                    from ..db.connection import DBConnection
+                    work = DBConnection(config)
+                    work.connect()
+                    if group == '用户':
+                        try:
+                            _cols, data = work.query(
+                                'SELECT user, host FROM mysql.user')
+                            rows = [(f'{r[0]}@{r[1]}', [r[0], r[1]])
+                                    for r in (data or [])]
+                            headers = ['用户名', 'Host']
+                            hint = (f'引擎返回 {len(rows)} 个用户；'
+                                    f'双击打开用户管理')
+                        except Exception as exc:      # noqa: BLE001
+                            headers = ['用户名', 'Host']
+                            rows = [('__open__',
+                                     ['（引擎不支持列出用户）', ''])]
+                            hint = f'{exc}；双击打开用户管理'
+                    else:
+                        try:
+                            tables = list(work.get_tables() or [])
+                            headers = ['表名', '类型', '说明']
+                            rows = [(name, [name, '表', '双击打开 ER 图'])
+                                    for name in tables[:300]]
+                            hint = f'{len(rows)} 张表；双击打开当前库 ER 图'
+                        except Exception as exc:      # noqa: BLE001
+                            headers = ['表名', '类型', '说明']
+                            hint = str(exc)
+                else:
+                    headers, rows, hint = self._category_rows(group)
+            except Exception as exc:                  # noqa: BLE001
+                hint = str(exc)
+            finally:
+                if work is not None:
+                    try:
+                        work.close()
+                    except Exception:
+                        pass
+            try:
+                self._category_load_signals.finished.emit(
+                    group, generation, headers, rows, hint)
+            except RuntimeError:
+                pass
+
+        threading.Thread(target=worker, daemon=True,
+                         name='category-load').start()
+
+    def _on_category_loaded(self, group, generation, headers, rows, hint):
+        if generation != getattr(
+                self, '_category_load_generations', {}).get(group, -1):
+            return
+        pages = getattr(self, '_category_pages', {})
+        page = pages.get(group)
+        if page is None:
+            return
+        try:
+            page.set_content(group, headers, rows, hint)
+            page.loaded_at = time.monotonic()
+        except RuntimeError:
+            pages.pop(group, None)
 
     def _category_rows(self, group):
         if group == '用户':
@@ -1229,6 +1324,9 @@ class MainWindow(QMainWindow):
         return (['名称'], [], '')
 
     def _open_category_item(self, group, _key):
+        page = getattr(self, '_category_pages', {}).get(group)
+        if page is not None:
+            page.loaded_at = 0.0
         if group == '用户':
             self._open_user_management()
         elif group == '报表':

@@ -337,7 +337,11 @@ class NavicatCategoryBar(QToolBar):
             menu.addAction('（无更多分类）').setEnabled(False)
 
     def select(self, group):
-        for name, button in self.buttons.items():
+        previous = getattr(self, '_current_group', '')
+        for name in {previous, group}:
+            button = self.buttons.get(name)
+            if button is None:
+                continue
             button.setProperty('navSelected', name == group)
             button.style().unpolish(button)
             button.style().polish(button)

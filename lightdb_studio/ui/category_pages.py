@@ -16,6 +16,7 @@ class CategoryListPage(QWidget):
     def __init__(self, category, parent=None):
         super().__init__(parent)
         self.category = category
+        self.loaded_at = 0.0
         layout = QVBoxLayout(self)
         layout.setContentsMargins(14, 12, 14, 12)
         layout.setSpacing(8)
@@ -34,6 +35,10 @@ class CategoryListPage(QWidget):
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.cellDoubleClicked.connect(self._on_double_click)
         layout.addWidget(self.table, 1)
+
+    def set_loading(self, message='加载中…'):
+        self.table.setRowCount(0)
+        self.hint_label.setText(message)
 
     def set_content(self, title, headers, rows, hint=''):
         self.title_label.setText(title)
