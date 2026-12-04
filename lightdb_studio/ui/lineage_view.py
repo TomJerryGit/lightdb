@@ -10,6 +10,7 @@ from PySide6.QtGui import (
     QColor, QPen, QBrush, QFont, QPainter, QImage, QPainterPath,
     QLinearGradient,
 )
+from .theme import theme_color
 
 from ..core.lineage import LineageStore
 
@@ -72,7 +73,7 @@ class LineageDialog(QDialog):
 
         self.view = QGraphicsView()
         self.view.setRenderHint(QPainter.Antialiasing)
-        self.view.setBackgroundBrush(QBrush(QColor("#1e1e1e")))
+        self.view.setBackgroundBrush(QBrush(QColor(theme_color('bg'))))
         self.scene = QGraphicsScene()
         self.view.setScene(self.scene)
         body.addWidget(self.view, 3)
@@ -240,7 +241,7 @@ class LineageDialog(QDialog):
             img = QImage(max(1, int(rect.width())),
                          max(1, int(rect.height())),
                          QImage.Format_ARGB32)
-            img.fill(QColor("#1e1e1e"))
+            img.fill(QColor(theme_color('bg')))
             painter = QPainter(img)
             painter.setRenderHint(QPainter.Antialiasing)
             self.scene.render(painter, target=QRectF(img.rect()),
@@ -284,7 +285,7 @@ class LineageGraphView(QWidget):
 
         self.view = QGraphicsView()
         self.view.setRenderHint(QPainter.Antialiasing)
-        self.view.setBackgroundBrush(QBrush(QColor("#1e1e1e")))
+        self.view.setBackgroundBrush(QBrush(QColor(theme_color('bg'))))
         self.scene = QGraphicsScene()
         self.view.setScene(self.scene)
         layout.addWidget(self.view)

@@ -39,6 +39,8 @@ os.environ.setdefault('LIGHTDB_ALLOW_EMPTY_PASSWORD', '1')
 # 连接对话框的本机端口探测默认关闭：测试不应依赖"恰好有本地服务在跑"；
 # 验证探测逻辑的用例自行设 LIGHTDB_DIALOG_AUTODETECT=1。
 os.environ.setdefault('LIGHTDB_DIALOG_AUTODETECT', '0')
+# 对象树默认异步加载表（生产行为）；测试里用同步路径便于断言节点。
+os.environ.setdefault('LIGHTDB_SYNC_TREE', '1')
 
 
 # ==================== Qt 可用性探测（防止 DLL 损坏时全套件崩溃）====================

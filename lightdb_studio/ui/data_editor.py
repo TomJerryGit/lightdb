@@ -20,6 +20,7 @@ from PySide6.QtGui import QColor, QBrush, QIntValidator, QDoubleValidator
 from ..db.table_ops import (
     build_select, build_insert, build_update, build_delete,
 )
+from .theme import theme_color
 
 # ==================== P1-5 类型识别 / 校验（纯函数，可单测） ====================
 
@@ -288,7 +289,8 @@ class DataEditor(QWidget):
         # 工具栏
         toolbar = QWidget()
         toolbar.setStyleSheet(
-            "background: #2d2d30; border-bottom: 1px solid #3c3c3c;")
+            "background: %s; border-bottom: 1px solid %s;"
+            % (theme_color('panel'), theme_color('border')))
         tl = QHBoxLayout(toolbar)
         tl.setContentsMargins(6, 4, 6, 4)
         tl.setSpacing(6)
@@ -334,7 +336,8 @@ class DataEditor(QWidget):
         tl.addWidget(self.prev_btn)
 
         self.page_label = QLabel("1/1")
-        self.page_label.setStyleSheet("color: #d4d4d4; padding: 0 6px;")
+        self.page_label.setStyleSheet(
+            "color: %s; padding: 0 6px;" % theme_color('fg'))
         tl.addWidget(self.page_label)
 
         self.next_btn = QPushButton("▶")
@@ -363,11 +366,13 @@ class DataEditor(QWidget):
         # 状态栏
         info_bar = QWidget()
         info_bar.setStyleSheet(
-            "background: #252526; border-top: 1px solid #3c3c3c;")
+            "background: %s; border-top: 1px solid %s;"
+            % (theme_color('panel'), theme_color('border')))
         il = QHBoxLayout(info_bar)
         il.setContentsMargins(8, 3, 8, 3)
         self.info_label = QLabel("就绪")
-        self.info_label.setStyleSheet("color: #969696;")
+        self.info_label.setStyleSheet(
+            "color: %s;" % theme_color('fg_dim'))
         il.addWidget(self.info_label)
         il.addStretch()
         self.pending_label = QLabel("")

@@ -1,6 +1,8 @@
 """左侧对象浏览器：连接 / 数据库 / 表（P1-6：懒加载 + 右键菜单）"""
 import json
+import os
 import re
+import threading
 
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QTreeWidget, QTreeWidgetItem,
@@ -8,7 +10,7 @@ from PySide6.QtWidgets import (
     QPushButton, QHBoxLayout, QLabel, QApplication, QAbstractItemView,
     QToolButton,
 )
-from PySide6.QtCore import Qt, Signal, QMimeData, QTimer, QSize
+from PySide6.QtCore import Qt, Signal, QMimeData, QTimer, QSize, QObject
 from PySide6.QtGui import (
     QAction, QIcon, QFont, QColor, QDrag, QPixmap, QPainter, QPen)
 
@@ -162,11 +164,16 @@ class _DraggableTree(QTreeWidget):
         drag.exec(Qt.CopyAction)
 
 
+class _TreeLoadSignals(QObject):
+    tables_ready = Signal(object, object, str)   # folder, tables, error
+
+
 class ObjectTree(QWidget):
     """对象浏览器"""
 
     table_double_clicked = Signal(str)       # table_name
     new_connection_requested = Signal()
+    notified = Signal(str)
     query_requested = Signal(str)            # sql（当前编辑器执行）
     new_query_requested = Signal(str)        # sql（新查询页，不自动执行）
     connection_selected = Signal(object)     # DBConnection
@@ -181,6 +188,8 @@ class ObjectTree(QWidget):
         self.connections = {}       # conn_name -> DBConnection
         # P1-6 表级缓存：key=(conn_name, db, table) -> {'columns','indexes','triggers'}
         self._table_cache = {}
+        self._tree_load_signals = _TreeLoadSignals(self)
+        self._tree_load_signals.tables_ready.connect(self._on_tables_ready)
         self._build_ui()
         self._refresh_empty_hint()
 
@@ -465,18 +474,23 @@ class ObjectTree(QWidget):
         tables_folder.setData(0, Qt.UserRole + 1, {'conn': conn_name, 'db': db_name})
 
         try:
-            tables = list(loader.tables())
-            shown = 0
-            for t in tables:
-                if shown >= TABLE_RENDER_LIMIT:
-                    note = QTreeWidgetItem(tables_folder)
-                    note.setText(0, f"… 仅显示前 {TABLE_RENDER_LIMIT} 个表"
-                                     f"（共 {len(tables)}，请用过滤框缩小范围）")
-                    note.setForeground(0, QColor('#d7ba7d'))
-                    break
-                self._add_table_node(tables_folder, conn_name, db_name, t)
-                shown += 1
-            self._table_count += shown
+            if os.environ.get('LIGHTDB_SYNC_TREE') == '1':
+                tables = list(loader.tables())
+                shown = 0
+                for t in tables:
+                    if shown >= TABLE_RENDER_LIMIT:
+                        note = QTreeWidgetItem(tables_folder)
+                        note.setText(0, f"… 仅显示前 {TABLE_RENDER_LIMIT} 个表"
+                                         f"（共 {len(tables)}，请用过滤框缩小范围）")
+                        note.setForeground(0, QColor('#d7ba7d'))
+                        break
+                    self._add_table_node(tables_folder, conn_name, db_name, t)
+                    shown += 1
+                self._table_count += shown
+            else:
+                tables_folder.setText(0, "表（加载中…）")
+                self._start_table_loader(conn, conn_name, db_name,
+                                         tables_folder)
         except Exception:
             pass
 
@@ -569,6 +583,61 @@ class ObjectTree(QWidget):
             return None
         meta = item.data(0, Qt.UserRole + 1) or {}
         return (meta.get('conn'), meta.get('db'), data[1])
+
+    def _start_table_loader(self, conn, conn_name, db_name, folder):
+        """后台线程读取表清单（用独立连接，避免阻塞/抢占 GUI 连接）。"""
+        config = conn.config
+
+        def _run():
+            tables = []
+            error = ''
+            work = None
+            try:
+                work = DBConnection(config)
+                work.connect()
+                work.switch_database(db_name)
+                tables = list(MetadataLoader(work).tables())
+            except Exception as exc:                  # noqa: BLE001
+                error = str(exc)
+            finally:
+                if work is not None:
+                    try:
+                        work.close()
+                    except Exception:
+                        pass
+            try:
+                self._tree_load_signals.tables_ready.emit(
+                    folder, tables, error)
+            except RuntimeError:
+                pass
+
+        threading.Thread(target=_run, daemon=True,
+                         name='tree-tables').start()
+
+    def _on_tables_ready(self, folder, tables, error):
+        try:
+            if error:
+                folder.setText(0, f"表 ⚠ {error}")
+                return
+            folder.setText(0, f"表（{len(tables)}）")
+            meta = folder.data(0, Qt.UserRole + 1) or {}
+            conn_name = meta.get('conn', '')
+            db_name = meta.get('db', '')
+            shown = 0
+            for table in tables[:TABLE_RENDER_LIMIT]:
+                self._add_table_node(folder, conn_name, db_name, table)
+                shown += 1
+            if len(tables) > TABLE_RENDER_LIMIT:
+                note = QTreeWidgetItem(folder)
+                note.setText(0, f"… 仅显示前 {TABLE_RENDER_LIMIT} 个表"
+                                 f"（共 {len(tables)}，请用过滤框缩小范围）")
+                note.setForeground(0, QColor('#d7ba7d'))
+            self._table_count += shown
+            if self._filter_text:
+                self._filter_timer.stop()
+                self._apply_filter_now()
+        except RuntimeError:
+            pass
 
     def _fetch_table_children(self, conn_name, db_name, table) -> dict:
         """查一次表元数据（列/索引/触发器），结果进缓存。失败不抛（返回空）。"""
@@ -737,6 +806,7 @@ class ObjectTree(QWidget):
             cb = QApplication.clipboard()
             if cb is not None:
                 cb.setText(str(value))
+            self.notified.emit(f'已复制: {value}')
 
         if node_type == NODE_CONN:
             add("断开连接", lambda: self.remove_connection(name), 'delete')

@@ -18,6 +18,7 @@ from ..core.ai_sql_assistant import (
     AISQLUnavailableError, validate_sql,
 )
 from . import ai_examples
+from .theme import theme_color
 
 
 class AISQLDialog(QDialog):
@@ -49,7 +50,8 @@ class AISQLDialog(QDialog):
         form.addRow('生成类型:', self.kind_combo)
         self.context_label = QLabel('')
         self.context_label.setWordWrap(True)
-        self.context_label.setStyleSheet('color: #969696;')
+        self.context_label.setStyleSheet(
+            'color: %s;' % theme_color('fg_dim'))
         form.addRow('当前库上下文:', self.context_label)
         layout.addLayout(form)
 
@@ -99,11 +101,14 @@ class AISQLDialog(QDialog):
         self.preview = QPlainTextEdit()
         self.preview.setReadOnly(True)
         self.preview.setFont(QFont('Consolas', 10))
-        self.preview.setStyleSheet('background: #1e1e1e; color: #dcdcaa;')
+        self.preview.setStyleSheet(
+            'background: %s; color: %s;'
+            % (theme_color('bg'), theme_color('fg')))
         layout.addWidget(self.preview, 1)
         self.explanation = QLabel('')
         self.explanation.setWordWrap(True)
-        self.explanation.setStyleSheet('color: #969696;')
+        self.explanation.setStyleSheet(
+            'color: %s;' % theme_color('fg_dim'))
         layout.addWidget(self.explanation)
         self.status = QLabel('')
         self.status.setWordWrap(True)

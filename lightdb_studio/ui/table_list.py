@@ -4,22 +4,29 @@
 只读查询失败时降级为 ``conn.get_tables()`` + 逐表 COUNT，绝不显示假数据。
 """
 import json
+import threading
 from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal, QTimer
+from PySide6.QtCore import Qt, Signal, QTimer, QObject
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
     QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView,
     QMenu, QStyle, QApplication,
 )
+from .theme import theme_color
 
 STATE_FILE = Path.home() / '.lightdb_studio' / 'table_list_state.json'
+
+
+class _TableLoadSignals(QObject):
+    loaded = Signal(int, object, str)      # generation, rows, error
 
 
 class TableListWidget(QWidget):
     table_activated = Signal(str)
     design_table_requested = Signal(str)
     table_delete_requested = Signal(str)
+    notified = Signal(str)
 
     state_path = STATE_FILE
 
@@ -27,7 +34,10 @@ class TableListWidget(QWidget):
         super().__init__(parent)
         self._tables = []
         self._restoring = True
+        self._load_generation = 0
         self._state = self._load_state()
+        self._load_signals = _TableLoadSignals(self)
+        self._load_signals.loaded.connect(self._on_loaded)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
         layout.setSpacing(6)
@@ -42,7 +52,8 @@ class TableListWidget(QWidget):
         self.refresh_btn.clicked.connect(self._refresh_clicked)
         bar.addWidget(self.refresh_btn)
         self.status_label = QLabel('双击表打开数据')
-        self.status_label.setStyleSheet('color: #6b6b6b;')
+        self.status_label.setStyleSheet(
+            'color: %s;' % theme_color('fg_dim'))
         bar.addWidget(self.status_label)
         layout.addLayout(bar)
 
@@ -154,19 +165,64 @@ class TableListWidget(QWidget):
 
     # ---------- 数据 ----------
 
-    def refresh(self, conn):
+    def refresh(self, conn, async_load=True):
         self._conn = conn
+        self._load_generation += 1
+        generation = self._load_generation
         self._tables = []
         if conn is None:
             self.status_label.setText('未连接')
             self.table.setRowCount(0)
             return
+        if not async_load:
+            rows, error = self._collect_rows(conn)
+            self._on_loaded(generation, rows, error)
+            return
+        self.status_label.setText('加载中…')
+        thread = threading.Thread(
+            target=self._load_worker, args=(conn, generation), daemon=True)
+        thread.start()
+
+    def _load_worker(self, conn, generation):
+        rows, error = [], ''
+        work = None
+        try:
+            from ..db.connection import DBConnection
+            work = DBConnection(conn.config)
+            work.connect()
+            rows, error = self._collect_rows(work)
+        except Exception as exc:                    # noqa: BLE001
+            error = str(exc)
+        finally:
+            if work is not None:
+                try:
+                    work.close()
+                except Exception:
+                    pass
+        try:
+            self._load_signals.loaded.emit(generation, rows, error)
+        except RuntimeError:
+            pass
+
+    def _on_loaded(self, generation, rows, error):
+        if generation != self._load_generation:
+            return
+        if error:
+            self.status_label.setText(f'读取表失败: {error}')
+            self.table.setRowCount(0)
+            return
+        self._tables = sorted(list(rows or []),
+                              key=lambda r: str(r[0]).lower())
+        self._apply_filter(self.filter_edit.text())
+        self._restore_sort_and_selection()
+        self.status_label.setText(
+            f'{len(self._tables)} 张表 · 双击打开数据')
+
+    def _collect_rows(self, conn):
         try:
             tables = list(conn.get_tables() or [])
         except Exception as exc:                    # noqa: BLE001
-            self.status_label.setText(f'读取表失败: {exc}')
-            self.table.setRowCount(0)
-            return
+            return [], str(exc)
         meta = self._table_metadata(conn)
         rows = []
         for name in tables:
@@ -176,11 +232,7 @@ class TableListWidget(QWidget):
                 count = self._count_rows(conn, name)
             rows.append((name, count, info.get('engine', ''),
                          info.get('comment', '')))
-        self._tables = sorted(rows, key=lambda r: r[0].lower())
-        self._apply_filter(self.filter_edit.text())
-        self._restore_sort_and_selection()
-        self.status_label.setText(
-            f'{len(self._tables)} 张表 · 双击打开数据')
+        return rows, ''
 
     def _table_metadata(self, conn):
         db = getattr(getattr(conn, 'config', None), 'database', '') or 'default'
@@ -249,6 +301,10 @@ class TableListWidget(QWidget):
     def _refresh_clicked(self):
         self.refresh(self._conn)
 
+    def _copy_table_name(self, name):
+        QApplication.clipboard().setText(name)
+        self.notified.emit(f'已复制表名: {name}')
+
     def _on_double_click(self, row, _column):
         item = self.table.item(row, 0)
         if item is None:
@@ -271,7 +327,7 @@ class TableListWidget(QWidget):
         act = menu.addAction(
             style.standardIcon(QStyle.SP_FileIcon), '复制表名')
         act.triggered.connect(
-            lambda: QApplication.clipboard().setText(name))
+            lambda: self._copy_table_name(name))
         menu.addSeparator()
         act = menu.addAction(
             style.standardIcon(QStyle.SP_BrowserReload), '刷新')

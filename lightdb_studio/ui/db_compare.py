@@ -25,6 +25,8 @@ from ..db.table_ops import build_create_table
 from .er_diagram import parse_show_index_rows
 
 
+from .theme import theme_color
+
 class SchemaCompareError(RuntimeError):
     pass
 
@@ -520,12 +522,14 @@ class DBCompareDialog(QDialog):
         rl.setContentsMargins(0, 0, 0, 0)
         self.sql_view = QTextEdit()
         self.sql_view.setFont(QFont('Consolas', 10))
-        self.sql_view.setStyleSheet('background: #1e1e1e; color: #ce9178;')
+        self.sql_view.setStyleSheet(
+            'background: %s; color: #ce9178;' % theme_color('bg'))
         rl.addWidget(QLabel('可执行 SQL 预览 / 手工处理说明:'))
         rl.addWidget(self.sql_view)
         self.summary = QLabel('')
         self.summary.setStyleSheet(
-            'background: #252526; color: #dcdcaa; padding: 6px;')
+            'background: %s; color: #dcdcaa; padding: 6px;'
+            % theme_color('panel'))
         rl.addWidget(self.summary)
         splitter.addWidget(right)
         layout.addWidget(splitter)

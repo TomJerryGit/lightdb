@@ -9,6 +9,8 @@ from PySide6.QtGui import QColor, QFont, QAction, QPixmap, QPainter
 
 
 from .ui_fit import FitToScreenMixin
+from .theme import theme_color
+
 class EnvironmentBar(QWidget):
     """环境切换条"""
 
@@ -40,22 +42,26 @@ class EnvironmentBar(QWidget):
 
         # 提示
         self.info_label = QLabel()
-        self.info_label.setStyleSheet("color: #969696; font-size: 11px;")
+        self.info_label.setStyleSheet(
+            "color: %s; font-size: 11px;" % theme_color('fg_dim'))
         layout.addWidget(self.info_label)
 
         self.setStyleSheet(
-            "EnvironmentBar { background: #252526; "
-            "border-bottom: 1px solid #3c3c3c; }")
+            "EnvironmentBar { background: %s; "
+            "border-bottom: 1px solid %s; }"
+            % (theme_color('panel'), theme_color('border')))
 
     def _refresh(self):
         env = self.env_mgr.get_current()
         if env is None:
             self.current_label.setText("🌐 未选择环境")
-            self.current_label.setStyleSheet("color: #969696;")
+            self.current_label.setStyleSheet(
+            "color: %s;" % theme_color('fg_dim'))
             self.info_label.setText("")
             self.setStyleSheet(
-                "EnvironmentBar { background: #252526; "
-                "border-bottom: 1px solid #3c3c3c; }")
+                "EnvironmentBar { background: %s; "
+                "border-bottom: 1px solid %s; }"
+                % (theme_color('panel'), theme_color('border')))
             return
 
         self.current_label.setText(f"{env.icon} {env.label}")
@@ -80,7 +86,7 @@ class EnvironmentBar(QWidget):
                 f"border-bottom: 1px solid {env.color}; }}")
         else:
             self.setStyleSheet(
-                f"EnvironmentBar {{ background: #252526; "
+                f"EnvironmentBar {{ background: {theme_color('panel')}; "
                 f"border-bottom: 1px solid {env.color}; }}")
 
     def _show_menu(self):

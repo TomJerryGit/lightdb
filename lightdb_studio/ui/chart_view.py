@@ -24,6 +24,7 @@ from PySide6.QtCore import Qt, QRectF, QPoint, QPointF, QSize, QRect, Signal
 from PySide6.QtGui import (
     QPainter, QColor, QPen, QBrush, QFont, QFontMetrics, QImage,
 )
+from .theme import theme_color
 
 CHART_TYPES = ('bar', 'line', 'pie', 'scatter')
 AGGREGATIONS = ('SUM', 'AVG', 'COUNT', 'MIN', 'MAX')
@@ -341,9 +342,9 @@ class ChartWidget(QWidget):
         self.values = []          # 兼容旧属性（单系列）
         self.chart_type = self.CHART_BAR
         self.title = ""
-        self.background = QColor("#1e1e1e")
-        self.foreground = QColor("#d4d4d4")
-        self.grid_color = QColor("#3c3c3c")
+        self.background = QColor(theme_color('bg'))
+        self.foreground = QColor(theme_color('fg'))
+        self.grid_color = QColor(theme_color('border'))
         self.setMinimumSize(400, 300)
 
     # ---------- 数据接口 ----------
@@ -692,7 +693,8 @@ class ChartDialog(QDialog):
         bottom = QHBoxLayout()
         self.info_label = QLabel('')
         self.info_label.setStyleSheet(
-            'color: #969696; padding: 4px; background: #252526;')
+            'color: %s; padding: 4px; background: %s;'
+            % (theme_color('fg_dim'), theme_color('panel')))
         bottom.addWidget(self.info_label, 1)
         self.png_btn = QPushButton('🖼 导出 PNG')
         self.png_btn.clicked.connect(self._on_export_png)
@@ -802,7 +804,8 @@ class ChartDialog(QDialog):
             self.chart.set_series([], [], cfg['title'], cfg['type'])
             self.info_label.setText(f'⚠ {exc}')
             self.info_label.setStyleSheet(
-                'color: #f48771; padding: 4px; background: #252526;')
+                'color: #f48771; padding: 4px; background: %s;'
+                % theme_color('panel'))
             self.png_btn.setEnabled(False)
             self.svg_btn.setEnabled(False)
             self._emit_config(cfg)
@@ -817,7 +820,8 @@ class ChartDialog(QDialog):
         total_points = sum(1 for s in data['series'] for v in s['values']
                            if v is not None)
         self.info_label.setStyleSheet(
-            'color: #969696; padding: 4px; background: #252526;')
+            'color: %s; padding: 4px; background: %s;'
+            % (theme_color('fg_dim'), theme_color('panel')))
         self.info_label.setText(
             f"X={cfg['x']} | Y={', '.join(cfg['y'])} | 聚合={cfg['agg']} | "
             f"{len(data['labels'])} 个分类 / {total_points} 个数据点")

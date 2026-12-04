@@ -14,6 +14,8 @@ from ..core.quality_v2 import (
     QualityEngineV2, PatternRule, BUILTIN_PATTERNS)
 
 
+from .theme import theme_color
+
 class RuleEditorDialog(QDialog):
     """规则编辑"""
 
@@ -122,8 +124,8 @@ class QualityV2Dialog(QDialog):
         # 统计
         self.stats_label = QLabel("尚未检查")
         self.stats_label.setStyleSheet(
-            "background: #252526; color: #dcdcaa; padding: 8px; "
-            "font-family: Consolas;")
+            "background: %s; color: #dcdcaa; padding: 8px; "
+            "font-family: Consolas;" % theme_color('panel'))
         layout.addWidget(self.stats_label)
 
         # Tab

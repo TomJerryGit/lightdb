@@ -42,6 +42,8 @@ def is_integer_type(ctype):
     return (ctype or '').strip().upper() in INTEGER_TYPES
 
 
+from .theme import theme_color
+
 class TableDesigner(QDialog):
     """新建/编辑表设计器（AUTO_INCREMENT 复选框仅合法时可用）。"""
 
@@ -110,7 +112,8 @@ class TableDesigner(QDialog):
         self.sql_preview.setReadOnly(True)
         self.sql_preview.setFont(QFont("Consolas", 10))
         self.sql_preview.setMaximumHeight(120)
-        self.sql_preview.setStyleSheet('background: #1e1e1e; color: #ce9178;')
+        self.sql_preview.setStyleSheet(
+            'background: %s; color: #ce9178;' % theme_color('bg'))
         layout.addWidget(self.sql_preview)
 
         self.info_label = QLabel('')

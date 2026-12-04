@@ -24,6 +24,8 @@ STRATEGIES = [
 ]
 
 
+from .theme import theme_color
+
 class MaskingDialog(QDialog):
     def __init__(self, engine: MaskingEngine, parent=None):
         super().__init__(parent)
@@ -94,7 +96,8 @@ class MaskingDialog(QDialog):
         self.test_result = QLineEdit()
         self.test_result.setReadOnly(True)
         self.test_result.setStyleSheet(
-            "background: #252526; color: #89d185;")
+            "background: %s; color: #89d185;"
+            % theme_color('panel'))
         tg.addWidget(self.test_result, 1)
         layout.addWidget(test_group)
 

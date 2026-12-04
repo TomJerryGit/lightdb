@@ -35,6 +35,8 @@ _FK_RE = re.compile(
     re.IGNORECASE | re.DOTALL)
 
 
+from .theme import theme_color
+
 class ERExportError(RuntimeError):
     pass
 
@@ -399,12 +401,13 @@ class ERDiagramDialog(QDialog):
 
         self.info_label = QLabel('')
         self.info_label.setStyleSheet(
-            'color: #969696; padding: 4px; background: #252526;')
+            'color: %s; padding: 4px; background: %s;'
+            % (theme_color('fg_dim'), theme_color('panel')))
         layout.addWidget(self.info_label)
 
         self.view = QGraphicsView()
         self.view.setRenderHint(QPainter.Antialiasing)
-        self.view.setBackgroundBrush(QBrush(QColor('#1e1e1e')))
+        self.view.setBackgroundBrush(QBrush(QColor(theme_color('bg'))))
         self.scene = QGraphicsScene()
         self.view.setScene(self.scene)
         layout.addWidget(self.view, 1)
@@ -666,7 +669,7 @@ class ERDiagramDialog(QDialog):
         width = max(1, int(rect.width()))
         height = max(1, int(rect.height()))
         img = QImage(width, height, QImage.Format_ARGB32)
-        img.fill(QColor('#1e1e1e'))
+        img.fill(QColor(theme_color('bg')))
         painter = QPainter(img)
         try:
             painter.setRenderHint(QPainter.Antialiasing)

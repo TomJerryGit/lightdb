@@ -373,6 +373,7 @@ class MainWindow(QMainWindow):
         self.object_tree.tree.setUniformRowHeights(True)
         self.object_tree.new_connection_requested.connect(
             self._new_connection)
+        self.object_tree.notified.connect(self._toast)
         self.object_tree.query_requested.connect(self._on_query_requested)
         self.object_tree.new_query_requested.connect(self._open_sql_in_new_tab)
         # G1：对象树里的设计表/导入/导出动作接线到现有实现
@@ -1069,6 +1070,7 @@ class MainWindow(QMainWindow):
                 self._design_table_from_list)
             widget.table_delete_requested.connect(
                 self._delete_table_from_list)
+            widget.notified.connect(self._toast)
             widget.destroyed.connect(self._on_table_list_destroyed)
             self._table_list_widget = widget
         index = self.tabs.indexOf(widget)
@@ -1232,6 +1234,14 @@ class MainWindow(QMainWindow):
                 "color: %s; }" % theme_color('fg'))
             self.cursor_label.setStyleSheet(
                 'color: %s;' % theme_color('fg_dim'))
+        except Exception:
+            pass
+
+    def _toast(self, message):
+        """非模态提示（复制/导出成功等），不打断当前操作。"""
+        try:
+            from .toast import show_toast
+            show_toast(self, message)
         except Exception:
             pass
 

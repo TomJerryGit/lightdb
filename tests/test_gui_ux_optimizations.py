@@ -525,7 +525,7 @@ def test_table_list_widget_shows_metadata_and_double_click():
     activated = []
     widget.table_activated.connect(activated.append)
     try:
-        widget.refresh(_FakeConn())
+        widget.refresh(_FakeConn(), async_load=False)
         assert widget.table.rowCount() == 2
         assert widget.table.item(0, 0).text() in ('orders', 'customers')
         assert widget.table.item(0, 1).text() in ('60', '20')
@@ -672,6 +672,25 @@ def test_dark_theme_category_and_header_contrast():
             theme, 'category')
         assert _wcag_ratio(colors['header_fg'], colors['panel']) >= 4.5, (
             theme, 'header')
+
+
+def test_toast_is_non_modal():
+    _app()
+    from PySide6.QtWidgets import QWidget
+
+    from lightdb_studio.ui.toast import show_toast
+
+    window = QWidget()
+    window.resize(400, 300)
+    window.show()
+    try:
+        toast = show_toast(window, '已复制表名: demo_orders')
+        assert toast is not None
+        assert toast.isVisible()
+        assert 'demo_orders' in toast.text()
+        assert toast.parent() is window
+    finally:
+        window.close()
 
 
 def test_object_tree_column_and_index_icons():

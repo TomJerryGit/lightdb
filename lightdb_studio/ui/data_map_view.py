@@ -15,6 +15,8 @@ from PySide6.QtGui import (
 from ..core.data_map import DataMap
 
 
+from .theme import theme_color
+
 class DataMapView(QWidget):
     """数据地图"""
 
@@ -60,7 +62,8 @@ class DataMapView(QWidget):
         # 信息栏
         self.info_label = QLabel("")
         self.info_label.setStyleSheet(
-            "background: #252526; color: #969696; padding: 4px;")
+            "background: %s; color: %s; padding: 4px;"
+            % (theme_color('panel'), theme_color('fg_dim')))
         layout.addWidget(self.info_label)
 
     def refresh(self):

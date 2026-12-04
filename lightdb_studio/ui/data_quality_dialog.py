@@ -11,6 +11,8 @@ from PySide6.QtGui import QColor, QFont
 from ..core.data_quality import DataQualityChecker
 
 
+from .theme import theme_color
+
 class DataQualityDialog(QDialog):
     def __init__(self, conn_getter, parent=None):
         super().__init__(parent)
@@ -44,8 +46,8 @@ class DataQualityDialog(QDialog):
         # 统计
         self.stats_label = QLabel("尚未检查")
         self.stats_label.setStyleSheet(
-            "background: #252526; color: #dcdcaa; padding: 8px;"
-            "font-family: Consolas;")
+            "background: %s; color: #dcdcaa; padding: 8px;"
+            "font-family: Consolas;" % theme_color('panel'))
         layout.addWidget(self.stats_label)
 
         # Tab

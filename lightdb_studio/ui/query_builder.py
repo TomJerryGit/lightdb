@@ -20,6 +20,8 @@ from PySide6.QtGui import QFont
 OP_OPTIONS = ['=', '!=', '>', '>=', '<', '<=', 'LIKE', 'IN', 'IS NULL', 'IS NOT NULL']
 
 
+from .theme import theme_color
+
 class QueryBuilderDialog(QDialog):
     def __init__(self, conn, table_name, columns_meta, parent=None):
         super().__init__(parent)
@@ -121,7 +123,8 @@ class QueryBuilderDialog(QDialog):
         self.sql_view = QTextEdit()
         self.sql_view.setFont(QFont("Consolas", 10))
         self.sql_view.setMaximumHeight(120)
-        self.sql_view.setStyleSheet("background: #1e1e1e; color: #ce9178;")
+        self.sql_view.setStyleSheet(
+            "background: %s; color: #ce9178;" % theme_color('bg'))
         layout.addWidget(self.sql_view)
 
         # 按钮
