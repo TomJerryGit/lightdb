@@ -1325,6 +1325,10 @@ class MainWindow(QMainWindow):
         if conn is None:
             QMessageBox.warning(self, "提示", "请先选择一个连接")
             return
+        if (str(getattr(conn.config, 'database', '') or '').lower()
+                == 'information_schema'):
+            self._open_information_schema_table(table_name)
+            return
         try:
             cols_meta = conn.get_columns(table_name)
         except Exception as e:
@@ -1335,6 +1339,24 @@ class MainWindow(QMainWindow):
         idx = self.tabs.addTab(editor, f"📋 {table_name}")
         self.tabs.setTabToolTip(idx, f"数据编辑器: {table_name}")
         self.tabs.setCurrentIndex(idx)
+
+    @staticmethod
+    def _information_schema_sql(table_name):
+        safe = str(table_name).replace('`', '``')
+        return f"SELECT * FROM information_schema.`{safe}` LIMIT 200"
+
+    def _open_information_schema_table(self, table_name):
+        """information_schema 虚拟表没有 SHOW COLUMNS 路径，直接开查询页。"""
+        self._add_new_query_tab(auto_switch=True)
+        editor, result = self._current_widgets()
+        if editor is None:
+            return
+        sql = self._information_schema_sql(table_name)
+        try:
+            editor.set_sql(sql)
+        except Exception:
+            editor.setPlainText(sql)
+        self._execute_sql_async(sql, editor, result)
 
     def _show_tab_context_menu(self, pos):
         bar = self.tabs.tabBar()
@@ -3427,8 +3449,10 @@ class UserManagementDialog(QDialog):
         form.addRow('Host:', self.host_edit)
         self.pwd_edit = QLineEdit()
         self.pwd_edit.setEchoMode(QLineEdit.Password)
+        self.pwd_edit.setPlaceholderText('至少 6 位（引擎密码策略）')
         form.addRow('密码:', self.pwd_edit)
         self.db_edit = QLineEdit()
+        self.db_edit.setPlaceholderText('留空 = 全局（ON *）')
         form.addRow('授权库:', self.db_edit)
         self.priv_combo = QComboBox()
         self.priv_combo.addItems(['SELECT', 'INSERT', 'UPDATE', 'DELETE',
@@ -3496,16 +3520,29 @@ class UserManagementDialog(QDialog):
             self.result_label.setStyleSheet('color: #f48771;')
             return ''
         pwd_sql = pwd.replace('\\', '\\\\').replace("'", "\\'")
+        if len(pwd) < 6:
+            self.result_label.setText(
+                '密码至少 6 位（引擎密码策略），未生成 SQL')
+            self.result_label.setStyleSheet('color: #f48771;')
+            if hasattr(self, 'sql_preview'):
+                self.sql_preview.setPlainText('')
+            return ''
         create = (f"CREATE USER '{name}'@'{host}' "
                   f"IDENTIFIED BY '{pwd_sql}';")
-        grant = (f"GRANT {priv} ON `{db or '*'}`.* TO '{name}'@'{host}';")
+        # 引擎 GRANT 只接受 `*` 或 `db.*`（不支持 `*.*`）
+        target = f"`{db}`.*" if db else "*"
+        grant = f"GRANT {priv} ON {target} TO '{name}'@'{host}';"
         text = create + '\n' + grant
         if hasattr(self, 'sql_preview'):
             self.sql_preview.setPlainText(text)
         return text
 
     def execute(self):
-        statements = [s for s in self.generate_sql().splitlines() if s.strip()]
+        text = self.generate_sql()
+        if not text:
+            self.last_result = {'ok': False, 'results': []}
+            return
+        statements = [s for s in text.splitlines() if s.strip()]
         results = []
         for sql in statements:
             try:

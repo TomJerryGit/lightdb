@@ -693,6 +693,43 @@ def test_toast_is_non_modal():
         window.close()
 
 
+def test_information_schema_table_opens_as_query():
+    _app()
+    from lightdb_studio.ui.main_window import MainWindow
+
+    sql = MainWindow._information_schema_sql('COLUMNS')
+    assert sql == 'SELECT * FROM information_schema.`COLUMNS` LIMIT 200'
+
+
+def test_user_management_sql_validates_password_and_grant_scope():
+    _app()
+    from lightdb_studio.ui.main_window import UserManagementDialog
+
+    class _FakeConn:
+        def query(self, _sql):
+            raise RuntimeError('mysql.user 不存在')
+
+    dialog = UserManagementDialog(_FakeConn())
+    try:
+        dialog.name_edit.setText('app_user')
+        dialog.host_edit.setText('localhost')
+        dialog.pwd_edit.setText('abc')
+        assert dialog.generate_sql() == ''
+        assert '6' in dialog.result_label.text()
+
+        dialog.pwd_edit.setText('secret1')
+        dialog.db_edit.setText('')
+        sql = dialog.generate_sql()
+        assert 'GRANT SELECT ON * TO' in sql
+        assert '*.*' not in sql
+
+        dialog.db_edit.setText('default')
+        sql = dialog.generate_sql()
+        assert 'GRANT SELECT ON `default`.* TO' in sql
+    finally:
+        dialog.close()
+
+
 def test_object_tree_column_and_index_icons():
     _app()
     from lightdb_studio.ui.object_tree import (

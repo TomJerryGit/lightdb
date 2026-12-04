@@ -165,6 +165,11 @@
   连接，不阻塞 GUI）；复制/导出成功改用右下角 toast，不再弹模态框；
   新增 `scripts/check_theme_hardcodes.py`，并清理数据编辑器、AI SQL、
   图表、血缘/ER、环境栏等主要面板的深色硬编码（严格模式 0 处）。
+- **information_schema 与用户管理修复**：双击 `information_schema.COLUMNS/
+  SCHEMATA/TABLES` 不再走 `SHOW COLUMNS` 报 1146，改为打开
+  `SELECT * FROM information_schema.\`表\` LIMIT 200` 查询页；用户管理
+  校验密码至少 6 位（避免 1819），`GRANT` 默认生成 `ON *`（不再生成
+  引擎不支持的 `*.*`），空库时也给出正确 SQL。
 - **CI 门禁**：增加用例数下限（1900）与 skip 比例上限（8%），取消 pytest 原始
   退出码放行；Qt 不可用导致 GUI 文件未收集时直接失败（`0e22ace`）。
 - **发布**：`v4.0.1` 打 tag、发布说明写入产物 SHA256、清理旧安装包（`5eb67b6`）。
