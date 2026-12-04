@@ -830,6 +830,14 @@ def test_main_window_ctrl_k_and_category_page(tmp_path, monkeypatch):
     window.do_startup_restore = lambda: None
     try:
         assert window._command_palette_action.shortcut().toString() == 'Ctrl+K'
+        assert window._menu_focus_action.shortcut().toString() == 'F10'
+        window._ensure_toolbar()
+        assert window._fallback_menu_btn is not None
+        menu = window._fallback_menu_btn.menu()
+        window._fill_fallback_menu(menu)
+        titles = [a.text() for a in menu.actions()]
+        assert any('文件' in title for title in titles)
+        assert any('工具' in title for title in titles)
         window._select_navicat_category('报表')
         page = window.tabs.currentWidget()
         assert page is not None

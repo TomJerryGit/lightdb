@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QMainWindow, QDockWidget, QTabWidget, QWidget, QVBoxLayout,
     QHBoxLayout, QToolBar, QStatusBar, QMessageBox, QFileDialog,
     QSplitter, QLabel, QInputDialog, QDialog, QLineEdit, QMenu, QStyle,
+    QToolButton,
 )
 from PySide6.QtCore import Qt, QSize, QTimer, QThreadPool, QObject, Signal
 from PySide6.QtGui import QAction, QKeySequence, QTextCursor
@@ -899,6 +900,15 @@ class MainWindow(QMainWindow):
         a.triggered.connect(self._show_about)
         m_help.addAction(a)
 
+        # 菜单栏输入异常时的兜底：显式关闭原生菜单栏、允许 F10 聚焦，
+        # 另在工具栏提供「☰ 菜单」入口（见 _build_toolbar）。
+        mb.setNativeMenuBar(False)
+        mb.setFocusPolicy(Qt.StrongFocus)
+        self._menu_focus_action = QAction("聚焦菜单栏", self)
+        self._menu_focus_action.setShortcut(QKeySequence("F10"))
+        self._menu_focus_action.triggered.connect(mb.setFocus)
+        self.addAction(self._menu_focus_action)
+
         self._decorate_menu_icons()
 
     def _decorate_menu_icons(self):
@@ -1054,6 +1064,16 @@ class MainWindow(QMainWindow):
         tb.setAccessibleName(i18n.t('a11y.toolbar'))
         if getattr(self, 'env_bar', None) is not None:
             self._env_action = tb.addWidget(self.env_bar)
+        menu_btn = QToolButton(self)
+        menu_btn.setText('☰ 菜单')
+        menu_btn.setToolTip('备用主菜单（菜单栏点不到时使用）')
+        menu_btn.setPopupMode(QToolButton.InstantPopup)
+        menu = QMenu(menu_btn)
+        menu.aboutToShow.connect(
+            lambda m=menu: self._fill_fallback_menu(m))
+        menu_btn.setMenu(menu)
+        tb.addWidget(menu_btn)
+        self._fallback_menu_btn = menu_btn
         self._ribbon = tb
         self._select_navicat_category(
             getattr(self, '_active_category', '连接'))
@@ -3725,10 +3745,49 @@ class MainWindow(QMainWindow):
             self._shown_once = True
             QTimer.singleShot(0, self._activate_startup_window)
 
+    def _fill_fallback_menu(self, menu):
+        menu.clear()
+        for top in self.menuBar().actions():
+            source = top.menu()
+            if source is None:
+                continue
+            child = menu.addMenu(top.text().replace('&', ''))
+            self._copy_menu_actions(source, child)
+        if menu.isEmpty():
+            menu.addAction('（菜单尚未建立）').setEnabled(False)
+
+    def _copy_menu_actions(self, source, target):
+        for action in source.actions():
+            if action.isSeparator():
+                target.addSeparator()
+                continue
+            if action.menu() is not None:
+                submenu = target.addMenu(action.text().replace('&', ''))
+                self._copy_menu_actions(action.menu(), submenu)
+                continue
+            clone = target.addAction(
+                action.icon(), action.text().replace('&', ''))
+            clone.setEnabled(action.isEnabled())
+            clone.triggered.connect(action.trigger)
+
     def _activate_startup_window(self):
         try:
             self.raise_()
             self.activateWindow()
+            handle = self.windowHandle()
+            if handle is not None:
+                handle.requestActivate()
+            QTimer.singleShot(350, self._retry_activate_window)
+        except Exception:
+            pass
+
+    def _retry_activate_window(self):
+        try:
+            if self.isVisible() and not self.isActiveWindow():
+                self.activateWindow()
+                handle = self.windowHandle()
+                if handle is not None:
+                    handle.requestActivate()
         except Exception:
             pass
 
