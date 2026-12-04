@@ -313,6 +313,7 @@ def test_user_management_unsupported_explicit(home):
         assert '引擎暂不支持列出用户' in dlg.engine_status.text()
         assert dlg.user_list.toPlainText() == ''
         assert dlg.users == []
+        dlg.pwd_edit.setText('secret1')   # 引擎密码策略要求 ≥6 位
         sql = dlg.generate_sql()
         assert 'CREATE USER' in sql and 'GRANT' in sql
     finally:
@@ -327,6 +328,7 @@ def test_user_management_lists_and_executes(home):
         assert dlg.users == [('root', 'localhost'), ('app', '127.0.0.1')]
         dlg.name_edit.setText('newu')
         dlg.db_edit.setText('appdb')
+        dlg.pwd_edit.setText('secret1')
         sql = dlg.generate_sql()
         assert "CREATE USER 'newu'@'localhost'" in sql
         assert 'GRANT' in sql and '`appdb`' in sql
@@ -341,6 +343,7 @@ def test_user_management_execute_error_explicit(home):
     conn = UserConn(list_ok=True, exec_error=True)
     dlg = UserManagementDialog(conn)
     try:
+        dlg.pwd_edit.setText('secret1')
         result = dlg.execute()
         assert result['ok'] is False
         assert any('Access denied' in r['error'] for r in result['results'])

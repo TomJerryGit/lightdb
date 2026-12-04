@@ -69,6 +69,7 @@ from .error_prompts import (show_connection_error,
                             show_connection_error_nonblocking)
 from .object_tree import ObjectTree
 from .perf import timed
+from .action_registry import ActionRegistry
 from .sql_editor import SQLEditor
 from .result_table import ResultTable, parse_error_fields
 from .workers import QueryWorker
@@ -261,6 +262,8 @@ class MainWindow(QMainWindow):
         self._setup_accessibility()
         self._apply_settings()
         self._apply_shortcut_settings()
+        self._restore_window_state()
+        self._setup_tray()
 
         # 启动后台服务
         self.scheduler.start()
@@ -619,6 +622,7 @@ class MainWindow(QMainWindow):
         a.triggered.connect(
             lambda: self._close_tab(self.tabs.currentIndex()))
         m_edit.addAction(a)
+        self._close_tab_action = a
 
         a = QAction("格式化 SQL", self)
         a.setShortcut(QKeySequence("Ctrl+Shift+F"))
@@ -643,6 +647,13 @@ class MainWindow(QMainWindow):
         a.triggered.connect(
             lambda: self.tree_dock.setVisible(not self.tree_dock.isVisible()))
         m_view.addAction(a)
+        self._always_on_top_action = QAction("窗口置顶", self)
+        self._always_on_top_action.setCheckable(True)
+        self._always_on_top_action.setChecked(
+            bool(getattr(self, '_always_on_top', False)))
+        self._always_on_top_action.toggled.connect(
+            self._toggle_always_on_top)
+        m_view.addAction(self._always_on_top_action)
         m_theme = m_view.addMenu("主题")
         for theme_id, label in (
                 ('dark', '深色 (Dark)'),
@@ -720,7 +731,7 @@ class MainWindow(QMainWindow):
         m_table.addAction(a)
 
         # ---------- 工具 ----------
-        m_tools = mb.addMenu("工具(&T)")
+        m_tools = mb.addMenu("工具(&O)")
 
         a = QAction("刷新对象浏览器", self)
         a.setShortcut(QKeySequence("F9"))
@@ -732,7 +743,7 @@ class MainWindow(QMainWindow):
         m_tools.addAction(a)
 
         a = QAction("显示/隐藏工具面板", self)
-        a.setShortcut(QKeySequence("Ctrl+H"))
+        a.setShortcut(QKeySequence("Ctrl+Shift+H"))
         a.triggered.connect(self._toggle_right_dock)
         m_tools.addAction(a)
 
@@ -871,18 +882,12 @@ class MainWindow(QMainWindow):
         a.setShortcut(QKeySequence("Ctrl+Shift+N"))
         a.triggered.connect(self._new_window)
         m_tools.addAction(a)
+        self._new_window_action = a
 
         # ---------- 窗口（N1：菜单结构 文件/编辑/视图/查询/工具/窗口/帮助） ----------
         m_window = mb.addMenu("窗口(&W)")
-        a = QAction("新建窗口", self)
-        a.setShortcut(QKeySequence("Ctrl+Shift+N"))
-        a.triggered.connect(self._new_window)
-        m_window.addAction(a)
-        a = QAction("关闭当前标签", self)
-        a.setShortcut(QKeySequence("Ctrl+W"))
-        a.triggered.connect(
-            lambda: self._close_tab(self.tabs.currentIndex()))
-        m_window.addAction(a)
+        m_window.addAction(self._new_window_action)
+        m_window.addAction(self._close_tab_action)
         a = QAction("关闭窗口", self)
         a.triggered.connect(self.close)
         m_window.addAction(a)
@@ -908,6 +913,22 @@ class MainWindow(QMainWindow):
         self._menu_focus_action.setShortcut(QKeySequence("F10"))
         self._menu_focus_action.triggered.connect(mb.setFocus)
         self.addAction(self._menu_focus_action)
+
+        self._reorganize_tools_menu(m_tools)
+        self._tools_menu = m_tools
+        self._action_registry = ActionRegistry.from_window(self)
+        self._action_audit = self._action_registry.audit()
+        self._action_audit.duplicate_mnemonics = \
+            ActionRegistry.audit_menu_bar(mb)
+        if self._action_audit.duplicate_shortcuts:
+            import logging
+            logging.getLogger('lightdb_studio.actions').warning(
+                '重复快捷键: %s', self._action_audit.duplicate_shortcuts)
+        if self._action_audit.duplicate_mnemonics:
+            import logging
+            logging.getLogger('lightdb_studio.actions').warning(
+                '重复菜单助记符: %s',
+                self._action_audit.duplicate_mnemonics)
 
         self._decorate_menu_icons()
 
@@ -3741,9 +3762,149 @@ class MainWindow(QMainWindow):
 
     def showEvent(self, event):
         super().showEvent(event)
+        self.ensure_on_screen()
+        if self.isMinimized():
+            QTimer.singleShot(0, self.showNormal)
         if not getattr(self, '_shown_once', False):
             self._shown_once = True
             QTimer.singleShot(0, self._activate_startup_window)
+
+    def ensure_on_screen(self):
+        """窗口若在屏幕外/过大，夹回当前屏幕可用区域。"""
+        try:
+            from PySide6.QtWidgets import QApplication
+            screen = QApplication.screenAt(self.frameGeometry().center())
+            if screen is None:
+                screen = QApplication.primaryScreen()
+            if screen is None:
+                return
+            avail = screen.availableGeometry()
+            width = min(max(520, self.width()), max(520, avail.width() - 40))
+            height = min(max(360, self.height()),
+                         max(360, avail.height() - 40))
+            if width != self.width() or height != self.height():
+                self.resize(width, height)
+            frame = self.frameGeometry()
+            x = min(max(frame.left(), avail.left()),
+                    avail.right() - frame.width() + 1)
+            y = min(max(frame.top(), avail.top()),
+                    avail.bottom() - frame.height() + 1)
+            if x != frame.left() or y != frame.top():
+                self.move(x, y)
+        except Exception:
+            pass
+
+    def _restore_window_state(self):
+        try:
+            from .layout_store import load_window_state
+            state = load_window_state(self)
+            self._always_on_top = bool(state.get('always_on_top'))
+            if self._always_on_top:
+                self.setWindowFlag(Qt.WindowStaysOnTopHint, True)
+            if state.get('maximized'):
+                self.setWindowState(self.windowState() | Qt.WindowMaximized)
+            action = getattr(self, '_always_on_top_action', None)
+            if action is not None:
+                action.blockSignals(True)
+                action.setChecked(self._always_on_top)
+                action.blockSignals(False)
+            self.ensure_on_screen()
+        except Exception:
+            self._always_on_top = False
+
+    def _toggle_always_on_top(self, checked):
+        self._always_on_top = bool(checked)
+        try:
+            self.setWindowFlag(Qt.WindowStaysOnTopHint, bool(checked))
+            self.show()
+            self.ensure_on_screen()
+        except Exception:
+            pass
+        try:
+            from .layout_store import save_window_flag
+            save_window_flag('main_window', 'always_on_top', bool(checked))
+        except Exception:
+            pass
+
+    def _show_from_tray(self):
+        self.force_show()
+
+    def force_show(self):
+        """强制恢复/置前窗口（Win32 ShowWindow，绕过继承的 SW_SHOWMINNOACTIVE）。"""
+        try:
+            self.showNormal()
+            self.ensure_on_screen()
+            self.raise_()
+            self.activateWindow()
+            handle = self.windowHandle()
+            if handle is not None:
+                handle.requestActivate()
+            try:
+                import ctypes
+                hwnd = int(self.winId())
+                ctypes.windll.user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+                ctypes.windll.user32.SetForegroundWindow(hwnd)
+            except Exception:
+                pass
+        except Exception:
+            pass
+
+    def _setup_tray(self):
+        try:
+            from PySide6.QtWidgets import QSystemTrayIcon, QMenu
+            if not QSystemTrayIcon.isSystemTrayAvailable():
+                return
+            icon = self.windowIcon()
+            if icon is None or icon.isNull():
+                icon = self.style().standardIcon(QStyle.SP_ComputerIcon)
+            tray = QSystemTrayIcon(icon, self)
+            tray.setToolTip('LightDB Studio')
+            menu = QMenu(self)
+            show_action = menu.addAction('显示主窗口')
+            show_action.triggered.connect(self._show_from_tray)
+            menu.addSeparator()
+            quit_action = menu.addAction('退出')
+            quit_action.triggered.connect(self.close)
+            tray.setContextMenu(menu)
+            tray.activated.connect(
+                lambda reason: self._show_from_tray()
+                if reason == QSystemTrayIcon.DoubleClick else None)
+            tray.show()
+            self._tray_icon = tray
+        except Exception:
+            self._tray_icon = None
+
+    def _reorganize_tools_menu(self, tools):
+        """把 27 项平铺的工具菜单按领域分组（保留原 QAction/快捷键）。"""
+        actions = [a for a in tools.actions() if not a.isSeparator()]
+        for action in list(tools.actions()):
+            tools.removeAction(action)
+        names = ('数据工具', '运维', '数据治理', 'AI 与协作', '系统')
+        groups = {name: QMenu(name, self) for name in names}
+        for action in actions:
+            text = action.text() or ''
+            if any(k in text for k in (
+                    'AI', 'SQL 助手', 'SQL 示例库', '协作', '团队',
+                    '云同步', '插件')):
+                group = 'AI 与协作'
+            elif any(k in text for k in (
+                    '质量', '健康', '告警', '脱敏', '血缘', '资产',
+                    '地图', '审计', '审查')):
+                group = '数据治理'
+            elif any(k in text for k in (
+                    '备份', '快照', '生产面板', '性能监控', '任务调度',
+                    '报表管理', '迁移')):
+                group = '运维'
+            elif any(k in text for k in (
+                    '设置', '用户管理', '自定义工具栏', '显示/隐藏工具面板',
+                    '刷新对象浏览器', '新建窗口')):
+                group = '系统'
+            else:
+                group = '数据工具'
+            groups[group].addAction(action)
+        for name in names:
+            if not groups[name].isEmpty():
+                tools.addMenu(groups[name])
 
     def _fill_fallback_menu(self, menu):
         menu.clear()
@@ -3771,27 +3932,23 @@ class MainWindow(QMainWindow):
             clone.triggered.connect(action.trigger)
 
     def _activate_startup_window(self):
-        try:
-            self.raise_()
-            self.activateWindow()
-            handle = self.windowHandle()
-            if handle is not None:
-                handle.requestActivate()
-            QTimer.singleShot(350, self._retry_activate_window)
-        except Exception:
-            pass
+        self.force_show()
 
     def _retry_activate_window(self):
-        try:
-            if self.isVisible() and not self.isActiveWindow():
-                self.activateWindow()
-                handle = self.windowHandle()
-                if handle is not None:
-                    handle.requestActivate()
-        except Exception:
-            pass
+        self.force_show()
 
     def closeEvent(self, event):
+        try:
+            from .layout_store import save_window_state
+            save_window_state(self)
+        except Exception:
+            pass
+        tray = getattr(self, '_tray_icon', None)
+        if tray is not None:
+            try:
+                tray.hide()
+            except Exception:
+                pass
         self._save_session()
         # task-75：先关闭子窗口（子窗口独立但主窗口关闭时不留下不可达窗口）
         for win in list(getattr(self, '_extra_windows', [])):

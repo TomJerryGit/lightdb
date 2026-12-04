@@ -106,6 +106,55 @@ def run(argv=None) -> int:
     font = QFont("Microsoft YaHei", 9)
     app.setFont(font)
 
+    # 单实例：第二次启动只激活已有窗口，避免出现多个主窗口/后台残留。
+    _instance_server = None
+    _window_ref = [None]
+    _pending_activate = [False]
+
+    def _activate_instance():
+        win = _window_ref[0]
+        if win is None:
+            _pending_activate[0] = True
+            return
+        try:
+            win.force_show()
+        except Exception:
+            pass
+
+    if not smoke:
+        try:
+            from PySide6.QtNetwork import QTcpServer, QTcpSocket, QHostAddress
+            port = 45987
+            probe = QTcpSocket()
+            probe.connectToHost('127.0.0.1', port)
+            if probe.waitForConnected(350):
+                probe.write(b'LIGHTDB_SHOW')
+                probe.flush()
+                probe.waitForBytesWritten(300)
+                _mark('已有 LightDB 实例，已请求激活后退出')
+                return 0
+            server = QTcpServer()
+            if server.listen(QHostAddress('127.0.0.1'), port):
+                _instance_server = server
+
+                def _on_new_instance():
+                    while server.hasPendingConnections():
+                        socket = server.nextPendingConnection()
+                        try:
+                            socket.readAll()
+                            socket.disconnectFromHost()
+                        except Exception:
+                            pass
+                        _activate_instance()
+
+                server.newConnection.connect(_on_new_instance)
+            else:
+                print('[app] 单实例端口被占用（继续多实例模式）',
+                      file=sys.stderr)
+        except Exception as exc:                      # noqa: BLE001
+            print(f'[app] 单实例初始化失败（继续启动）: {exc}',
+                  file=sys.stderr)
+
     # 加载配置 + 应用主题
     config = AppConfig()
     _mark('AppConfig 加载完成（含 ~/.lightdb_studio 读写）')
@@ -118,8 +167,34 @@ def run(argv=None) -> int:
     window = MainWindow(config)
     _mark('MainWindow 构造完成（30+ 管理器 / 插件扫描）')
 
+    _window_ref[0] = window
+    if _pending_activate[0]:
+        _activate_instance()
+
     window.show()
     _mark('window.show() 返回')
+    # 从后台服务/快捷方式启动时，Windows 可能继承 SW_SHOWMINNOACTIVE，
+    # 导致 Qt 首窗口直接最小化到 -25600；显式恢复并夹回屏幕。
+    if not smoke:
+        try:
+            if window.isMinimized():
+                window.showNormal()
+                _mark('窗口以最小化状态启动，已恢复')
+            window.ensure_on_screen()
+
+            def _ensure_window_visible():
+                try:
+                    window.force_show()
+                except Exception:
+                    pass
+
+            # Windows 可能在 show() 返回后才应用继承的 SW_SHOWMINNOACTIVE，
+            # 多补几次 SW_RESTORE，避免首帧又变成 -25600 的最小化窗口。
+            QTimer.singleShot(0, _ensure_window_visible)
+            QTimer.singleShot(600, _ensure_window_visible)
+            QTimer.singleShot(1500, _ensure_window_visible)
+        except Exception:
+            pass
 
     if smoke:
         # 打包产物验证：不弹首启引导、不主动拨号，窗口构造成功即 800ms 后退出

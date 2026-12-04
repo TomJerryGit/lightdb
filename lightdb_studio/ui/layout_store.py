@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """task-88：Studio 面板分栏比例持久化（轻量 JSON，不碰 config schema）。"""
+import base64
 import json
 import os
 from pathlib import Path
@@ -68,3 +69,60 @@ def connect_splitter_persistence(key: str, splitter):
     except Exception:
         pass
     return _save
+
+
+def save_window_state(window, key: str = 'main_window') -> bool:
+    """保存主窗口几何和最大化/置顶状态（base64 存 QByteArray）。"""
+    try:
+        data = _load()
+        state = {
+            'geometry': base64.b64encode(
+                bytes(window.saveGeometry())).decode('ascii'),
+            'maximized': bool(window.isMaximized()),
+            'always_on_top': bool(
+                window.windowFlags() & 0x00040000),  # Qt.WindowStaysOnTopHint
+        }
+        data[str(key)] = state
+        p = layout_path()
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix('.tmp')
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2),
+                       encoding='utf-8')
+        tmp.replace(p)
+        return True
+    except Exception:
+        return False
+
+
+def load_window_state(window, key: str = 'main_window') -> dict:
+    """恢复窗口几何；返回状态 dict（maximized/always_on_top）。"""
+    state = _load().get(str(key))
+    if not isinstance(state, dict):
+        return {}
+    try:
+        raw = state.get('geometry')
+        if raw:
+            window.restoreGeometry(base64.b64decode(raw))
+    except Exception:
+        pass
+    return state
+
+
+def save_window_flag(key: str, name: str, value) -> bool:
+    try:
+        data = _load()
+        state = data.get(str(key))
+        if not isinstance(state, dict):
+            state = {}
+        state[str(name)] = bool(value)
+        data[str(key)] = state
+        p = layout_path()
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix('.tmp')
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2),
+                       encoding='utf-8')
+        tmp.replace(p)
+        return True
+    except Exception:
+        return False
+
