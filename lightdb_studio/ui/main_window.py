@@ -4,13 +4,15 @@ import re
 import sys
 import threading
 import time
+import json
+from pathlib import Path
 from PySide6.QtWidgets import (
     QMainWindow, QDockWidget, QTabWidget, QWidget, QVBoxLayout,
     QHBoxLayout, QToolBar, QStatusBar, QMessageBox, QFileDialog,
     QSplitter, QLabel, QInputDialog, QDialog, QLineEdit, QMenu, QStyle,
 )
 from PySide6.QtCore import Qt, QSize, QTimer, QThreadPool
-from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtGui import QAction, QKeySequence, QTextCursor
 
 # ---------- 核心管理器 ----------
 from .. import __version__ as _STUDIO_VERSION
@@ -95,6 +97,8 @@ from .data_map_view import DataMapView
 
 # ---------- DB ----------
 from ..config import ConnectionInfo
+
+SESSION_FILE = Path.home() / '.lightdb_studio' / 'session.json'
 from ..db.connection import DBConnection
 
 # 仅供性能对照测量：置 1 时回到"全部管理器立即创建 / 右侧面板立即创建 /
@@ -336,6 +340,7 @@ class MainWindow(QMainWindow):
             print('插件加载失败: %s' % e, file=sys.stderr)
         self._install_plugin_actions()
         self._auto_restore()
+        self._restore_session_tabs()
 
     def _install_plugin_actions(self):
         """P2-8：把已加载插件的菜单/工具栏 action 安装进主窗口。
@@ -3362,7 +3367,96 @@ class MainWindow(QMainWindow):
             "</ul>"
         )
 
+    def _save_session(self):
+        """保存查询页（SQL/光标/标题），仅在设置开启「恢复标签」时。"""
+        if not getattr(self.settings, 'restore_tabs', False):
+            return
+        tabs = []
+        for index in range(self.tabs.count()):
+            widget = self.tabs.widget(index)
+            if not isinstance(widget, QSplitter):
+                continue
+            editor = widget.widget(0)
+            if editor is None or not hasattr(editor, 'toPlainText'):
+                continue
+            sql = editor.toPlainText()
+            cursor = 0
+            try:
+                cursor = editor.textCursor().position()
+            except Exception:
+                pass
+            tabs.append({
+                'sql': sql,
+                'cursor': cursor,
+                'title': self.tabs.tabText(index),
+            })
+        payload = {
+            'tabs': tabs[:20],
+            'current': self.tabs.currentIndex(),
+        }
+        try:
+            SESSION_FILE.parent.mkdir(parents=True, exist_ok=True)
+            SESSION_FILE.write_text(
+                json.dumps(payload, ensure_ascii=False, indent=2),
+                encoding='utf-8')
+        except Exception:
+            pass
+
+    def _restore_session_tabs(self):
+        """启动期恢复上次的查询页（不自动执行，避免误触发写操作）。"""
+        if not getattr(self.settings, 'restore_tabs', False):
+            return 0
+        try:
+            data = json.loads(SESSION_FILE.read_text(encoding='utf-8'))
+        except Exception:
+            return 0
+        specs = data.get('tabs') if isinstance(data, dict) else None
+        if not isinstance(specs, list) or not specs:
+            return 0
+        # 移除启动时自动创建的空白查询页，只保留恢复内容
+        for index in range(self.tabs.count() - 1, -1, -1):
+            widget = self.tabs.widget(index)
+            if not isinstance(widget, QSplitter):
+                continue
+            editor = widget.widget(0)
+            if editor is not None and hasattr(editor, 'toPlainText') \
+                    and not editor.toPlainText().strip():
+                self.tabs.removeTab(index)
+                widget.deleteLater()
+        restored = 0
+        for spec in specs[:20]:
+            if not isinstance(spec, dict):
+                continue
+            sql = str(spec.get('sql') or '')
+            index = self._add_new_query_tab(auto_switch=False)
+            widget = self.tabs.widget(index)
+            editor = widget.widget(0) if isinstance(widget, QSplitter) else None
+            if editor is None:
+                continue
+            try:
+                editor.set_sql(sql)
+                position = max(0, min(int(spec.get('cursor') or 0), len(sql)))
+                cursor = editor.textCursor()
+                cursor.setPosition(position, QTextCursor.MoveAnchor)
+                editor.setTextCursor(cursor)
+            except Exception:
+                pass
+            title = str(spec.get('title') or '').strip()
+            if title and title not in ('查询', 'Query'):
+                self.tabs.setTabText(index, title)
+            restored += 1
+        if restored:
+            try:
+                current = int(data.get('current') or 0)
+                self.tabs.setCurrentIndex(
+                    max(0, min(current, self.tabs.count() - 1)))
+            except Exception:
+                pass
+            self._set_status(f'已恢复 {restored} 个查询页')
+        return restored
+
     def closeEvent(self, event):
+        self._save_session()
         # task-75：先关闭子窗口（子窗口独立但主窗口关闭时不留下不可达窗口）
         for win in list(getattr(self, '_extra_windows', [])):
             try:

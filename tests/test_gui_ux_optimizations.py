@@ -730,6 +730,46 @@ def test_user_management_sql_validates_password_and_grant_scope():
         dialog.close()
 
 
+def test_query_session_restore_roundtrip(tmp_path, monkeypatch):
+    _app()
+    import lightdb_studio.config as cfg_mod
+    import lightdb_studio.ui.main_window as mw
+
+    monkeypatch.setattr(cfg_mod, 'CONFIG_DIR', tmp_path / 'cfg')
+    monkeypatch.setattr(cfg_mod, 'CONFIG_FILE',
+                        tmp_path / 'cfg' / 'connections.json')
+    monkeypatch.setattr(cfg_mod, 'SETTINGS_FILE',
+                        tmp_path / 'cfg' / 'settings.json')
+    monkeypatch.setattr(mw, 'SESSION_FILE', tmp_path / 'session.json')
+    cfg = cfg_mod.AppConfig()
+    cfg.settings.auto_connect = False
+    cfg.settings.restore_tabs = True
+
+    first = mw.MainWindow(cfg)
+    first.do_startup_restore = lambda: None
+    try:
+        index = first._add_new_query_tab(auto_switch=False)
+        editor = first.tabs.widget(index).widget(0)
+        editor.set_sql('SELECT 42')
+        first.tabs.setTabText(index, '会话测试')
+        first._save_session()
+    finally:
+        first.close()
+
+    second = mw.MainWindow(cfg)
+    second.do_startup_restore = lambda: None
+    try:
+        assert second._restore_session_tabs() >= 1
+        texts = []
+        for index in range(second.tabs.count()):
+            widget = second.tabs.widget(index)
+            if widget is not None and widget.widget(0) is not None:
+                texts.append(widget.widget(0).toPlainText())
+        assert 'SELECT 42' in texts
+    finally:
+        second.close()
+
+
 def test_object_tree_column_and_index_icons():
     _app()
     from lightdb_studio.ui.object_tree import (
