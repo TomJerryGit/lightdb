@@ -102,3 +102,42 @@ def test_always_on_top_action_exists(window):
     action = getattr(window, '_always_on_top_action', None)
     assert action is not None
     assert action.isCheckable()
+
+
+def test_query_and_table_menu_entries(window):
+    query_menu = window.menuBar().actions()[3].menu()
+    query_texts = [a.text() for a in query_menu.actions()]
+    for expected in ('执行选中', '执行当前语句', '取消当前查询',
+                     '查询历史', 'SQL 片段'):
+        assert expected in query_texts, query_texts
+    table_menu = window.menuBar().actions()[4].menu()
+    table_texts = [a.text() for a in table_menu.actions()]
+    for expected in ('设计当前表...', '导入当前表...',
+                     '导出当前表...', '删除当前表...'):
+        assert expected in table_texts, table_texts
+    assert window._cancel_action.shortcut().toString() == 'Shift+F5'
+
+
+def test_category_page_has_manage_button(window):
+    window._select_navicat_category('报表')
+    page = window.tabs.currentWidget()
+    assert page is not None
+    assert page.manage_btn.text() == '打开管理…'
+    assert page.manage_btn.toolTip()
+
+
+def test_shortcut_help_lists_shortcuts():
+    _app()
+    from lightdb_studio.ui.shortcut_help import ShortcutHelpDialog
+    dialog = ShortcutHelpDialog({'run': 'F5'})
+    try:
+        from PySide6.QtWidgets import QTableWidget
+        table = dialog.findChild(QTableWidget)
+        assert table is not None
+        assert table.rowCount() >= 10
+        values = [table.item(row, 1).text()
+                  for row in range(table.rowCount())]
+        assert 'F5' in values
+    finally:
+        dialog.close()
+

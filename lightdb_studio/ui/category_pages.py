@@ -5,13 +5,14 @@
 """
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QLabel, QTableWidget, QTableWidgetItem,
-    QHeaderView, QAbstractItemView,
+    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QTableWidget,
+    QTableWidgetItem, QHeaderView, QAbstractItemView, QPushButton,
 )
 
 
 class CategoryListPage(QWidget):
     activated = Signal(str)
+    manage_requested = Signal()
 
     def __init__(self, category, parent=None):
         super().__init__(parent)
@@ -22,7 +23,14 @@ class CategoryListPage(QWidget):
         layout.setSpacing(8)
         self.title_label = QLabel(category)
         self.title_label.setStyleSheet('font-size: 16px; font-weight: 600;')
-        layout.addWidget(self.title_label)
+        header = QHBoxLayout()
+        header.addWidget(self.title_label)
+        header.addStretch()
+        self.manage_btn = QPushButton('打开管理…')
+        self.manage_btn.setToolTip(f'直接打开{category}管理对话框')
+        self.manage_btn.clicked.connect(self.manage_requested.emit)
+        header.addWidget(self.manage_btn)
+        layout.addLayout(header)
         self.hint_label = QLabel('')
         self.hint_label.setWordWrap(True)
         layout.addWidget(self.hint_label)

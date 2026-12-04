@@ -674,6 +674,16 @@ class MainWindow(QMainWindow):
         a.triggered.connect(self._exec_current)
         m_query.addAction(a)
 
+        a = QAction("执行选中", self)
+        a.setToolTip("执行编辑器中选中的 SQL（编辑器快捷键 Ctrl+Shift+Return）")
+        a.triggered.connect(self._exec_selection)
+        m_query.addAction(a)
+
+        a = QAction("执行当前语句", self)
+        a.setToolTip("按分号切分，执行光标所在语句（编辑器快捷键 Ctrl+Shift+E）")
+        a.triggered.connect(self._exec_statement)
+        m_query.addAction(a)
+
         a = QAction("EXPLAIN", self)
         a.setShortcut(QKeySequence("Ctrl+E"))
         a.triggered.connect(self._exec_explain)
@@ -685,6 +695,7 @@ class MainWindow(QMainWindow):
 
         self._cancel_action = QAction("取消当前查询", self)
         self._cancel_action.setToolTip("取消正在执行的后台查询（KILL 连接）")
+        self._cancel_action.setShortcut(QKeySequence("Shift+F5"))
         self._cancel_action.setEnabled(False)
         self._cancel_action.triggered.connect(lambda: self.cancel_running_query())
         m_query.addAction(self._cancel_action)
@@ -697,6 +708,15 @@ class MainWindow(QMainWindow):
 
         a = QAction("查询构建器...", self)
         a.triggered.connect(self._open_query_builder)
+        m_query.addAction(a)
+
+        a = QAction("查询历史", self)
+        a.triggered.connect(
+            lambda: self._show_right_panel(self.history_panel))
+        m_query.addAction(a)
+        a = QAction("SQL 片段", self)
+        a.triggered.connect(
+            lambda: self._show_right_panel(self.snippet_panel))
         m_query.addAction(a)
 
         a = QAction("数据图表...", self)
@@ -718,8 +738,20 @@ class MainWindow(QMainWindow):
         a.triggered.connect(self._new_table_designer)
         m_table.addAction(a)
 
+        a = QAction("设计当前表...", self)
+        a.triggered.connect(self._design_current_table)
+        m_table.addAction(a)
         a = QAction("编辑当前表数据", self)
         a.triggered.connect(self._edit_current_table)
+        m_table.addAction(a)
+        a = QAction("导入当前表...", self)
+        a.triggered.connect(self._import_current_table)
+        m_table.addAction(a)
+        a = QAction("导出当前表...", self)
+        a.triggered.connect(self._export_current_table)
+        m_table.addAction(a)
+        a = QAction("删除当前表...", self)
+        a.triggered.connect(self._delete_current_table)
         m_table.addAction(a)
 
         a = QAction("数据库对比...", self)
@@ -903,6 +935,9 @@ class MainWindow(QMainWindow):
 
         a = QAction("关于", self)
         a.triggered.connect(self._show_about)
+        m_help.addAction(a)
+        a = QAction("快捷键速查...", self)
+        a.triggered.connect(self._open_shortcut_help)
         m_help.addAction(a)
 
         # 菜单栏输入异常时的兜底：显式关闭原生菜单栏、允许 F10 聚焦，
@@ -1196,6 +1231,8 @@ class MainWindow(QMainWindow):
             page = CategoryListPage(group, self)
             page.activated.connect(
                 lambda key, g=group: self._open_category_item(g, key))
+            page.manage_requested.connect(
+                lambda g=group: self._open_category_item(g, '__manage__'))
             page.destroyed.connect(
                 lambda _obj=None, g=group: pages.pop(g, None))
             pages[group] = page
@@ -1781,6 +1818,42 @@ class MainWindow(QMainWindow):
             return w.table_name
         return None
 
+    def _selected_table_name(self):
+        table = self._current_table()
+        if table:
+            return table
+        item = self.object_tree.tree.currentItem()
+        while item is not None:
+            data = item.data(0, Qt.UserRole)
+            if data and data[0] == 'table':
+                return data[1]
+            item = item.parent()
+        return ''
+
+    def _export_current_table(self):
+        table = self._selected_table_name()
+        if not table:
+            self._set_status('请先打开表或在对象树中选择表')
+            return
+        self._export_table(table)
+
+    def _delete_current_table(self):
+        table = self._selected_table_name()
+        if not table:
+            QMessageBox.information(self, '提示', '请先在对象树中选择一个表')
+            return
+        self._delete_table_from_list(table)
+
+    def _show_right_panel(self, panel):
+        self.right_dock.setVisible(True)
+        self.right_tabs.setCurrentWidget(panel)
+
+    def _open_shortcut_help(self):
+        from .shortcut_help import ShortcutHelpDialog
+        dlg = ShortcutHelpDialog(
+            getattr(self.settings, 'shortcuts', {}) or {}, self)
+        dlg.exec()
+
     # ==================== 连接 ====================
 
     def _get_conn_by_name(self, name):
@@ -2216,6 +2289,30 @@ class MainWindow(QMainWindow):
         sql = editor.toPlainText().strip().rstrip(';')
         if sql:
             self._execute_sql_async(sql, editor, result)
+
+    def _exec_selection(self):
+        editor, result = self._current_widgets()
+        if editor is None:
+            return
+        sql = editor.textCursor().selectedText().replace(
+            '\u2029', '\n').strip()
+        if not sql:
+            self._set_status('未选中 SQL')
+            return
+        self._execute_sql_async(sql, editor, result)
+
+    def _exec_statement(self):
+        editor, result = self._current_widgets()
+        if editor is None:
+            return
+        try:
+            sql = editor.current_statement_text().strip()
+        except Exception:
+            sql = ''
+        if not sql:
+            self._set_status('当前光标处没有可执行语句')
+            return
+        self._execute_sql_async(sql, editor, result)
 
     def _exec_explain(self):
         editor, result = self._current_widgets()
@@ -2764,6 +2861,16 @@ class MainWindow(QMainWindow):
 
     def _design_current_table(self):
         """打开当前对象树选中表的设计器（AUTO_INCREMENT 回显/编辑）。"""
+        current = self._current_table()
+        if current:
+            conn = self._get_current_conn()
+            if conn is None:
+                QMessageBox.warning(self, '提示', '请先选择一个连接')
+                return None
+            dlg = TableDesigner(conn, self, table_name=current)
+            if dlg.exec() == TableDesigner.Accepted:
+                self.object_tree.refresh_all()
+            return dlg
         item = self.object_tree.tree.currentItem()
         meta = {}
         table = ''
@@ -2831,8 +2938,8 @@ class MainWindow(QMainWindow):
                     w.reload()
 
     def _import_current_table(self):
-        t = self._current_table()
-        if t is None:
+        t = self._current_table() or self._selected_table_name()
+        if not t:
             QMessageBox.information(self, "提示", "请先打开一个表")
             return
         self._import_csv(t)
