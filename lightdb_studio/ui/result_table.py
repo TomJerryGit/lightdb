@@ -555,6 +555,7 @@ class ResultTable(QWidget):
 
         # 表格
         self.table = QTableWidget()
+        self.table.setToolTip('双击单元格查看完整值；右键可复制/过滤/导出')
         self.table.setAlternatingRowColors(True)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.ExtendedSelection)
@@ -600,6 +601,7 @@ class ResultTable(QWidget):
         # G3：完整虚拟化视图（≥VIRTUAL_THRESHOLD 行时替代 QTableWidget）
         self.virtual_model = ResultTableModel(self)
         self.virtual_view = QTableView()
+        self.virtual_view.setToolTip('双击单元格查看完整值；右键可复制/过滤/导出')
         self.virtual_view.setModel(self.virtual_model)
         self.virtual_view.setAlternatingRowColors(True)
         self.virtual_view.setSelectionBehavior(QAbstractItemView.SelectRows)
@@ -1783,11 +1785,13 @@ class ResultTable(QWidget):
             value = '0x' + raw.hex()
         else:
             value = str(raw)
+        byte_len = len(value.encode('utf-8', 'replace'))
         return '\n'.join([
             f'列名: {self._column_name(col)}',
             f'行号: {row + 1} / {self.table.rowCount()}',
             '类型: 未知（查询结果未携带列类型信息）',
             f'长度: {len(value)} 字符',
+            f'UTF-8: {byte_len} 字节',
             '',
             '完整值:',
             value,
@@ -1809,14 +1813,41 @@ class ResultTable(QWidget):
         value_text = 'NULL' if value is None else str(value)
         copy_btn.clicked.connect(
             lambda: QApplication.clipboard().setText(value_text))
+        rowbar.addWidget(copy_btn)
+
+        sql_btn = QPushButton('复制 SQL 常量')
+        sql_btn.setToolTip('按当前结果表规则生成 SQL 字面量')
+        sql_btn.clicked.connect(
+            lambda: QApplication.clipboard().setText(
+                self._sql_literal(value)))
+        rowbar.addWidget(sql_btn)
+
+        json_btn = QPushButton('美化 JSON')
+        json_btn.setToolTip('仅当值是合法 JSON 时可用')
+        pretty = None
+        if isinstance(value, str):
+            try:
+                parsed = json.loads(value)
+                pretty = json.dumps(parsed, ensure_ascii=False, indent=2)
+            except Exception:
+                pretty = None
+        json_btn.setEnabled(pretty is not None)
+
+        def show_pretty():
+            if pretty is not None:
+                text.setPlainText(pretty)
+
+        json_btn.clicked.connect(show_pretty)
+        rowbar.addWidget(json_btn)
+        rowbar.addStretch()
         close_btn = QPushButton('关闭')
         close_btn.clicked.connect(dlg.accept)
-        rowbar.addWidget(copy_btn)
-        rowbar.addStretch()
         rowbar.addWidget(close_btn)
         layout.addLayout(rowbar)
         dlg.value_text = text
         dlg.copy_button = copy_btn
+        dlg.sql_button = sql_btn
+        dlg.json_button = json_btn
         self.last_detail_dialog = dlg
         return dlg
 

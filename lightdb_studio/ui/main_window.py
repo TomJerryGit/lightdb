@@ -386,6 +386,8 @@ class MainWindow(QMainWindow):
         # 左侧：对象浏览器
         self.object_tree = ObjectTree()
         self.object_tree.tree.setUniformRowHeights(True)
+        self.object_tree.tree.currentItemChanged.connect(
+            self._on_tree_current_changed)
         self.object_tree.new_connection_requested.connect(
             self._new_connection)
         self.object_tree.notified.connect(self._toast)
@@ -582,6 +584,11 @@ class MainWindow(QMainWindow):
         a.triggered.connect(self._import_connections)
         m_file.addAction(a)
 
+        self._recent_conn_menu = m_file.addMenu("最近连接")
+        self._recent_conn_menu.aboutToShow.connect(
+            lambda: self._fill_recent_connections_menu(
+                self._recent_conn_menu))
+
         a = QAction("新建查询", self)
         a.setShortcut(QKeySequence("Ctrl+N"))
         a.triggered.connect(lambda: self._add_new_query_tab(True))
@@ -765,6 +772,10 @@ class MainWindow(QMainWindow):
         a.triggered.connect(
             lambda: self._show_right_panel(self.snippet_panel))
         m_query.addAction(a)
+
+        self._recent_sql_menu = m_query.addMenu("最近 SQL")
+        self._recent_sql_menu.aboutToShow.connect(
+            lambda: self._fill_recent_sql_menu(self._recent_sql_menu))
 
         a = QAction("数据图表...", self)
         a.setShortcut(QKeySequence("Ctrl+G"))
@@ -1341,6 +1352,18 @@ class MainWindow(QMainWindow):
                         self._start_category_loader(group, page)
                 else:
                     self._start_category_loader(group, page)
+        elif group == '备份':
+            page.add_action_button(
+                '初始化基线…',
+                lambda: self._open_backup_center(initial_action='init'),
+                '选择 data 目录并创建一条新的备份链')
+            page.add_action_button(
+                '恢复…',
+                lambda: self._open_backup_center(initial_tab='restore'),
+                '打开恢复向导')
+            headers, rows, hint = self._category_rows(group)
+            page.set_content(group, headers, rows, hint)
+            page.loaded_at = time.monotonic()
         else:
             # 报表/备份/计划只读内存或本地目录，直接渲染，避免首点空页
             headers, rows, hint = self._category_rows(group)
@@ -1525,7 +1548,22 @@ class MainWindow(QMainWindow):
         elif group == '报表':
             self._open_reports()
         elif group == '备份':
-            self._open_backup_center()
+            chain_path = None
+            if _key not in ('', '__manage__'):
+                try:
+                    from .backup_center import list_chains, load_backup_root
+                    result = list_chains(load_backup_root())
+                    for chain in result.get('chains') or []:
+                        if chain.get('name') == _key:
+                            chain_path = chain.get('path')
+                            break
+                except Exception:
+                    chain_path = None
+            if chain_path:
+                self._open_backup_center(initial_tab='restore',
+                                         chain_path=chain_path)
+            else:
+                self._open_backup_center()
         elif group == '计划':
             self._open_scheduler()
         elif group == '模型':
@@ -2186,6 +2224,99 @@ class MainWindow(QMainWindow):
     def _current_connection_name(self):
         conn = self.object_tree.get_current_connection()
         return getattr(getattr(conn, 'config', None), 'name', '') if conn else ''
+
+    def _on_tree_current_changed(self, current, _previous):
+        if current is None:
+            return
+        data = current.data(0, Qt.UserRole)
+        if data and data[0] == 'conn':
+            self._remember_recent_connection(data[1])
+
+    def _remember_recent_connection(self, name):
+        if not name:
+            return
+        old = list(getattr(self.settings, 'recent_connections', []) or [])
+        recent = [name] + [n for n in old if n != name]
+        recent = recent[:10]
+        if recent == old:
+            return
+        self.settings.recent_connections = recent
+        try:
+            self.settings.save()
+        except Exception:
+            pass
+
+    def _fill_recent_connections_menu(self, menu):
+        menu.clear()
+        names = []
+        for name in (getattr(self.settings, 'recent_connections', []) or []):
+            if any(c.name == name for c in self.config.connections) \
+                    and name not in names:
+                names.append(name)
+        last = getattr(self.config, 'last_connection', '') or ''
+        if last and any(c.name == last for c in self.config.connections) \
+                and last not in names:
+            names.append(last)
+        if not names:
+            act = menu.addAction('（暂无最近连接）')
+            act.setEnabled(False)
+            return
+        for name in names[:10]:
+            act = menu.addAction(name)
+            act.triggered.connect(
+                lambda _checked=False, n=name:
+                self._connect_recent_connection(n))
+
+    def _fill_recent_sql_menu(self, menu):
+        menu.clear()
+        try:
+            entries = self.history.recent(10)
+        except Exception:
+            entries = []
+        if not entries:
+            act = menu.addAction('（暂无最近查询）')
+            act.setEnabled(False)
+            return
+        for entry in entries:
+            sql = str(entry.get('sql') or '')
+            text = ' '.join(sql.split())
+            if len(text) > 70:
+                text = text[:70] + '...'
+            act = menu.addAction(text)
+            act.setToolTip(sql)
+            act.triggered.connect(
+                lambda _checked=False, value=sql:
+                self._insert_history_sql(value))
+
+    def _connect_recent_connection(self, name):
+        info = next(
+            (c for c in self.config.connections if c.name == name), None)
+        if info is None:
+            self._set_status(f'最近连接不存在: {name}', error=True)
+            return
+        existing = self.object_tree.connections.get(name)
+        if existing is not None and existing.is_connected():
+            self.object_tree.select_connection(name)
+            self._remember_recent_connection(name)
+            self._on_tab_changed(self.tabs.currentIndex())
+            return
+        try:
+            conn = DBConnection(info)
+            conn.connect()
+        except Exception as exc:                      # noqa: BLE001
+            self._report_connection_failure(info, exc)
+            return
+        self.object_tree.add_connection(info, conn)
+        self.object_tree.select_connection(name)
+        self.config.last_connection = name
+        try:
+            self.config.save()
+        except Exception:
+            pass
+        self._remember_recent_connection(name)
+        self.status_label.setText(f'已连接: {name}')
+        self._on_tab_changed(self.tabs.currentIndex())
+        self._refresh_schema_cache_async(conn)
 
     def _edit_current_connection(self):
         name = self._current_connection_name()
@@ -3229,10 +3360,13 @@ class MainWindow(QMainWindow):
         dlg.exec()
         return dlg
 
-    def _open_backup_center(self):
+    def _open_backup_center(self, initial_tab=None, initial_action=None,
+                            chain_path=None):
         """task-90：增量备份链备份中心。"""
         from .backup_center import BackupCenterDialog
-        dlg = BackupCenterDialog(parent=self)
+        dlg = BackupCenterDialog(
+            parent=self, initial_tab=initial_tab,
+            initial_action=initial_action, chain_path=chain_path)
         dlg.exec()
         page = getattr(self, '_category_pages', {}).get('备份')
         if page is not None:

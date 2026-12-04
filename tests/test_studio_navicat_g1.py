@@ -192,6 +192,21 @@ def test_cell_detail_and_copy_menu(home):
     assert any('导出选中行' in t for t in cm_texts)
 
 
+def test_cell_detail_json_and_sql_buttons(home):
+    from lightdb_studio.ui.result_table import ResultTable
+    rt = ResultTable()
+    rt.show_result(['payload'], [['{"a": 1, "b": [2]}']], 1.0)
+    dlg = rt.build_cell_detail_dialog(0, 0)
+    try:
+        assert 'UTF-8:' in dlg.value_text.toPlainText()
+        assert dlg.json_button.isEnabled()
+        dlg.json_button.click()
+        assert '"a": 1' in dlg.value_text.toPlainText()
+        assert dlg.sql_button is not None
+    finally:
+        dlg.close()
+
+
 def test_column_statistics(home):
     rt = make_result()
     stats = rt.column_statistics(1)

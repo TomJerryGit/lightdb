@@ -188,6 +188,38 @@ def test_category_pages_keep_one_tab(window):
     assert window.tabs.currentWidget() is not None
 
 
+def test_recent_connections_and_sql_menus(window):
+    from lightdb_studio.config import ConnectionInfo
+    window.config.connections = [ConnectionInfo(
+        name='最近连接A', host='127.0.0.1', port=1)]
+    window.settings.recent_connections = ['最近连接A']
+    window._fill_recent_connections_menu(window._recent_conn_menu)
+    conn_texts = [a.text() for a in window._recent_conn_menu.actions()]
+    assert conn_texts == ['最近连接A']
+
+    window.history.add('SELECT 42', '最近连接A', True, 1.0)
+    window._fill_recent_sql_menu(window._recent_sql_menu)
+    sql_texts = [a.text() for a in window._recent_sql_menu.actions()]
+    assert any('SELECT 42' in text for text in sql_texts), sql_texts
+
+
+def test_remember_recent_connection_unique_and_ordered(window):
+    window._remember_recent_connection('A')
+    window._remember_recent_connection('B')
+    window._remember_recent_connection('A')
+    assert window.settings.recent_connections[:2] == ['A', 'B']
+    assert window.settings.recent_connections.count('A') == 1
+
+
+def test_backup_page_quick_actions(window):
+    window._select_navicat_category('备份')
+    page = window.tabs.currentWidget()
+    assert page is not None
+    assert '初始化基线…' in page._action_buttons
+    assert '恢复…' in page._action_buttons
+    assert page._action_buttons['初始化基线…'].isEnabled()
+
+
 def test_shortcut_help_lists_shortcuts():
     _app()
     from lightdb_studio.ui.shortcut_help import ShortcutHelpDialog

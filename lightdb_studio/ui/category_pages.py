@@ -24,16 +24,17 @@ class CategoryListPage(QWidget):
         layout.setSpacing(8)
         self.title_label = QLabel(category)
         self.title_label.setStyleSheet('font-size: 16px; font-weight: 600;')
-        header = QHBoxLayout()
-        header.addWidget(self.title_label)
-        header.addStretch()
+        self.header = QHBoxLayout()
+        self.header.addWidget(self.title_label)
+        self.header.addStretch()
         self.manage_btn = QPushButton(i18n.t('category.manage'))
         self.manage_btn.setToolTip(f'直接打开{category}管理对话框')
         self.manage_btn.setAccessibleName(
             f'{i18n.t("category.manage")} {category}')
         self.manage_btn.clicked.connect(self.manage_requested.emit)
-        header.addWidget(self.manage_btn)
-        layout.addLayout(header)
+        self.header.addWidget(self.manage_btn)
+        layout.addLayout(self.header)
+        self._action_buttons = {}
         self.hint_label = QLabel('')
         self.hint_label.setWordWrap(True)
         layout.addWidget(self.hint_label)
@@ -50,6 +51,18 @@ class CategoryListPage(QWidget):
     def set_loading(self, message='加载中…'):
         self.table.setRowCount(0)
         self.hint_label.setText(message)
+
+    def add_action_button(self, label, callback, tooltip=''):
+        if label in self._action_buttons:
+            return None
+        button = QPushButton(label)
+        if tooltip:
+            button.setToolTip(tooltip)
+        button.setAccessibleName(label)
+        button.clicked.connect(callback)
+        self.header.insertWidget(self.header.count() - 1, button)
+        self._action_buttons[label] = button
+        return button
 
     def set_content(self, title, headers, rows, hint=''):
         self.title_label.setText(title)

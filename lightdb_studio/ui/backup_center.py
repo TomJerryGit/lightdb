@@ -15,7 +15,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from PySide6.QtCore import QThread, Signal, Qt
+from PySide6.QtCore import QThread, Signal, Qt, QTimer
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QLineEdit,
     QTableWidget, QTableWidgetItem, QTabWidget, QWidget, QFileDialog,
@@ -340,7 +340,8 @@ class ChainWorker(QThread):
 
 
 class BackupCenterDialog(FitToScreenMixin, QDialog):
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, initial_tab=None, initial_action=None,
+                 chain_path=None):
         super().__init__(parent)
         self.setWindowTitle('备份中心：增量备份链')
         self.resize(1100, 760)
@@ -351,6 +352,14 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
         self._build_ui()
         self.root_edit.setText(load_backup_root())
         self.refresh_chains()
+        if initial_tab == 'restore':
+            self.tabs.setCurrentWidget(self.restore_tab)
+        if chain_path:
+            index = self.chain_combo.findData(str(chain_path))
+            if index >= 0:
+                self.chain_combo.setCurrentIndex(index)
+        if initial_action == 'init':
+            QTimer.singleShot(0, lambda: self._run_action('init'))
 
     def _build_ui(self):
         layout = QVBoxLayout(self)
