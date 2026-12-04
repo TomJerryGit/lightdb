@@ -220,6 +220,20 @@ def test_backup_page_quick_actions(window):
     assert page._action_buttons['初始化基线…'].isEnabled()
 
 
+def test_window_list_menu(window):
+    window._fill_window_list_menu(window._window_list_menu)
+    texts = [a.text() for a in window._window_list_menu.actions()]
+    assert any(text.startswith('标签:') for text in texts), texts
+
+
+def test_layout_preset_roundtrip(window):
+    assert window._save_layout_to_preset('测试布局') is True
+    window._fill_layout_menu(window._layout_restore_menu)
+    names = [a.text() for a in window._layout_restore_menu.actions()]
+    assert '测试布局' in names, names
+    assert window._restore_layout_preset('测试布局') is True
+
+
 def test_shortcut_help_lists_shortcuts():
     _app()
     from lightdb_studio.ui.shortcut_help import ShortcutHelpDialog

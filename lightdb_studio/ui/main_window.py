@@ -5,6 +5,7 @@ import sys
 import threading
 import time
 import json
+import base64
 from pathlib import Path
 from PySide6.QtWidgets import (
     QMainWindow, QDockWidget, QTabWidget, QWidget, QVBoxLayout,
@@ -404,6 +405,7 @@ class MainWindow(QMainWindow):
         self.object_tree.table_double_clicked.connect(self._open_data_editor)
 
         self.tree_dock = QDockWidget(i18n.t('tab.object_browser'), self)
+        self.tree_dock.setObjectName('treeDock')
         self.tree_dock.setWidget(self.object_tree)
         self.tree_dock.setFeatures(
             QDockWidget.DockWidgetMovable | QDockWidget.DockWidgetFloatable)
@@ -448,6 +450,7 @@ class MainWindow(QMainWindow):
             self.right_tabs.setCurrentIndex(0)
 
         self.right_dock = QDockWidget(i18n.t('tab.tools'), self)
+        self.right_dock.setObjectName('rightDock')
         self.right_dock.setWidget(self.right_tabs)
         self.right_dock.setFeatures(
             QDockWidget.DockWidgetMovable | QDockWidget.DockWidgetFloatable
@@ -720,6 +723,17 @@ class MainWindow(QMainWindow):
                 self._set_theme_from_menu(t))
             m_theme.addAction(act)
 
+        m_layout = m_view.addMenu("布局")
+        a = QAction("保存当前布局...", self)
+        a.triggered.connect(self._save_layout_preset)
+        m_layout.addAction(a)
+        self._layout_restore_menu = m_layout.addMenu("恢复布局")
+        self._layout_restore_menu.aboutToShow.connect(
+            lambda: self._fill_layout_menu(self._layout_restore_menu))
+        a = QAction("重置布局", self)
+        a.triggered.connect(self._reset_layout)
+        m_layout.addAction(a)
+
         # ---------- 查询 ----------
         m_query = mb.addMenu("查询(&Q)")
 
@@ -991,6 +1005,10 @@ class MainWindow(QMainWindow):
         a = QAction("关闭窗口", self)
         a.triggered.connect(self.close)
         m_window.addAction(a)
+        m_window.addSeparator()
+        self._window_list_menu = m_window.addMenu("窗口列表")
+        self._window_list_menu.aboutToShow.connect(
+            lambda: self._fill_window_list_menu(self._window_list_menu))
 
         # ---------- 帮助 ----------
         m_help = mb.addMenu("帮助(&H)")
@@ -3560,6 +3578,143 @@ class MainWindow(QMainWindow):
             return isValid(widget)
         except Exception:
             return widget is not None
+
+    def _fill_window_list_menu(self, menu):
+        menu.clear()
+        self._prune_extra_windows()
+        count = 0
+        for index in range(self.tabs.count()):
+            title = self.tabs.tabText(index).strip() or f'标签 {index + 1}'
+            act = menu.addAction(f'标签: {title}')
+            act.triggered.connect(
+                lambda _checked=False, idx=index:
+                self._activate_tab(idx))
+            count += 1
+        extra = [w for w in getattr(self, '_extra_windows', [])
+                 if w is not None and self._qt_alive(w)]
+        if extra:
+            menu.addSeparator()
+            for win in extra:
+                title = win.windowTitle().strip() or 'LightDB Studio'
+                act = menu.addAction(f'窗口: {title}')
+                act.triggered.connect(
+                    lambda _checked=False, w=win:
+                    self._activate_window(w))
+                count += 1
+        if count == 0:
+            act = menu.addAction('（无窗口）')
+            act.setEnabled(False)
+
+    def _activate_tab(self, index):
+        if not (0 <= index < self.tabs.count()):
+            return
+        self.showNormal()
+        self.ensure_on_screen()
+        self.tabs.setCurrentIndex(index)
+        self.raise_()
+        self.activateWindow()
+
+    def _activate_window(self, window):
+        try:
+            window.showNormal()
+            if hasattr(window, 'ensure_on_screen'):
+                window.ensure_on_screen()
+            window.raise_()
+            window.activateWindow()
+        except Exception:
+            self._prune_extra_windows()
+
+    def _capture_layout(self):
+        current = self.tabs.currentWidget()
+        splitter = None
+        if isinstance(current, QSplitter):
+            splitter = current
+        data = {
+            'geometry': base64.b64encode(
+                bytes(self.saveGeometry())).decode('ascii'),
+            'state': base64.b64encode(
+                bytes(self.saveState())).decode('ascii'),
+            'current_tab': self.tabs.currentIndex(),
+        }
+        if splitter is not None:
+            data['splitter'] = [int(x) for x in splitter.sizes()]
+        return data
+
+    def _save_layout_preset(self):
+        name, ok = QInputDialog.getText(self, '保存布局', '布局名称:')
+        name = name.strip()
+        if not ok or not name:
+            return False
+        saved = self._save_layout_to_preset(name)
+        if saved:
+            self._toast(f'布局已保存: {name}')
+        return saved
+
+    def _save_layout_to_preset(self, name):
+        try:
+            from .layout_store import save_layout_preset
+            return save_layout_preset(name, self._capture_layout())
+        except Exception:
+            return False
+
+    def _fill_layout_menu(self, menu):
+        menu.clear()
+        try:
+            from .layout_store import load_layout_presets
+            presets = load_layout_presets()
+        except Exception:
+            presets = {}
+        if not presets:
+            act = menu.addAction('（暂无保存的布局）')
+            act.setEnabled(False)
+            return
+        for name in sorted(presets):
+            act = menu.addAction(name)
+            act.triggered.connect(
+                lambda _checked=False, n=name:
+                self._restore_layout_preset(n))
+
+    def _restore_layout_preset(self, name):
+        try:
+            from .layout_store import load_layout_presets
+            preset = load_layout_presets().get(name)
+            if not isinstance(preset, dict):
+                return False
+            try:
+                self.restoreGeometry(
+                    base64.b64decode(preset.get('geometry', '')))
+            except Exception:
+                pass
+            try:
+                self.restoreState(base64.b64decode(preset.get('state', '')))
+            except Exception:
+                pass
+            self.ensure_on_screen()
+            index = int(preset.get('current_tab', 0) or 0)
+            if 0 <= index < self.tabs.count():
+                self.tabs.setCurrentIndex(index)
+            sizes = preset.get('splitter')
+            current = self.tabs.currentWidget()
+            if isinstance(current, QSplitter) and isinstance(sizes, list):
+                try:
+                    current.setSizes([int(x) for x in sizes])
+                except Exception:
+                    pass
+            self._toast(f'已恢复布局: {name}')
+            return True
+        except Exception:
+            return False
+
+    def _reset_layout(self):
+        self.showNormal()
+        self.resize(1480, 940)
+        try:
+            self.tree_dock.setVisible(True)
+            self.right_dock.setVisible(True)
+        except Exception:
+            pass
+        self.ensure_on_screen()
+        self._toast('已重置窗口布局')
 
     def _prune_extra_windows(self):
         """移除已销毁子窗口，避免多窗口列表泄漏（task-75）。"""

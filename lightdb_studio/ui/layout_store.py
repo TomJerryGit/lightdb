@@ -12,6 +12,53 @@ def layout_path() -> Path:
     return root / 'ui_layout.json'
 
 
+def preset_path() -> Path:
+    return layout_path().with_name('layout_presets.json')
+
+
+def load_layout_presets() -> dict:
+    try:
+        path = preset_path()
+        if not path.exists():
+            return {}
+        data = json.loads(path.read_text(encoding='utf-8'))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def save_layout_preset(name: str, data: dict) -> bool:
+    name = str(name or '').strip()
+    if not name or not isinstance(data, dict):
+        return False
+    try:
+        presets = load_layout_presets()
+        presets[name] = data
+        path = preset_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix('.tmp')
+        tmp.write_text(json.dumps(presets, ensure_ascii=False, indent=2),
+                       encoding='utf-8')
+        tmp.replace(path)
+        return True
+    except Exception:
+        return False
+
+
+def delete_layout_preset(name: str) -> bool:
+    try:
+        presets = load_layout_presets()
+        if name not in presets:
+            return False
+        del presets[name]
+        path = preset_path()
+        path.write_text(json.dumps(presets, ensure_ascii=False, indent=2),
+                        encoding='utf-8')
+        return True
+    except Exception:
+        return False
+
+
 def _load() -> dict:
     try:
         p = layout_path()
