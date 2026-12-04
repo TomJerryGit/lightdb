@@ -13,6 +13,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import QThread, Signal, Qt, QTimer
@@ -51,13 +52,62 @@ def save_backup_root(root):
     if not root:
         return False
     try:
+        data = {}
+        try:
+            data = json.loads(
+                BACKUP_SETTINGS_FILE.read_text(encoding='utf-8'))
+        except Exception:
+            data = {}
+        data['root'] = root
         BACKUP_SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
         BACKUP_SETTINGS_FILE.write_text(
-            json.dumps({'root': root}, ensure_ascii=False, indent=2),
+            json.dumps(data, ensure_ascii=False, indent=2),
             encoding='utf-8')
         return True
     except Exception:
         return False
+
+
+def load_backup_data_dir():
+    try:
+        data = json.loads(BACKUP_SETTINGS_FILE.read_text(encoding='utf-8'))
+        return str(data.get('data_dir') or '').strip()
+    except Exception:
+        return ''
+
+
+def save_backup_data_dir(data_dir):
+    data_dir = str(data_dir or '').strip()
+    if not data_dir:
+        return False
+    try:
+        data = {}
+        try:
+            data = json.loads(
+                BACKUP_SETTINGS_FILE.read_text(encoding='utf-8'))
+        except Exception:
+            data = {}
+        data['data_dir'] = data_dir
+        BACKUP_SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
+        BACKUP_SETTINGS_FILE.write_text(
+            json.dumps(data, ensure_ascii=False, indent=2),
+            encoding='utf-8')
+        return True
+    except Exception:
+        return False
+
+
+def next_chain_dir(root):
+    """在根目录下生成唯一链目录名（不创建）。"""
+    root = Path(root).expanduser()
+    root.mkdir(parents=True, exist_ok=True)
+    base = 'chain_' + datetime.now().strftime('%Y%m%d_%H%M%S')
+    candidate = root / base
+    suffix = 2
+    while candidate.exists():
+        candidate = root / f'{base}_{suffix}'
+        suffix += 1
+    return candidate
 
 
 def _sha256_file(path) -> str:
@@ -341,7 +391,7 @@ class ChainWorker(QThread):
 
 class BackupCenterDialog(FitToScreenMixin, QDialog):
     def __init__(self, parent=None, initial_tab=None, initial_action=None,
-                 chain_path=None):
+                 chain_path=None, quick_init=False):
         super().__init__(parent)
         self.setWindowTitle('备份中心：增量备份链')
         self.resize(1100, 760)
@@ -349,6 +399,7 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
         self.progress = None
         self.current_chain = None
         self.last_result = None
+        self.quick_init = bool(quick_init)
         self._build_ui()
         self.root_edit.setText(load_backup_root())
         self.refresh_chains()
@@ -359,7 +410,10 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
             if index >= 0:
                 self.chain_combo.setCurrentIndex(index)
         if initial_action == 'init':
-            QTimer.singleShot(0, lambda: self._run_action('init'))
+            if self.quick_init:
+                QTimer.singleShot(0, self._quick_init)
+            else:
+                QTimer.singleShot(0, lambda: self._run_action('init'))
 
     def _build_ui(self):
         layout = QVBoxLayout(self)
@@ -596,6 +650,26 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
         if result.get('action') == 'restore':
             self._show_verify(result)
         self.refresh_chains()
+
+    def _quick_init(self):
+        """快捷初始化：只选一次 data 目录，链目录自动建在根目录下。"""
+        start = load_backup_data_dir() or str(ROOT / 'data_demo')
+        data_dir = QFileDialog.getExistingDirectory(
+            self, '选择要备份的 data 目录', start)
+        if not data_dir:
+            return
+        save_backup_data_dir(data_dir)
+        root = self.root_edit.text().strip() or load_backup_root()
+        try:
+            chain_dir = next_chain_dir(root)
+        except Exception as exc:                      # noqa: BLE001
+            QMessageBox.critical(
+                self, '创建失败', f'无法创建链目录:\n{root}\n\n{exc}')
+            return
+        self.root_edit.setText(str(Path(root).expanduser()))
+        save_backup_root(str(Path(root).expanduser()))
+        self._start_worker('init', data_dir=data_dir,
+                           chain_dir=str(chain_dir))
 
     def _run_action(self, action):
         chain_dir = self.chain_combo.currentData()

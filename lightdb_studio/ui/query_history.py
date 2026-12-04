@@ -11,6 +11,7 @@ from datetime import datetime
 class QueryHistoryPanel(QWidget):
 
     sql_selected = Signal(str)
+    sql_execute_requested = Signal(str)
 
     def __init__(self, history, parent=None):
         super().__init__(parent)
@@ -46,6 +47,7 @@ class QueryHistoryPanel(QWidget):
         layout.addLayout(row)
 
         self.list_widget = QListWidget()
+        self.list_widget.setToolTip('双击执行 SQL；右键可插入/收藏/复制')
         self.list_widget.itemDoubleClicked.connect(self._on_double_click)
         self.list_widget.setContextMenuPolicy(Qt.CustomContextMenu)
         self.list_widget.customContextMenuRequested.connect(self._show_menu)
@@ -103,7 +105,7 @@ class QueryHistoryPanel(QWidget):
     def _on_double_click(self, item):
         sql = item.data(Qt.UserRole)
         if sql:
-            self.sql_selected.emit(sql)
+            self.sql_execute_requested.emit(sql)
 
     def _show_menu(self, pos):
         item = self.list_widget.itemAt(pos)
@@ -111,12 +113,15 @@ class QueryHistoryPanel(QWidget):
             return
         sql = item.data(Qt.UserRole)
         menu = QMenu(self)
+        act_exec = menu.addAction("执行 SQL")
         act_insert = menu.addAction("插入到编辑器")
         act_fav = menu.addAction("收藏")
         act_copy = menu.addAction("复制")
         action = menu.exec(self.list_widget.mapToGlobal(pos))
 
-        if action == act_insert:
+        if action == act_exec:
+            self.sql_execute_requested.emit(sql)
+        elif action == act_insert:
             self.sql_selected.emit(sql)
         elif action == act_fav:
             self.history.add_favorite(sql)

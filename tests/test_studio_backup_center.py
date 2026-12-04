@@ -91,6 +91,42 @@ def test_backup_root_persistence_and_create(home, tmp_path, monkeypatch):
         dialog.close()
 
 
+def test_quick_init_auto_chain_dir(home, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QFileDialog
+    from lightdb_studio.ui import backup_center as bc
+    monkeypatch.setattr(bc, 'BACKUP_SETTINGS_FILE',
+                        tmp_path / 'backup_settings.json')
+    root = tmp_path / 'chains'
+    monkeypatch.setattr(bc, 'load_backup_root', lambda: str(root))
+    data_dir = tmp_path / 'data'
+    data_dir.mkdir()
+    monkeypatch.setattr(
+        QFileDialog, 'getExistingDirectory',
+        staticmethod(lambda *args, **kwargs: str(data_dir)))
+    dialog = bc.BackupCenterDialog()
+    called = {}
+    dialog._start_worker = lambda action, **kwargs: called.update(
+        {'action': action, **kwargs})
+    try:
+        dialog._quick_init()
+        assert called['action'] == 'init'
+        assert called['data_dir'] == str(data_dir)
+        chain_dir = called['chain_dir']
+        assert str(root) in chain_dir
+        assert bc.load_backup_data_dir() == str(data_dir)
+    finally:
+        dialog.close()
+
+
+def test_next_chain_dir_unique(tmp_path):
+    from lightdb_studio.ui import backup_center as bc
+    first = bc.next_chain_dir(tmp_path)
+    first.mkdir()
+    second = bc.next_chain_dir(tmp_path)
+    assert first != second
+    assert second.parent == tmp_path
+
+
 def test_backup_root_menu_actions(tmp_path, monkeypatch):
     from PySide6.QtWidgets import QApplication
     if QApplication.instance() is None:

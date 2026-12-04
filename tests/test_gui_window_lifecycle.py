@@ -234,6 +234,24 @@ def test_layout_preset_roundtrip(window):
     assert window._restore_layout_preset('测试布局') is True
 
 
+def test_object_tree_batch_selection_and_menu(window):
+    from PySide6.QtWidgets import QTreeWidgetItem
+    from PySide6.QtCore import Qt
+    tree = window.object_tree
+    parent = QTreeWidgetItem(tree.tree)
+    first = tree._add_table_node(parent, 'c', 'd', 't1')
+    second = tree._add_table_node(parent, 'c', 'd', 't2')
+    tree.tree.setCurrentItem(first)
+    first.setSelected(True)
+    second.setSelected(True)
+    assert tree._batch_table_names(first) == ['t1', 't2']
+    menu, _handlers = tree.build_context_menu(first)
+    texts = [a.text() for a in menu.actions()]
+    assert any('批量删除 2 张表' in text for text in texts), texts
+    assert any('批量生成 SELECT' in text for text in texts), texts
+    assert tree.tree.selectionMode().name == 'ExtendedSelection'
+
+
 def test_shortcut_help_lists_shortcuts():
     _app()
     from lightdb_studio.ui.shortcut_help import ShortcutHelpDialog

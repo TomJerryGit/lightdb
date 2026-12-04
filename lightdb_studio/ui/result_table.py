@@ -2045,6 +2045,10 @@ class ResultTable(QWidget):
         act.triggered.connect(lambda: self._export_selected_ui('csv'))
         act = menu.addAction('导出选中行 XLSX…')
         act.triggered.connect(lambda: self._export_selected_ui('xlsx'))
+        act = menu.addAction('导出选中行 JSON…')
+        act.triggered.connect(lambda: self._export_selected_ui('json'))
+        act = menu.addAction('导出选中行 SQL INSERT…')
+        act.triggered.connect(lambda: self._export_selected_ui('sql_insert'))
         menu.addSeparator()
         act = menu.addAction('列可见性…')
         act.triggered.connect(self._open_column_visibility_dialog)
@@ -2066,14 +2070,16 @@ class ResultTable(QWidget):
         return [self._column_name(c) for c in cols], matrix
 
     def export_selected(self, filepath, fmt=None):
-        """仅导出选中行 CSV/XLSX（复用 chunked 导出，真实写文件）。"""
+        """仅导出选中行（CSV/XLSX/JSON/SQL INSERT）。"""
         columns, rows = self.selected_rows_data()
         if not rows:
             return {'ok': False, 'error': '未选择行', 'rows': 0,
                     'path': str(filepath) if filepath else ''}
         fmt = fmt or (str(filepath).rsplit('.', 1)[-1].lower()
                       if filepath and '.' in str(filepath) else 'csv')
-        if fmt not in ('csv', 'xlsx'):
+        aliases = {'sql': 'sql_insert', 'insert': 'sql_insert'}
+        fmt = aliases.get(fmt, fmt)
+        if fmt not in ('csv', 'xlsx', 'json', 'sql_insert'):
             return {'ok': False, 'error': f'不支持的导出格式: {fmt}',
                     'rows': 0}
         try:
@@ -2091,9 +2097,10 @@ class ResultTable(QWidget):
         if not rows:
             QMessageBox.information(self, '导出选中行', '未选择行')
             return {'ok': False, 'error': '未选择行'}
+        extension = {'sql_insert': 'sql', 'sql': 'sql'}.get(fmt, fmt)
         path, _ = QFileDialog.getSaveFileName(
-            self, '导出选中行', f'selection.{fmt}',
-            f'{fmt.upper()} (*.{fmt})')
+            self, '导出选中行', f'selection.{extension}',
+            f'{extension.upper()} (*.{extension})')
         if not path:
             return {'ok': False, 'error': '用户取消'}
         result = self.export_selected(path, fmt=fmt)

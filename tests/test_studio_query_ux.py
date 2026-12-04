@@ -146,6 +146,22 @@ def test_error_highlight_location_and_copy(home):
         rt.close()
 
 
+def test_history_double_click_executes(home):
+    from lightdb_studio.utils.history import QueryHistory
+    from lightdb_studio.ui.query_history import QueryHistoryPanel
+    h = QueryHistory()
+    h.clear()
+    h.add('SELECT 7', 'c')
+    panel = QueryHistoryPanel(h)
+    got = []
+    panel.sql_execute_requested.connect(got.append)
+    try:
+        panel._on_double_click(panel.list_widget.item(0))
+        assert got == ['SELECT 7']
+    finally:
+        panel.close()
+
+
 def test_history_search_filter(home):
     from lightdb_studio.utils.history import QueryHistory
     from lightdb_studio.ui.query_history import QueryHistoryPanel

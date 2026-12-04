@@ -192,6 +192,22 @@ def test_cell_detail_and_copy_menu(home):
     assert any('导出选中行' in t for t in cm_texts)
 
 
+def test_export_selected_json_and_sql(home, tmp_path):
+    rt = make_result()
+    rt.table.selectRow(0)
+    qapp().processEvents()
+    json_path = tmp_path / 'selected.json'
+    result = rt.export_selected(json_path, 'json')
+    assert result['ok'] is True, result
+    assert '"id": 1' in json_path.read_text(encoding='utf-8')
+    sql_path = tmp_path / 'selected.sql'
+    result = rt.export_selected(sql_path, 'sql_insert')
+    assert result['ok'] is True, result
+    sql_text = sql_path.read_text(encoding='utf-8')
+    assert 'INSERT INTO' in sql_text and '88.5' in sql_text
+    rt.close()
+
+
 def test_cell_detail_json_and_sql_buttons(home):
     from lightdb_studio.ui.result_table import ResultTable
     rt = ResultTable()

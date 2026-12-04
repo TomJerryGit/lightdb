@@ -422,6 +422,8 @@ class MainWindow(QMainWindow):
         # 这两个面板很小（历史 0.7ms / 片段 ~1ms）且首屏就在前台，直接建。
         self.history_panel = QueryHistoryPanel(self.history)
         self.history_panel.sql_selected.connect(self._insert_history_sql)
+        self.history_panel.sql_execute_requested.connect(
+            self._execute_history_sql)
         idx = self.right_tabs.addTab(self.history_panel, i18n.t('tab.history'))
         self._right_tab_title_keys[idx] = 'tab.history'
 
@@ -1373,8 +1375,9 @@ class MainWindow(QMainWindow):
         elif group == '备份':
             page.add_action_button(
                 '初始化基线…',
-                lambda: self._open_backup_center(initial_action='init'),
-                '选择 data 目录并创建一条新的备份链')
+                lambda: self._open_backup_center(
+                    initial_action='init', quick_init=True),
+                '只选一次 data 目录，链目录自动建在备份根目录下')
             page.add_action_button(
                 '恢复…',
                 lambda: self._open_backup_center(initial_tab='restore'),
@@ -2536,6 +2539,19 @@ class MainWindow(QMainWindow):
     def _insert_history_sql(self, sql):
         self._insert_sql_to_editor(sql)
 
+    def _execute_history_sql(self, sql):
+        editor, result = self._current_widgets()
+        if editor is None:
+            self._add_new_query_tab(auto_switch=True)
+            editor, result = self._current_widgets()
+        if editor is None:
+            return
+        try:
+            editor.set_sql(sql)
+        except Exception:
+            return
+        self._execute_sql_async(sql, editor, result)
+
     def _insert_sql_to_editor(self, sql):
         editor, _ = self._current_widgets()
         if editor is None:
@@ -3379,12 +3395,13 @@ class MainWindow(QMainWindow):
         return dlg
 
     def _open_backup_center(self, initial_tab=None, initial_action=None,
-                            chain_path=None):
+                            chain_path=None, quick_init=False):
         """task-90：增量备份链备份中心。"""
         from .backup_center import BackupCenterDialog
         dlg = BackupCenterDialog(
             parent=self, initial_tab=initial_tab,
-            initial_action=initial_action, chain_path=chain_path)
+            initial_action=initial_action, chain_path=chain_path,
+            quick_init=quick_init)
         dlg.exec()
         page = getattr(self, '_category_pages', {}).get('备份')
         if page is not None:

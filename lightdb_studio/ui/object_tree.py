@@ -257,6 +257,8 @@ class ObjectTree(QWidget):
         self.tree.setIconSize(QSize(16, 16))
         self.tree.setAnimated(True)
         self.tree.setExpandsOnDoubleClick(False)
+        self.tree.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.tree.setSelectionBehavior(QAbstractItemView.SelectRows)
         layout.addWidget(self.tree)
 
         # 隐藏的刷新用
@@ -907,6 +909,19 @@ class ObjectTree(QWidget):
             add("复制结构…", lambda: self._ui_copy_structure(item), 'copy')
             add("删除表", lambda: self._drop_table(item, name), 'delete')
             add("清空表", lambda: self._truncate_table(name), 'delete')
+            batch = self._batch_table_names(item)
+            if len(batch) > 1:
+                menu.addSeparator()
+                add(f"批量删除 {len(batch)} 张表…",
+                    lambda: self._drop_tables_batch(
+                        batch, conn_name, db_name), 'delete')
+                add(f"批量生成 SELECT（{len(batch)} 张表）",
+                    lambda: self.new_query_requested.emit(
+                        ';\n'.join(
+                            f"SELECT * FROM `{n}` LIMIT 200"
+                            for n in batch)), 'code')
+                add(f"复制 {len(batch)} 个表名",
+                    lambda: copy_text('\n'.join(batch)), 'copy')
         elif node_type == NODE_COLUMN:
             add("复制列名", lambda: copy_text(name), 'copy')
             add("查看列信息", lambda: self._show_column_info(item), 'eye')
@@ -982,6 +997,63 @@ class ObjectTree(QWidget):
         """刷新此表：强制丢弃缓存并重新加载列/索引/触发器。"""
         self._load_table_children(item, force=True)
         item.setExpanded(True)
+
+    def _batch_table_names(self, current_item):
+        """当前右键表所在库内的多选表名（去重，含当前项）。"""
+        current_meta = current_item.data(0, Qt.UserRole + 1) or {}
+        items = list(self.tree.selectedItems())
+        if current_item not in items:
+            items.append(current_item)
+        names = []
+        for item in items:
+            data = item.data(0, Qt.UserRole)
+            meta = item.data(0, Qt.UserRole + 1) or {}
+            if not data or data[0] != NODE_TABLE:
+                continue
+            if meta.get('conn') != current_meta.get('conn') \
+                    or meta.get('db') != current_meta.get('db'):
+                continue
+            if data[1] not in names:
+                names.append(data[1])
+        return names
+
+    def _drop_tables_batch(self, names, conn_name, db_name):
+        names = [str(n) for n in names or [] if n]
+        if not names:
+            return {'ok': False, 'error': '未选择表'}
+        ret = QMessageBox.question(
+            self, '批量删除',
+            f'确定删除 {len(names)} 张表？此操作不可恢复！\n\n'
+            + '\n'.join(names[:30]))
+        if ret != QMessageBox.Yes:
+            return {'ok': False, 'error': '用户取消', 'cancelled': True}
+        conn = self._conn_for_meta({'conn': conn_name, 'db': db_name})
+        if conn is None:
+            return {'ok': False, 'error': '未选择连接'}
+        errors = []
+        dropped = 0
+        for name in names:
+            try:
+                _n, err = conn.execute(f'DROP TABLE `{name}`')
+                if err:
+                    errors.append(f'{name}: {err}')
+                else:
+                    dropped += 1
+            except Exception as exc:                  # noqa: BLE001
+                errors.append(f'{name}: {exc}')
+        try:
+            if conn_name:
+                self._refresh_conn_root(conn_name)
+        except Exception:
+            pass
+        if errors:
+            QMessageBox.warning(
+                self, '批量删除结果',
+                f'成功 {dropped} 张，失败 {len(errors)} 张:\n'
+                + '\n'.join(errors[:20]))
+        else:
+            self.notified.emit(f'已批量删除 {dropped} 张表')
+        return {'ok': not errors, 'dropped': dropped, 'errors': errors}
 
     def _drop_table(self, item, name):
         ret = QMessageBox.question(
@@ -1173,13 +1245,13 @@ class ObjectTree(QWidget):
 
     def create_database(self, name, conn_name=None):
         """新建库；名称非法/执行失败显式返回错误，不假成功。"""
+        if not self._valid_ident(name):
+            return {'ok': False,
+                    'error': f'非法库名: {name!r}（仅字母/数字/下划线/$，字母开头）'}
         conn = self.connections.get(conn_name) if conn_name \
             else self.get_current_connection()
         if conn is None:
             return {'ok': False, 'error': '未选择连接'}
-        if not self._valid_ident(name):
-            return {'ok': False,
-                    'error': f'非法库名: {name!r}（仅字母/数字/下划线/$，字母开头）'}
         try:
             _n, err = conn.execute(f"CREATE DATABASE `{name}`")
         except Exception as exc:                      # noqa: BLE001
