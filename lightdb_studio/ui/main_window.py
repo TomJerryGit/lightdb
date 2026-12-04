@@ -619,6 +619,12 @@ class MainWindow(QMainWindow):
         a.triggered.connect(self._format_sql)
         m_edit.addAction(a)
 
+        self._command_palette_action = QAction("命令面板...", self)
+        self._command_palette_action.setShortcut(QKeySequence("Ctrl+K"))
+        self._command_palette_action.triggered.connect(
+            self._open_command_palette)
+        m_edit.addAction(self._command_palette_action)
+
         # ---------- 视图（N1：现有动作不丢，快捷切主题/面板） ----------
         m_view = mb.addMenu(i18n.t('menu.view'))
         a = QAction("显示/隐藏工具面板", self)
@@ -1062,6 +1068,8 @@ class MainWindow(QMainWindow):
             env_action.setVisible(group == '连接')
         if group == '表':
             self._show_table_list()
+        elif group in ('用户', '报表', '备份', '计划', '模型'):
+            self._show_category_page(group)
         else:
             self._leave_table_list()
 
@@ -1120,13 +1128,154 @@ class MainWindow(QMainWindow):
         self._set_status(f'已删除表: {table}')
 
     def _leave_table_list(self):
-        widget = getattr(self, '_table_list_widget', None)
-        if widget is None or self.tabs.currentWidget() is not widget:
+        current = self.tabs.currentWidget()
+        table_list = getattr(self, '_table_list_widget', None)
+        pages = getattr(self, '_category_pages', {})
+        if current is not table_list and current not in pages.values():
             return
         for index in range(self.tabs.count()):
-            if self.tabs.widget(index) is not widget:
+            if self.tabs.widget(index) is not current:
                 self.tabs.setCurrentIndex(index)
                 return
+
+    def _show_category_page(self, group):
+        pages = getattr(self, '_category_pages', None)
+        if pages is None:
+            pages = {}
+            self._category_pages = pages
+        page = pages.get(group)
+        if page is None:
+            from .category_pages import CategoryListPage
+            page = CategoryListPage(group, self)
+            page.activated.connect(
+                lambda key, g=group: self._open_category_item(g, key))
+            page.destroyed.connect(
+                lambda _obj=None, g=group: pages.pop(g, None))
+            pages[group] = page
+        try:
+            index = self.tabs.indexOf(page)
+        except RuntimeError:
+            pages.pop(group, None)
+            return self._show_category_page(group)
+        if index < 0:
+            index = self.tabs.addTab(page, group)
+            self.tabs.setTabToolTip(index, f'{group}分类内容页')
+        headers, rows, hint = self._category_rows(group)
+        page.set_content(group, headers, rows, hint)
+        self.tabs.setCurrentIndex(index)
+
+    def _category_rows(self, group):
+        if group == '用户':
+            conn = self._get_current_conn()
+            if conn is None:
+                return (['用户名', 'Host'], [],
+                        '未连接；双击任意行打开用户管理')
+            try:
+                _cols, rows = conn.query('SELECT user, host FROM mysql.user')
+                data = [(f'{r[0]}@{r[1]}', [r[0], r[1]])
+                        for r in (rows or [])]
+                return (['用户名', 'Host'], data,
+                        f'引擎返回 {len(data)} 个用户；双击打开用户管理')
+            except Exception as exc:              # noqa: BLE001
+                return (['用户名', 'Host'],
+                        [('__open__', ['（引擎不支持列出用户）', ''])],
+                        f'{exc}；双击打开用户管理')
+        if group == '报表':
+            data = []
+            for template in self.report_engine.templates:
+                data.append((template.name, [
+                    template.name, template.description, template.connection,
+                    time.strftime('%Y-%m-%d %H:%M',
+                                  time.localtime(template.updated_at or 0))]))
+            return (['名称', '描述', '连接', '更新时间'], data,
+                    f'{len(data)} 个报表模板；双击打开报表构建器')
+        if group == '备份':
+            from .backup_center import DEFAULT_CHAIN_ROOT, list_chains
+            root = DEFAULT_CHAIN_ROOT or str(
+                Path.home() / '.lightdb_studio' / 'backup_chains')
+            result = list_chains(root)
+            if not result.get('ok'):
+                return (['链名称', '段数', '路径'], [],
+                        str(result.get('error') or '备份链目录不可用'))
+            data = []
+            for chain in result.get('chains') or []:
+                count = len(chain.get('entries') or chain.get('segments') or [])
+                data.append((chain.get('name', ''), [
+                    chain.get('name', ''), count, chain.get('path', '')]))
+            return (['链名称', '段数', '路径'], data,
+                    f'根目录: {root}；双击打开备份中心')
+        if group == '计划':
+            data = []
+            for job in getattr(self.scheduler, 'jobs', []) or []:
+                data.append((job.name, [
+                    job.name, job.job_type, job.connection,
+                    getattr(job, 'trigger', ''), '启用' if job.enabled else '停用',
+                    time.strftime('%Y-%m-%d %H:%M',
+                                  time.localtime(job.next_run or 0))]))
+            return (['任务', '类型', '连接', '触发', '状态', '下次运行'], data,
+                    f'{len(data)} 个计划任务；双击打开调度面板')
+        if group == '模型':
+            conn = self._get_current_conn()
+            if conn is None:
+                return (['表名', '类型', '说明'], [], '未连接')
+            try:
+                tables = list(conn.get_tables() or [])
+            except Exception as exc:              # noqa: BLE001
+                return (['表名', '类型', '说明'], [], str(exc))
+            data = [(name, [name, '表', '双击打开 ER 图'])
+                    for name in tables[:300]]
+            return (['表名', '类型', '说明'], data,
+                    f'{len(data)} 张表；双击打开当前库 ER 图')
+        return (['名称'], [], '')
+
+    def _open_category_item(self, group, _key):
+        if group == '用户':
+            self._open_user_management()
+        elif group == '报表':
+            self._open_reports()
+        elif group == '备份':
+            self._open_backup_center()
+        elif group == '计划':
+            self._open_scheduler()
+        elif group == '模型':
+            self._open_er_diagram()
+
+    def _open_command_palette(self):
+        from .command_palette import Command, CommandPalette
+        commands = []
+        seen = set()
+        for action in self.findChildren(QAction):
+            if action is None or action.isSeparator() or not action.isEnabled():
+                continue
+            text = action.text().replace('&', '').strip()
+            if not text:
+                continue
+            shortcut = action.shortcut().toString()
+            key = (text, shortcut)
+            if key in seen:
+                continue
+            seen.add(key)
+            commands.append(Command(
+                title=text, shortcut=shortcut,
+                subtitle=action.toolTip() or '',
+                callback=(lambda a=action: a.trigger())))
+        conn = self._get_current_conn()
+        if conn is not None:
+            try:
+                tables = list(conn.get_tables() or [])
+            except Exception:
+                tables = []
+            for table in tables[:300]:
+                commands.append(Command(
+                    title=f'打开表: {table}', subtitle='数据编辑器',
+                    callback=(lambda t=table: self._open_data_editor(t))))
+        for group in ('用户', '报表', '备份', '计划', '模型'):
+            commands.append(Command(
+                title=f'切换到分类: {group}',
+                callback=(lambda g=group: self._select_navicat_category(g))))
+        palette = CommandPalette(self)
+        palette.set_commands(commands)
+        palette.exec()
 
     def _customize_toolbar(self):
         from .toolbar import RibbonCustomizeDialog

@@ -770,6 +770,77 @@ def test_query_session_restore_roundtrip(tmp_path, monkeypatch):
         second.close()
 
 
+def test_command_palette_filters_and_executes():
+    _app()
+    from lightdb_studio.ui.command_palette import Command, CommandPalette
+
+    calls = []
+    palette = CommandPalette()
+    palette.set_commands([
+        Command('新建查询', 'Ctrl+N', callback=lambda: calls.append('query')),
+        Command('打开表: demo_orders', callback=lambda: calls.append('table')),
+        Command('切换到分类: 报表', callback=lambda: calls.append('report')),
+    ])
+    try:
+        palette.search.setText('表')
+        assert palette.visible_titles()[0] in (
+            '打开表: demo_orders', '切换到分类: 报表')
+        palette.search.setText('报表')
+        assert palette.visible_titles() == ['切换到分类: 报表']
+        palette.search.setText('xyz')
+        assert palette.visible_titles() == []
+        palette.search.clear()
+        palette.list.setCurrentRow(0)
+        palette._execute_current()
+        _QT_APP.processEvents()
+        assert calls == ['query']
+    finally:
+        palette.close()
+
+
+def test_category_page_emits_double_click_key():
+    _app()
+    from lightdb_studio.ui.category_pages import CategoryListPage
+
+    page = CategoryListPage('报表')
+    keys = []
+    page.activated.connect(keys.append)
+    try:
+        page.set_content('报表', ['名称'], [('模板A', ['模板A'])], 'hint')
+        assert page.table.rowCount() == 1
+        page._on_double_click(0, 0)
+        assert keys == ['模板A']
+    finally:
+        page.close()
+
+
+def test_main_window_ctrl_k_and_category_page(tmp_path, monkeypatch):
+    _app()
+    import lightdb_studio.config as cfg_mod
+    from lightdb_studio.ui.main_window import MainWindow
+
+    monkeypatch.setattr(cfg_mod, 'CONFIG_DIR', tmp_path / 'cfg')
+    monkeypatch.setattr(cfg_mod, 'CONFIG_FILE',
+                        tmp_path / 'cfg' / 'connections.json')
+    monkeypatch.setattr(cfg_mod, 'SETTINGS_FILE',
+                        tmp_path / 'cfg' / 'settings.json')
+    cfg = cfg_mod.AppConfig()
+    cfg.settings.auto_connect = False
+    window = MainWindow(cfg)
+    window.do_startup_restore = lambda: None
+    try:
+        assert window._command_palette_action.shortcut().toString() == 'Ctrl+K'
+        window._select_navicat_category('报表')
+        page = window.tabs.currentWidget()
+        assert page is not None
+        assert page.category == '报表'
+        assert any(tab == '报表' for tab in
+                   [window.tabs.tabText(i)
+                    for i in range(window.tabs.count())])
+    finally:
+        window.close()
+
+
 def test_object_tree_column_and_index_icons():
     _app()
     from lightdb_studio.ui.object_tree import (

@@ -1,0 +1,62 @@
+"""分类内容页：用户/报表/备份/计划/模型 的主区域列表。
+
+点击顶部分类不再直接弹模态对话框；主区域显示真实数据列表，双击行才进入
+原有管理对话框。数据源不可用时显式提示，不造假数据。
+"""
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (
+    QWidget, QVBoxLayout, QLabel, QTableWidget, QTableWidgetItem,
+    QHeaderView, QAbstractItemView,
+)
+
+
+class CategoryListPage(QWidget):
+    activated = Signal(str)
+
+    def __init__(self, category, parent=None):
+        super().__init__(parent)
+        self.category = category
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(14, 12, 14, 12)
+        layout.setSpacing(8)
+        self.title_label = QLabel(category)
+        self.title_label.setStyleSheet('font-size: 16px; font-weight: 600;')
+        layout.addWidget(self.title_label)
+        self.hint_label = QLabel('')
+        self.hint_label.setWordWrap(True)
+        layout.addWidget(self.hint_label)
+        self.table = QTableWidget(0, 4)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.setAlternatingRowColors(True)
+        self.table.setSortingEnabled(True)
+        self.table.verticalHeader().setVisible(False)
+        self.table.horizontalHeader().setStretchLastSection(True)
+        self.table.cellDoubleClicked.connect(self._on_double_click)
+        layout.addWidget(self.table, 1)
+
+    def set_content(self, title, headers, rows, hint=''):
+        self.title_label.setText(title)
+        self.hint_label.setText(hint)
+        self.table.setSortingEnabled(False)
+        self.table.setColumnCount(len(headers))
+        self.table.setHorizontalHeaderLabels(headers)
+        for column in range(len(headers)):
+            self.table.horizontalHeader().setSectionResizeMode(
+                column, QHeaderView.Stretch)
+        self.table.setRowCount(len(rows))
+        for row_index, (key, values) in enumerate(rows):
+            for column, value in enumerate(values):
+                item = QTableWidgetItem(str(value))
+                if column == 0:
+                    item.setData(Qt.UserRole, str(key))
+                self.table.setItem(row_index, column, item)
+        self.table.setSortingEnabled(True)
+
+    def _on_double_click(self, row, _column):
+        item = self.table.item(row, 0)
+        if item is None:
+            return
+        key = item.data(Qt.UserRole)
+        if key:
+            self.activated.emit(str(key))
