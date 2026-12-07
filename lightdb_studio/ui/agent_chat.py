@@ -8,6 +8,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QFont, QColor
 
 from ..core.ai_agent import AIAgent, DiagnosisReport
+from ..utils.i18n import i18n
 
 
 class AgentChatPanel(QWidget):
@@ -34,12 +35,12 @@ class AgentChatPanel(QWidget):
         # 顶部
         top = QHBoxLayout()
 
-        self.status_label = QLabel("Agent 就绪")
+        self.status_label = QLabel(i18n.t('agent.ready'))
         self.status_label.setStyleSheet("color: #89d185;")
         top.addWidget(self.status_label)
         top.addStretch()
 
-        clear_btn = QPushButton("清空对话")
+        clear_btn = QPushButton(i18n.t('agent.clear'))
         clear_btn.setMaximumWidth(80)
         clear_btn.clicked.connect(self._clear)
         top.addWidget(clear_btn)
@@ -60,35 +61,33 @@ class AgentChatPanel(QWidget):
 
         input_row = QHBoxLayout()
         self.input_edit = QTextEdit()
-        self.input_edit.setPlaceholderText(
-            "问我任何数据库运维问题...\n"
-            "例如：为什么 users 查询慢？orders 表加什么索引？\n"
-            "Ctrl+Enter 发送")
+        self.input_edit.setPlaceholderText(i18n.t('agent.placeholder'))
         self.input_edit.setMaximumHeight(80)
         self.input_edit.keyPressEvent = self._wrap_key(
             self.input_edit.keyPressEvent)
         input_row.addWidget(self.input_edit, 1)
 
-        send_btn = QPushButton("发送")
+        send_btn = QPushButton(i18n.t('agent.send'))
         send_btn.setMinimumHeight(80)
         send_btn.clicked.connect(self._send)
         input_row.addWidget(send_btn)
         cl.addLayout(input_row)
 
-        self.tabs.addTab(chat_w, "对话")
+        self.tabs.addTab(chat_w, i18n.t('agent.chat_tab'))
 
         # 自主诊断
         diag_w = QWidget()
         dl = QVBoxLayout(diag_w)
 
         diag_top = QHBoxLayout()
-        diag_top.addWidget(QLabel("诊断范围:"))
+        diag_top.addWidget(QLabel(i18n.t('agent.scope')))
         self.scope_combo = QComboBox()
-        self.scope_combo.addItems(
-            ['完整诊断', '仅性能', '仅安全', '仅健康度'])
+        self.scope_combo.addItems([
+            i18n.t('agent.scope_full'), i18n.t('agent.scope_perf'),
+            i18n.t('agent.scope_security'), i18n.t('agent.scope_health')])
         diag_top.addWidget(self.scope_combo)
 
-        run_diag_btn = QPushButton("🔍 开始诊断")
+        run_diag_btn = QPushButton(f"🔍 {i18n.t('agent.run_diag')}")
         run_diag_btn.clicked.connect(self._run_diagnosis)
         diag_top.addWidget(run_diag_btn)
         diag_top.addStretch()
@@ -99,19 +98,20 @@ class AgentChatPanel(QWidget):
         self.diag_view.setFont(QFont("Microsoft YaHei", 10))
         dl.addWidget(self.diag_view, 1)
 
-        self.tabs.addTab(diag_w, "自主诊断")
+        self.tabs.addTab(diag_w, i18n.t('agent.diag_tab'))
 
         # 索引推荐
         rec_w = QWidget()
         rl = QVBoxLayout(rec_w)
 
         rec_top = QHBoxLayout()
-        rec_top.addWidget(QLabel("表名:"))
+        rec_top.addWidget(QLabel(i18n.t('agent.table')))
         self.table_edit = QLineEdit()
-        self.table_edit.setPlaceholderText("输入表名")
+        self.table_edit.setPlaceholderText(
+            i18n.t('agent.table_placeholder'))
         rec_top.addWidget(self.table_edit)
 
-        rec_btn = QPushButton("💡 推荐索引")
+        rec_btn = QPushButton(f"💡 {i18n.t('agent.recommend')}")
         rec_btn.clicked.connect(self._recommend)
         rec_top.addWidget(rec_btn)
         rec_top.addStretch()
@@ -122,7 +122,7 @@ class AgentChatPanel(QWidget):
         self.rec_list.itemDoubleClicked.connect(self._insert_rec)
         rl.addWidget(self.rec_list)
 
-        self.tabs.addTab(rec_w, "索引推荐")
+        self.tabs.addTab(rec_w, i18n.t('agent.index_tab'))
 
         layout.addWidget(self.tabs)
 
@@ -280,8 +280,7 @@ class AgentChatPanel(QWidget):
         self.rec_list.clear()
         recs = self.agent.recommend_indexes(table)
         if not recs:
-            self.rec_list.addItem(
-                "未找到足够数据。请先执行一些查询以收集使用情况。")
+            self.rec_list.addItem(i18n.t('agent.no_data'))
             return
 
         for r in recs:

@@ -87,20 +87,22 @@ class ToolboxDialog(QDialog):
             ('JSON', self._json_tab, 'json'),
             ('Base64', self._base64_tab, 'base64'),
             ('URL', self._url_tab, 'url'),
-            ('哈希', self._hash_tab, 'hash'),
-            ('时间戳', self._time_tab, 'time'),
-            ('SQL 转义', self._sql_tab, 'sql'),
-            ('密码', self._password_tab, 'password'),
-            ('正则', self._regex_tab, 'regex'),
-            ('进制', self._base_tab, 'base'),
-            ('端口', self._port_tab, 'port'),
-            ('SQL 参数化', self._sql_param_tab, 'sql_params'),
+            (i18n.t('toolbox.tab_hash'), self._hash_tab, 'hash'),
+            (i18n.t('toolbox.tab_time'), self._time_tab, 'time'),
+            (i18n.t('toolbox.tab_sql'), self._sql_tab, 'sql'),
+            (i18n.t('toolbox.tab_password'), self._password_tab, 'password'),
+            (i18n.t('toolbox.tab_regex'), self._regex_tab, 'regex'),
+            (i18n.t('toolbox.tab_base'), self._base_tab, 'base'),
+            (i18n.t('toolbox.tab_port'), self._port_tab, 'port'),
+            (i18n.t('toolbox.tab_sql_params'), self._sql_param_tab,
+             'sql_params'),
         )
         for label, factory, key in tabs:
             index = self.tabs.addTab(factory(), label)
-            self.tabs.setTabToolTip(index, f'{label}工具')
+            self.tabs.setTabToolTip(
+                index, i18n.t('toolbox.tool_suffix').format(label=label))
         layout.addWidget(self.tabs, 1)
-        close = QPushButton('关闭')
+        close = QPushButton(i18n.t('toolbox.close'))
         close.clicked.connect(self.accept)
         row = QHBoxLayout()
         row.addStretch()
@@ -118,10 +120,10 @@ class ToolboxDialog(QDialog):
     @staticmethod
     def _text_pair():
         source = QPlainTextEdit()
-        source.setPlaceholderText('输入')
+        source.setPlaceholderText(i18n.t('toolbox.input'))
         output = QPlainTextEdit()
         output.setReadOnly(True)
-        output.setPlaceholderText('结果')
+        output.setPlaceholderText(i18n.t('toolbox.result'))
         return source, output
 
     @staticmethod
@@ -131,7 +133,7 @@ class ToolboxDialog(QDialog):
             button = QPushButton(label)
             button.clicked.connect(handler)
             row.addWidget(button)
-        copy = QPushButton('复制结果')
+        copy = QPushButton(i18n.t('toolbox.copy_result'))
         copy.clicked.connect(
             lambda: dialog._copy(output.toPlainText()))
         row.addWidget(copy)
@@ -142,7 +144,7 @@ class ToolboxDialog(QDialog):
         if not text:
             return
         QApplication.clipboard().setText(text)
-        show_toast(self, '已复制到剪贴板')
+        show_toast(self, i18n.t('toolbox.copied'))
 
     def _json_tab(self):
         page = QWidget()
@@ -214,16 +216,16 @@ class ToolboxDialog(QDialog):
         page = QWidget()
         layout = QVBoxLayout(page)
         source = QPlainTextEdit()
-        source.setPlaceholderText('输入文本')
+        source.setPlaceholderText(i18n.t('toolbox.text_input'))
         layout.addWidget(source, 1)
         self.hash_algo = QComboBox()
         self.hash_algo.addItems(['MD5', 'SHA1', 'SHA256', 'SHA512'])
         form = QFormLayout()
-        form.addRow('算法:', self.hash_algo)
+        form.addRow(i18n.t('toolbox.algorithm'), self.hash_algo)
         layout.addLayout(form)
         output = QPlainTextEdit()
         output.setReadOnly(True)
-        output.setPlaceholderText('哈希结果')
+        output.setPlaceholderText(i18n.t('toolbox.hash_result'))
         layout.addWidget(output, 1)
 
         def run():
@@ -242,20 +244,20 @@ class ToolboxDialog(QDialog):
         layout = QVBoxLayout(page)
         form = QFormLayout()
         self.ts_edit = QLineEdit()
-        self.ts_edit.setPlaceholderText('Unix 时间戳，如 1700000000')
-        form.addRow('时间戳:', self.ts_edit)
+        self.ts_edit.setPlaceholderText(i18n.t('toolbox.ts_placeholder'))
+        form.addRow(i18n.t('toolbox.timestamp'), self.ts_edit)
         self.dt_edit = QLineEdit()
         self.dt_edit.setPlaceholderText('YYYY-MM-DD HH:MM:SS')
-        form.addRow('日期时间:', self.dt_edit)
+        form.addRow(i18n.t('toolbox.datetime'), self.dt_edit)
         layout.addLayout(form)
         self.time_output = QPlainTextEdit()
         self.time_output.setReadOnly(True)
-        self.time_output.setPlaceholderText('结果')
+        self.time_output.setPlaceholderText(i18n.t('toolbox.result'))
         layout.addWidget(self.time_output, 1)
         layout.addLayout(self._buttons(self, self.time_output, [
-            ('时间戳 → 日期', self._ts_to_dt),
-            ('日期 → 时间戳', self._dt_to_ts),
-            ('当前时间戳', self._current_ts),
+            (i18n.t('toolbox.tab_time') + ' → Date', self._ts_to_dt),
+            ('Date → ' + i18n.t('toolbox.tab_time'), self._dt_to_ts),
+            ('Current ' + i18n.t('toolbox.tab_time'), self._current_ts),
         ]))
         return page
 
@@ -306,23 +308,23 @@ class ToolboxDialog(QDialog):
         self.pwd_length = QSpinBox()
         self.pwd_length.setRange(4, 128)
         self.pwd_length.setValue(16)
-        form.addRow('长度:', self.pwd_length)
+        form.addRow(i18n.t('toolbox.length'), self.pwd_length)
         self.pwd_count = QSpinBox()
         self.pwd_count.setRange(1, 50)
         self.pwd_count.setValue(1)
-        form.addRow('数量:', self.pwd_count)
+        form.addRow(i18n.t('toolbox.count'), self.pwd_count)
         layout.addLayout(form)
-        self.pwd_upper = QCheckBox('大写字母 A-Z')
-        self.pwd_lower = QCheckBox('小写字母 a-z')
-        self.pwd_digits = QCheckBox('数字 0-9')
-        self.pwd_symbols = QCheckBox('符号 !@#$%^&*')
+        self.pwd_upper = QCheckBox(i18n.t('toolbox.upper'))
+        self.pwd_lower = QCheckBox(i18n.t('toolbox.lower'))
+        self.pwd_digits = QCheckBox(i18n.t('toolbox.digits'))
+        self.pwd_symbols = QCheckBox(i18n.t('toolbox.symbols'))
         for box in (self.pwd_upper, self.pwd_lower,
                     self.pwd_digits, self.pwd_symbols):
             box.setChecked(True)
             layout.addWidget(box)
         output = QPlainTextEdit()
         output.setReadOnly(True)
-        output.setPlaceholderText('生成结果')
+        output.setPlaceholderText(i18n.t('toolbox.generated'))
         layout.addWidget(output, 1)
 
         def run():
@@ -345,21 +347,22 @@ class ToolboxDialog(QDialog):
         page = QWidget()
         layout = QVBoxLayout(page)
         self.regex_pattern = QLineEdit()
-        self.regex_pattern.setPlaceholderText('正则表达式，如 \\d{4}-\\d{2}-\\d{2}')
+        self.regex_pattern.setPlaceholderText(
+            i18n.t('toolbox.regex_placeholder'))
         layout.addWidget(self.regex_pattern)
         row = QHBoxLayout()
-        self.regex_ignore_case = QCheckBox('忽略大小写')
-        self.regex_multiline = QCheckBox('多行模式')
+        self.regex_ignore_case = QCheckBox(i18n.t('toolbox.ignore_case'))
+        self.regex_multiline = QCheckBox(i18n.t('toolbox.multiline'))
         row.addWidget(self.regex_ignore_case)
         row.addWidget(self.regex_multiline)
         row.addStretch()
         layout.addLayout(row)
         source = QPlainTextEdit()
-        source.setPlaceholderText('待匹配文本')
+        source.setPlaceholderText(i18n.t('toolbox.match_text'))
         layout.addWidget(source, 1)
         output = QPlainTextEdit()
         output.setReadOnly(True)
-        output.setPlaceholderText('匹配结果')
+        output.setPlaceholderText(i18n.t('toolbox.match_result'))
         layout.addWidget(output, 1)
 
         def run():
@@ -369,7 +372,7 @@ class ToolboxDialog(QDialog):
                     self.regex_ignore_case.isChecked(),
                     self.regex_multiline.isChecked())
                 if not matches:
-                    output.setPlainText('无匹配')
+                    output.setPlainText(i18n.t('toolbox.no_match'))
                     return
                 lines = []
                 for value, start, end, groups in matches:
@@ -389,15 +392,16 @@ class ToolboxDialog(QDialog):
         layout = QVBoxLayout(page)
         form = QFormLayout()
         self.base_input = QLineEdit()
-        self.base_input.setPlaceholderText('输入整数，如 255')
-        form.addRow('数值:', self.base_input)
+        self.base_input.setPlaceholderText(
+            i18n.t('toolbox.int_placeholder'))
+        form.addRow(i18n.t('toolbox.value'), self.base_input)
         self.base_from = QComboBox()
         self.base_from.addItems(['10', '2', '8', '16'])
-        form.addRow('输入进制:', self.base_from)
+        form.addRow(i18n.t('toolbox.input_base'), self.base_from)
         layout.addLayout(form)
         output = QPlainTextEdit()
         output.setReadOnly(True)
-        output.setPlaceholderText('2/8/10/16 进制结果')
+        output.setPlaceholderText(i18n.t('toolbox.base_result'))
         layout.addWidget(output, 1)
 
         def run():
@@ -405,8 +409,9 @@ class ToolboxDialog(QDialog):
                 values = convert_to_bases(
                     self.base_input.text(), self.base_from.currentText())
                 output.setPlainText(
-                    '\n'.join(f'{base:>2} 进制: {value}'
-                              for base, value in values.items()))
+                    '\n'.join(i18n.t('toolbox.base_line').format(
+                        base=base, value=value)
+                        for base, value in values.items()))
             except Exception as exc:                  # noqa: BLE001
                 output.setPlainText(f'错误: {exc}')
 
@@ -418,21 +423,21 @@ class ToolboxDialog(QDialog):
         layout = QVBoxLayout(page)
         form = QFormLayout()
         self.port_host = QLineEdit('127.0.0.1')
-        form.addRow('主机:', self.port_host)
+        form.addRow(i18n.t('toolbox.host'), self.port_host)
         self.port_port = QSpinBox()
         self.port_port.setRange(1, 65535)
         self.port_port.setValue(8898)
-        form.addRow('端口:', self.port_port)
+        form.addRow(i18n.t('toolbox.port'), self.port_port)
         self.port_timeout = QDoubleSpinBox()
         self.port_timeout.setRange(0.2, 10.0)
         self.port_timeout.setValue(2.0)
-        self.port_timeout.setSuffix(' 秒')
-        form.addRow('超时:', self.port_timeout)
+        self.port_timeout.setSuffix(i18n.t('toolbox.seconds_suffix'))
+        form.addRow(i18n.t('toolbox.timeout'), self.port_timeout)
         layout.addLayout(form)
-        self.port_result = QLabel('输入主机和端口后点击“测试连接”')
+        self.port_result = QLabel(i18n.t('toolbox.port_hint'))
         self.port_result.setWordWrap(True)
         layout.addWidget(self.port_result)
-        self.port_btn = QPushButton('测试连接')
+        self.port_btn = QPushButton(i18n.t('toolbox.test'))
         self.port_btn.clicked.connect(self._run_port_check)
         layout.addWidget(self.port_btn)
         layout.addStretch()
@@ -442,7 +447,7 @@ class ToolboxDialog(QDialog):
         if self._port_thread is not None and self._port_thread.isRunning():
             return
         self.port_btn.setEnabled(False)
-        self.port_result.setText('检测中…')
+        self.port_result.setText(i18n.t('toolbox.checking'))
         worker = _PortWorker(
             self.port_host.text().strip(),
             self.port_port.value(),
@@ -462,20 +467,20 @@ class ToolboxDialog(QDialog):
     def _sql_param_tab(self):
         page = QWidget()
         layout = QVBoxLayout(page)
-        label = QLabel('SQL 模板（用 ? 作为占位符）')
+        label = QLabel(i18n.t('toolbox.sql_template'))
         layout.addWidget(label)
         self.param_sql = QPlainTextEdit()
         self.param_sql.setPlaceholderText(
             "SELECT * FROM users WHERE name = ? AND age > ?")
         layout.addWidget(self.param_sql, 1)
-        label = QLabel('参数（每行一个，NULL/数字会自动识别）')
+        label = QLabel(i18n.t('toolbox.params'))
         layout.addWidget(label)
         self.param_values = QPlainTextEdit()
         self.param_values.setPlaceholderText("Alice\n18")
         layout.addWidget(self.param_values, 1)
         output = QPlainTextEdit()
         output.setReadOnly(True)
-        output.setPlaceholderText('字面量 SQL / Python 参数元组')
+        output.setPlaceholderText(i18n.t('toolbox.sql_output'))
         layout.addWidget(output, 1)
 
         def run():

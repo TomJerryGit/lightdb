@@ -1,10 +1,7 @@
 {
   "version": 1,
-  "total": 821,
+  "total": 630,
   "files": {
-    "lightdb_studio/ui/agent_chat.py": 17,
-    "lightdb_studio/ui/ai_chat.py": 27,
-    "lightdb_studio/ui/alerts_panel.py": 38,
     "lightdb_studio/ui/assets_dashboard.py": 26,
     "lightdb_studio/ui/audit_viewer.py": 23,
     "lightdb_studio/ui/backup_center.py": 18,
@@ -29,18 +26,15 @@
     "lightdb_studio/ui/object_tree.py": 4,
     "lightdb_studio/ui/perf_monitor.py": 9,
     "lightdb_studio/ui/plugin_panel.py": 16,
-    "lightdb_studio/ui/production_panel.py": 36,
     "lightdb_studio/ui/profiler_view.py": 7,
     "lightdb_studio/ui/query_builder.py": 17,
     "lightdb_studio/ui/query_history.py": 1,
     "lightdb_studio/ui/review_panel.py": 31,
     "lightdb_studio/ui/settings_dialog.py": 9,
     "lightdb_studio/ui/shortcut_help.py": 6,
-    "lightdb_studio/ui/snapshot_dialog.py": 36,
     "lightdb_studio/ui/snippet_panel.py": 16,
     "lightdb_studio/ui/sql_editor.py": 11,
     "lightdb_studio/ui/team_config_dialog.py": 17,
-    "lightdb_studio/ui/toolbar.py": 9,
-    "lightdb_studio/ui/toolbox.py": 37
+    "lightdb_studio/ui/toolbar.py": 9
   }
 }

@@ -15,6 +15,7 @@ from ..core.ai_integration import (AIClient, AIConfig, AIConfigStore,
                                    list_ollama_models)
 from ..core.ai_prompts import (DEFAULT_PROMPTS, PROMPT_LABELS,
                                load_prompts, render_prompt, save_prompts)
+from ..utils.i18n import i18n
 
 
 class AIChatPanel(QWidget):
@@ -59,7 +60,8 @@ class AIChatPanel(QWidget):
             return
         self._warmup_started = True
         self.status_label.setText(
-            f"AI: ollama / {self.config.model} · 预热中（首次加载约 1 分钟）")
+            f"AI: ollama / {self.config.model}"
+            + i18n.t('ai_chat.warmup'))
         self.status_label.setStyleSheet("color: #d7ba7d;")
         self.client.warmup(lambda ok: self._ai_warm_done.emit(bool(ok)))
 
@@ -68,8 +70,8 @@ class AIChatPanel(QWidget):
             self._check_status()
         else:
             self.status_label.setText(
-                f"AI: {self.config.provider} / {self.config.model} · 预热失败，"
-                f"首次请求会较慢")
+                f"AI: {self.config.provider} / {self.config.model}"
+                + i18n.t('ai_chat.warmup_failed'))
             self.status_label.setStyleSheet("color: #f48771;")
 
     def _start_wait(self):
@@ -81,8 +83,9 @@ class AIChatPanel(QWidget):
     def _tick_wait(self):
         self._wait_seconds += 0.5
         self.status_label.setText(
-            f"AI: {self.config.provider} / {self.config.model} · "
-            f"生成中 {int(self._wait_seconds)}s")
+            f"AI: {self.config.provider} / {self.config.model}"
+            + i18n.t('ai_chat.generating')
+            + f"{int(self._wait_seconds)}s")
         self.status_label.setStyleSheet("color: #d7ba7d;")
 
     def _stop_wait(self):
@@ -96,7 +99,7 @@ class AIChatPanel(QWidget):
             self._request_id += 1
             self._stop_wait()
             self._append_message(
-                'assistant', '⏹ 已停止等待本次回答（后台请求可能仍在生成）')
+                'assistant', i18n.t('ai_chat.stopped'))
 
     def _build_ui(self):
         layout = QVBoxLayout(self)
@@ -106,20 +109,20 @@ class AIChatPanel(QWidget):
         top = QHBoxLayout()
         top.setContentsMargins(4, 4, 4, 4)
 
-        self.status_label = QLabel("AI: 未配置")
+        self.status_label = QLabel(i18n.t('ai_chat.not_configured'))
         self.status_label.setStyleSheet("color: #969696;")
         top.addWidget(self.status_label)
         top.addStretch()
 
         config_btn = QPushButton("⚙")
         config_btn.setFixedWidth(30)
-        config_btn.setToolTip("AI 设置")
+        config_btn.setToolTip(i18n.t('ai_chat.config_tip'))
         config_btn.clicked.connect(self._open_config)
         top.addWidget(config_btn)
 
         clear_btn = QPushButton("🗑")
         clear_btn.setFixedWidth(30)
-        clear_btn.setToolTip("清空对话")
+        clear_btn.setToolTip(i18n.t('ai_chat.clear_tip'))
         clear_btn.clicked.connect(self._clear)
         top.addWidget(clear_btn)
         layout.addLayout(top)
@@ -129,9 +132,9 @@ class AIChatPanel(QWidget):
         quick_row.setContentsMargins(4, 0, 4, 4)
 
         for text, slot in [
-            ('📖 解释SQL', self._quick_explain),
-            ('🚀 优化SQL', self._quick_optimize),
-            ('🔍 索引建议', self._quick_index),
+            (f"📖 {i18n.t('ai_chat.quick_explain')}", self._quick_explain),
+            (f"🚀 {i18n.t('ai_chat.quick_optimize')}", self._quick_optimize),
+            (f"🔍 {i18n.t('ai_chat.quick_index')}", self._quick_index),
         ]:
             btn = QPushButton(text)
             btn.clicked.connect(slot)
@@ -151,14 +154,13 @@ class AIChatPanel(QWidget):
 
         self.input_edit = QTextEdit()
         self.input_edit.setPlaceholderText(
-            "用自然语言描述需求，或直接粘贴 SQL...\n"
-            "Ctrl+Enter 发送")
+            i18n.t('ai_chat.placeholder'))
         self.input_edit.setMaximumHeight(80)
         self.input_edit.keyPressEvent = self._wrap_input_key(
             self.input_edit.keyPressEvent)
         input_row.addWidget(self.input_edit, 1)
 
-        send_btn = QPushButton("发送")
+        send_btn = QPushButton(i18n.t('ai_chat.send'))
         send_btn.setMinimumHeight(80)
         send_btn.clicked.connect(self._send)
         input_row.addWidget(send_btn)
@@ -168,16 +170,16 @@ class AIChatPanel(QWidget):
         action_row = QHBoxLayout()
         action_row.setContentsMargins(4, 0, 4, 4)
 
-        self.insert_btn = QPushButton("📝 插入到编辑器")
+        self.insert_btn = QPushButton(f"📝 {i18n.t('ai_chat.insert')}")
         self.insert_btn.setEnabled(False)
         self.insert_btn.clicked.connect(self._insert_last)
         action_row.addWidget(self.insert_btn)
-        self.copy_btn = QPushButton("📋 复制回答")
+        self.copy_btn = QPushButton(f"📋 {i18n.t('ai_chat.copy')}")
         self.copy_btn.setEnabled(False)
         self.copy_btn.clicked.connect(self._copy_last_answer)
         action_row.addWidget(self.copy_btn)
-        self.stop_btn = QPushButton("⏹ 停止")
-        self.stop_btn.setToolTip("放弃等待本次回答（后台请求可能仍在生成）")
+        self.stop_btn = QPushButton(f"⏹ {i18n.t('ai_chat.stop')}")
+        self.stop_btn.setToolTip(i18n.t('ai_chat.stop_tip'))
         self.stop_btn.setEnabled(False)
         self.stop_btn.clicked.connect(self._stop_generation)
         action_row.addWidget(self.stop_btn)
@@ -199,7 +201,8 @@ class AIChatPanel(QWidget):
                 f"AI: {self.config.provider} / {self.config.model}")
             self.status_label.setStyleSheet("color: #89d185;")
         else:
-            self.status_label.setText("AI: 未配置 (点击 ⚙ 配置)")
+            self.status_label.setText(
+                i18n.t('ai_chat.not_configured_click'))
             self.status_label.setStyleSheet("color: #f48771;")
 
     def _open_config(self):
@@ -219,7 +222,7 @@ class AIChatPanel(QWidget):
 
     def _append_message(self, role: str, content: str):
         color = '#569cd6' if role == 'user' else '#89d185'
-        label = '你' if role == 'user' else 'AI'
+        label = i18n.t('ai_chat.you') if role == 'user' else 'AI'
         html = f"""
         <div style="margin: 8px 0;">
           <span style="color: {color}; font-weight: bold;">{label}:</span>
@@ -264,7 +267,7 @@ class AIChatPanel(QWidget):
             if message.get('role') == 'assistant':
                 QApplication.clipboard().setText(
                     str(message.get('content', '')))
-                self.status_label.setText('已复制最后一条回答')
+                self.status_label.setText(i18n.t('ai_chat.copied'))
                 QTimer.singleShot(1500, self._check_status)
                 return
 
@@ -424,7 +427,7 @@ class AIConfigDialog(QDialog):
     def __init__(self, config: AIConfig, parent=None):
         super().__init__(parent)
         self.config = config
-        self.setWindowTitle("AI 设置")
+        self.setWindowTitle(i18n.t('ai_chat.settings_title'))
         self.resize(520, 460)
         self._build_ui()
 
@@ -438,7 +441,7 @@ class AIConfigDialog(QDialog):
             ['openai', 'claude', 'ollama', 'disabled'])
         self.provider_combo.setCurrentText(self.config.provider)
         self.provider_combo.currentTextChanged.connect(self._on_provider)
-        form.addRow("提供商:", self.provider_combo)
+        form.addRow(i18n.t('ai_chat.provider'), self.provider_combo)
 
         self.api_key_edit = QLineEdit(self.config.api_key)
         self.api_key_edit.setEchoMode(QLineEdit.Password)
@@ -447,7 +450,7 @@ class AIConfigDialog(QDialog):
 
         self.base_url_edit = QLineEdit(self.config.base_url)
         self.base_url_edit.setPlaceholderText(
-            "留空使用默认（OpenAI: api.openai.com）")
+            i18n.t('ai_chat.base_url_placeholder'))
         form.addRow("Base URL:", self.base_url_edit)
 
         self.model_edit = QLineEdit(self.config.model)
@@ -456,12 +459,11 @@ class AIConfigDialog(QDialog):
         model_row = QHBoxLayout()
         model_row.setContentsMargins(0, 0, 0, 0)
         model_row.addWidget(self.model_edit, 1)
-        self.detect_models_btn = QPushButton("检测本机模型")
-        self.detect_models_btn.setToolTip(
-            "查询本地 Ollama 已安装模型并填入（需 ollama serve）")
+        self.detect_models_btn = QPushButton(i18n.t('ai_chat.detect'))
+        self.detect_models_btn.setToolTip(i18n.t('ai_chat.detect_tip'))
         self.detect_models_btn.clicked.connect(self._detect_models)
         model_row.addWidget(self.detect_models_btn)
-        form.addRow("模型:", model_row)
+        form.addRow(i18n.t('ai_chat.model'), model_row)
         self.model_hint = QLabel('')
         self.model_hint.setStyleSheet("color: #969696; font-size: 11px;")
         self.model_hint.setWordWrap(True)
@@ -482,7 +484,7 @@ class AIConfigDialog(QDialog):
         self.timeout_spin = QSpinBox()
         self.timeout_spin.setRange(5, 300)
         self.timeout_spin.setValue(self.config.timeout)
-        form.addRow("超时(秒):", self.timeout_spin)
+        form.addRow(i18n.t('ai_chat.timeout'), self.timeout_spin)
 
         # 2026-12-03：快捷动作提示词可自定义（{sql} 占位）
         self.prompt_edits = {}
@@ -491,18 +493,14 @@ class AIConfigDialog(QDialog):
             edit = QPlainTextEdit(prompts.get(key,
                                               DEFAULT_PROMPTS[key]))
             edit.setMaximumHeight(56)
-            edit.setToolTip('使用 {sql} 作为 SQL 占位符；不写会自动追加')
-            form.addRow(f'{PROMPT_LABELS[key]}模板:', edit)
+            edit.setToolTip(i18n.t('ai_chat.prompt_tip'))
+            form.addRow(
+                f'{PROMPT_LABELS[key]}{i18n.t("ai_chat.template")}', edit)
             self.prompt_edits[key] = edit
 
         layout.addLayout(form)
 
-        info = QLabel(
-            "<b>常用模型：</b><br>"
-            "• OpenAI: gpt-4o-mini, gpt-4o, gpt-4-turbo<br>"
-            "• Claude: claude-3-haiku-20240307, claude-3-5-sonnet-20241022<br>"
-            "• Ollama: llama3, qwen2.5, deepseek-coder<br><br>"
-            "<b>Ollama 无需 API Key，只需本地运行 ollama serve</b>")
+        info = QLabel(i18n.t('ai_chat.models_help'))
         info.setStyleSheet("color: #969696; font-size: 11px;")
         info.setWordWrap(True)
         layout.addWidget(info)
@@ -511,8 +509,9 @@ class AIConfigDialog(QDialog):
 
         buttons = QDialogButtonBox(
             QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        buttons.button(QDialogButtonBox.Ok).setText("保存")
-        buttons.button(QDialogButtonBox.Cancel).setText("取消")
+        buttons.button(QDialogButtonBox.Ok).setText(i18n.t('ai_chat.save'))
+        buttons.button(QDialogButtonBox.Cancel).setText(
+            i18n.t('ai_chat.cancel'))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -523,9 +522,7 @@ class AIConfigDialog(QDialog):
                 or 'http://localhost:11434')
         models = list_ollama_models(base)
         if not models:
-            self.model_hint.setText(
-                '未检测到 Ollama 模型：请先 ollama pull llama3.2:1b '
-                '（或启动 ollama serve 后重试）')
+            self.model_hint.setText(i18n.t('ai_chat.no_ollama'))
             self.model_hint.setStyleSheet("color: #f48771; font-size: 11px;")
             return
         self.model_hint.setText('检测到: ' + ', '.join(models))

@@ -20,6 +20,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
+from ..utils.i18n import i18n
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTabWidget,
     QWidget, QTableWidget, QTableWidgetItem, QLineEdit, QFormLayout,
@@ -229,20 +230,22 @@ class ReplicationPanel(QWidget):
         top = QHBoxLayout()
         self.state_edit = QLineEdit(self.state_file)
         self.state_edit.setPlaceholderText(
-            '复制状态文件路径（可选；无 SHOW SLAVE STATUS 时读取）')
-        top.addWidget(QLabel('状态文件:'))
+            i18n.t('production.state_placeholder'))
+        top.addWidget(QLabel(i18n.t('production.state_file')))
         top.addWidget(self.state_edit, 1)
-        self.refresh_btn = QPushButton('🔄 刷新复制状态')
+        self.refresh_btn = QPushButton(
+            f"🔄 {i18n.t('production.refresh')}")
         self.refresh_btn.clicked.connect(self.refresh)
         top.addWidget(self.refresh_btn)
         layout.addLayout(top)
-        self.info = QLabel('点击“刷新复制状态”')
+        self.info = QLabel(i18n.t('production.click_refresh'))
         self.info.setWordWrap(True)
         self.info.setStyleSheet('color: #9cdcfe;')
         layout.addWidget(self.info)
         self.table = QTableWidget()
         self.table.setColumnCount(2)
-        self.table.setHorizontalHeaderLabels(['字段', '值'])
+        self.table.setHorizontalHeaderLabels([
+            i18n.t('production.field'), i18n.t('production.value')])
         self.table.setColumnWidth(0, 220)
         self.table.horizontalHeader().setStretchLastSection(True)
         layout.addWidget(self.table, 1)
@@ -257,7 +260,8 @@ class ReplicationPanel(QWidget):
         try:
             status = replication_status(conn, self.state_file)
         except Exception as exc:                      # noqa: BLE001
-            self.error.setText(f'读取复制状态失败: {exc}')
+            self.error.setText(i18n.t('production.read_failed').format(
+                error=exc))
             return None
         self.last_status = status
         self.error.setText('')
@@ -271,7 +275,8 @@ class ReplicationPanel(QWidget):
                 self.info.setText(self.info.text() +
                                   f"（状态文件: {status['state_file_error']}）")
             return status
-        self.info.setText(f"来源: {status['source']}")
+        self.info.setText(i18n.t('production.source').format(
+            source=status['source']))
         for key, item in status.get('fields', {}).items():
             r = self.table.rowCount()
             self.table.insertRow(r)
@@ -292,24 +297,25 @@ class MetricsPanel(QWidget):
         top = QHBoxLayout()
         self.url_edit = QLineEdit(self.url)
         self.url_edit.setPlaceholderText(
-            'Prometheus /metrics URL，如 http://127.0.0.1:8080/metrics')
+            i18n.t('production.metrics_placeholder'))
         top.addWidget(QLabel('Metrics URL:'))
         top.addWidget(self.url_edit, 1)
-        self.fetch_btn = QPushButton('🔄 拉取指标')
+        self.fetch_btn = QPushButton(f"🔄 {i18n.t('production.fetch')}")
         self.fetch_btn.clicked.connect(self.refresh)
         top.addWidget(self.fetch_btn)
         layout.addLayout(top)
-        self.status = QLabel('输入 metrics URL 后拉取')
+        self.status = QLabel(i18n.t('production.fetch_hint'))
         self.status.setWordWrap(True)
         self.status.setStyleSheet('color: #9cdcfe;')
         layout.addWidget(self.status)
         self.table = QTableWidget()
         self.table.setColumnCount(2)
-        self.table.setHorizontalHeaderLabels(['指标', '值'])
+        self.table.setHorizontalHeaderLabels([
+            i18n.t('production.metric'), i18n.t('production.value')])
         self.table.setColumnWidth(0, 220)
         self.table.horizontalHeader().setStretchLastSection(True)
         layout.addWidget(self.table, 1)
-        layout.addWidget(QLabel('原始文本（截断）：'))
+        layout.addWidget(QLabel(i18n.t('production.raw_text')))
         self.raw = QTextEdit()
         self.raw.setReadOnly(True)
         self.raw.setFont(QFont('Consolas', 9))
@@ -322,21 +328,28 @@ class MetricsPanel(QWidget):
         self.table.setRowCount(0)
         self.raw.clear()
         if not url:
-            self.status.setText('未配置 metrics URL（可设置 LIGHTDB_METRICS_URL）')
+            self.status.setText(i18n.t('production.metrics_unconfigured'))
             return None
         try:
             text = fetch_metrics(url)
         except Exception as exc:                      # noqa: BLE001
-            self.status.setText(f'metrics 不可达，可重试: {exc}')
+            self.status.setText(
+                i18n.t('production.metrics_unreachable').format(
+                    error=exc))
             self.status.setStyleSheet('color: #f48771;')
             return None
         self.raw.setPlainText(text[:8000])
         summary = parse_prometheus(text)
         self.last_summary = summary
-        labels = [('qps', 'QPS'), ('connections', '连接'),
-                  ('errors', '错误'), ('slow', '慢查询'),
-                  ('wal', 'WAL'), ('checkpoint', 'Checkpoint'),
-                  ('pool', '连接/缓冲池')]
+        labels = [
+            ('qps', i18n.t('production.metric_qps')),
+            ('connections', i18n.t('production.metric_connections')),
+            ('errors', i18n.t('production.metric_errors')),
+            ('slow', i18n.t('production.metric_slow')),
+            ('wal', i18n.t('production.metric_wal')),
+            ('checkpoint', i18n.t('production.metric_checkpoint')),
+            ('pool', i18n.t('production.metric_pool')),
+        ]
         for key, label in labels:
             item = summary[key]
             r = self.table.rowCount()
@@ -345,7 +358,8 @@ class MetricsPanel(QWidget):
             value = '—' if item.get('value') is None else str(item['value'])
             self.table.setItem(r, 1, QTableWidgetItem(value))
         self.status.setText(
-            f'已拉取 {summary["sample_count"]} 个样本（缺失指标显示 —）')
+            i18n.t('production.fetched').format(
+                n=summary['sample_count']))
         self.status.setStyleSheet('color: #89d185;')
         return summary
 
@@ -357,13 +371,16 @@ class SnapshotCLIPanel(QWidget):
         layout = QVBoxLayout(self)
         form = QFormLayout()
         self.data_edit = QLineEdit()
-        self.data_edit.setPlaceholderText('要备份/恢复的 data 目录')
+        self.data_edit.setPlaceholderText(
+            i18n.t('production.data_dir_placeholder'))
         self.out_edit = QLineEdit()
-        self.out_edit.setPlaceholderText('快照输出目录')
+        self.out_edit.setPlaceholderText(
+            i18n.t('production.out_dir_placeholder'))
         self.table_edit = QLineEdit()
-        self.table_edit.setPlaceholderText('仅单表快照（可选）')
-        self.online_check = QCheckBox('在线热备（--online）')
-        self.force_check = QCheckBox('--force（覆盖/危险）')
+        self.table_edit.setPlaceholderText(
+            i18n.t('production.single_table_placeholder'))
+        self.online_check = QCheckBox(i18n.t('production.online'))
+        self.force_check = QCheckBox(i18n.t('production.force'))
         form.addRow('data-dir:', self.data_edit)
         form.addRow('out:', self.out_edit)
         form.addRow('table:', self.table_edit)
@@ -371,17 +388,18 @@ class SnapshotCLIPanel(QWidget):
         form.addRow('', self.force_check)
         layout.addLayout(form)
         row = QHBoxLayout()
-        self.backup_btn = QPushButton('💾 二进制快照备份')
+        self.backup_btn = QPushButton(f"💾 {i18n.t('production.backup')}")
         self.backup_btn.clicked.connect(self.run_backup)
         row.addWidget(self.backup_btn)
         self.snapshot_edit = QLineEdit()
-        self.snapshot_edit.setPlaceholderText('快照目录（恢复前需二次确认）')
+        self.snapshot_edit.setPlaceholderText(
+            i18n.t('production.snapshot_dir_placeholder'))
         row.addWidget(self.snapshot_edit, 1)
-        self.restore_btn = QPushButton('↩ 恢复（需确认）')
+        self.restore_btn = QPushButton(f"↩ {i18n.t('production.restore')}")
         self.restore_btn.clicked.connect(self.run_restore)
         row.addWidget(self.restore_btn)
         layout.addLayout(row)
-        self.status = QLabel('快照 CLI 结果会显示在这里')
+        self.status = QLabel(i18n.t('production.status_hint'))
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
         self.log = QTextEdit()
@@ -392,8 +410,10 @@ class SnapshotCLIPanel(QWidget):
     def _show_result(self, result):
         self.last_result = result
         self.status.setText(
-            f"命令: {' '.join(str(x) for x in result.get('command', []))}\n"
-            f"返回码: {result.get('returncode')} / ok={result.get('ok')}")
+            i18n.t('production.command').format(
+                command=' '.join(str(x) for x in result.get('command', [])))
+            + '\n' + i18n.t('production.returncode').format(
+                code=f"{result.get('returncode')} / ok={result.get('ok')}"))
         self.log.setPlainText(
             (result.get('stdout') or '') + '\n' +
             (result.get('stderr') or '') + '\n' +
@@ -413,15 +433,15 @@ class SnapshotCLIPanel(QWidget):
         snapshot = self.snapshot_edit.text().strip()
         data_dir = self.data_edit.text().strip()
         if not snapshot or not data_dir:
-            self.status.setText('恢复需要快照目录与 data-dir')
-            return {'ok': False, 'error': '恢复需要 snapshot 与 data_dir'}
+            self.status.setText(i18n.t('production.restore_requires'))
+            return {'ok': False, 'error': 'restore requires snapshot and data_dir'}
         ret = QMessageBox.question(
-            self, '确认恢复快照',
-            f'恢复是不可逆操作：\n{snapshot} → {data_dir}\n'
-            '将覆盖目标数据目录；是否确认执行恢复？',
+            self, i18n.t('production.confirm_restore'),
+            i18n.t('production.confirm_restore_body').format(
+                snapshot=snapshot, data_dir=data_dir),
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         if ret != QMessageBox.Yes:
-            self.status.setText('用户取消恢复（未执行）')
+            self.status.setText(i18n.t('production.cancel_restore'))
             return {'ok': False, 'cancelled': True}
         result = run_snapshot_cli(
             'restore', snapshot=snapshot, data_dir=data_dir,
@@ -433,17 +453,20 @@ class SnapshotCLIPanel(QWidget):
 class ProductionPanel(QDialog):
     def __init__(self, conn_getter=None, parent=None):
         super().__init__(parent)
-        self.setWindowTitle('生产化能力：复制 / 指标 / 快照')
+        self.setWindowTitle(i18n.t('production.title'))
         self.resize(1050, 720)
         layout = QVBoxLayout(self)
         tabs = QTabWidget()
         self.replication_panel = ReplicationPanel(conn_getter, parent=self)
         self.metrics_panel = MetricsPanel(parent=self)
         self.snapshot_panel = SnapshotCLIPanel(parent=self)
-        tabs.addTab(self.replication_panel, '复制状态')
-        tabs.addTab(self.metrics_panel, '指标摘要')
-        tabs.addTab(self.snapshot_panel, '快照备份/恢复')
+        tabs.addTab(self.replication_panel,
+                    i18n.t('production.tab_replication'))
+        tabs.addTab(self.metrics_panel,
+                    i18n.t('production.tab_metrics'))
+        tabs.addTab(self.snapshot_panel,
+                    i18n.t('production.tab_snapshot'))
         layout.addWidget(tabs)
-        close = QPushButton('关闭')
+        close = QPushButton(i18n.t('production.close'))
         close.clicked.connect(self.accept)
         layout.addWidget(close, alignment=Qt.AlignRight)

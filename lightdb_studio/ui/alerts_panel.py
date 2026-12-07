@@ -10,6 +10,7 @@ from PySide6.QtGui import QColor, QFont
 from datetime import datetime
 
 from ..core.alerts import AlertEngine, AlertRule
+from ..utils.i18n import i18n
 
 
 from .ui_fit import FitToScreenMixin
@@ -17,7 +18,9 @@ class AlertRuleEditorDialog(FitToScreenMixin, QDialog):
     def __init__(self, rule: AlertRule = None, parent=None):
         super().__init__(parent)
         self.rule = rule or AlertRule()
-        self.setWindowTitle("编辑告警规则" if rule else "新建告警规则")
+        self.setWindowTitle(
+            i18n.t('alerts.edit_title') if rule
+            else i18n.t('alerts.new_title'))
         self.resize(520, 480)
         self._build_ui()
 
@@ -26,62 +29,65 @@ class AlertRuleEditorDialog(FitToScreenMixin, QDialog):
         form = QFormLayout()
 
         self.name_edit = QLineEdit(self.rule.name)
-        form.addRow("规则名:", self.name_edit)
+        form.addRow(i18n.t('alerts.rule_name'), self.name_edit)
 
         self.metric_edit = QLineEdit(self.rule.metric)
         self.metric_edit.setPlaceholderText("qps / connections / slow_queries")
-        form.addRow("指标:", self.metric_edit)
+        form.addRow(i18n.t('alerts.metric'), self.metric_edit)
 
         self.type_combo = QComboBox()
-        self.type_combo.addItems(
-            ['threshold (阈值)', 'trend (趋势)', 'anomaly (异常)'])
+        self.type_combo.addItems([
+            i18n.t('alerts.type_threshold'),
+            i18n.t('alerts.type_trend'),
+            i18n.t('alerts.type_anomaly'),
+        ])
         idx = {'threshold': 0, 'trend': 1, 'anomaly': 2}.get(
             self.rule.rule_type, 0)
         self.type_combo.setCurrentIndex(idx)
-        form.addRow("类型:", self.type_combo)
+        form.addRow(i18n.t('alerts.type'), self.type_combo)
 
         self.op_combo = QComboBox()
         self.op_combo.addItems(['>', '<', '>=', '<='])
         self.op_combo.setCurrentText(self.rule.operator)
-        form.addRow("运算符:", self.op_combo)
+        form.addRow(i18n.t('alerts.operator'), self.op_combo)
 
         self.threshold_spin = QDoubleSpinBox()
         self.threshold_spin.setRange(-1e9, 1e9)
         self.threshold_spin.setValue(self.rule.threshold)
-        form.addRow("阈值:", self.threshold_spin)
+        form.addRow(i18n.t('alerts.threshold'), self.threshold_spin)
 
         self.change_spin = QDoubleSpinBox()
         self.change_spin.setRange(-1000, 1000)
         self.change_spin.setValue(self.rule.change_pct)
         self.change_spin.setSuffix(" %")
-        form.addRow("变化率:", self.change_spin)
+        form.addRow(i18n.t('alerts.change'), self.change_spin)
 
         self.window_spin = QSpinBox()
         self.window_spin.setRange(2, 60)
         self.window_spin.setValue(self.rule.window)
-        form.addRow("观察窗口:", self.window_spin)
+        form.addRow(i18n.t('alerts.window'), self.window_spin)
 
         self.method_combo = QComboBox()
         self.method_combo.addItems(['zscore', 'iqr'])
         self.method_combo.setCurrentText(self.rule.method)
-        form.addRow("异常方法:", self.method_combo)
+        form.addRow(i18n.t('alerts.method'), self.method_combo)
 
         self.sens_spin = QDoubleSpinBox()
         self.sens_spin.setRange(1.0, 10.0)
         self.sens_spin.setSingleStep(0.5)
         self.sens_spin.setValue(self.rule.sensitivity)
-        form.addRow("敏感度:", self.sens_spin)
+        form.addRow(i18n.t('alerts.sensitivity'), self.sens_spin)
 
         self.sev_combo = QComboBox()
         self.sev_combo.addItems(['info', 'warning', 'critical'])
         self.sev_combo.setCurrentText(self.rule.severity)
-        form.addRow("严重度:", self.sev_combo)
+        form.addRow(i18n.t('alerts.severity'), self.sev_combo)
 
         self.cooldown_spin = QSpinBox()
         self.cooldown_spin.setRange(0, 86400)
         self.cooldown_spin.setValue(self.rule.cooldown)
-        self.cooldown_spin.setSuffix(" 秒")
-        form.addRow("冷却时间:", self.cooldown_spin)
+        self.cooldown_spin.setSuffix(i18n.t('alerts.cooldown_suffix'))
+        form.addRow(i18n.t('alerts.cooldown'), self.cooldown_spin)
 
         layout.addLayout(form)
         layout.addStretch()
@@ -115,7 +121,7 @@ class AlertsPanel(FitToScreenMixin, QDialog):
     def __init__(self, alert_engine: AlertEngine, parent=None):
         super().__init__(parent)
         self.engine = alert_engine
-        self.setWindowTitle("智能告警")
+        self.setWindowTitle(i18n.t('alerts.title'))
         self.resize(960, 620)
         self._build_ui()
 
@@ -136,29 +142,34 @@ class AlertsPanel(FitToScreenMixin, QDialog):
         al = QVBoxLayout(active_w)
 
         active_top = QHBoxLayout()
-        active_top.addWidget(QLabel("当前活跃告警："))
+        active_top.addWidget(QLabel(i18n.t('alerts.active_top')))
         active_top.addStretch()
 
-        resolve_btn = QPushButton("✅ 标记解决")
+        resolve_btn = QPushButton(f"✅ {i18n.t('alerts.resolve')}")
         resolve_btn.clicked.connect(self._resolve)
         active_top.addWidget(resolve_btn)
 
-        clear_btn = QPushButton("🗑 清理已解决")
+        clear_btn = QPushButton(f"🗑 {i18n.t('alerts.clear_resolved')}")
         clear_btn.clicked.connect(self._clear_resolved)
         active_top.addWidget(clear_btn)
         al.addLayout(active_top)
 
         self.active_table = QTableWidget()
         self.active_table.setColumnCount(5)
-        self.active_table.setHorizontalHeaderLabels(
-            ['严重度', '规则', '消息', '值', '时间'])
+        self.active_table.setHorizontalHeaderLabels([
+            i18n.t('alerts.col_severity'),
+            i18n.t('alerts.col_rule'),
+            i18n.t('alerts.col_message'),
+            i18n.t('alerts.col_value'),
+            i18n.t('alerts.col_time'),
+        ])
         self.active_table.setColumnWidth(0, 80)
         self.active_table.setColumnWidth(1, 160)
         self.active_table.setColumnWidth(2, 380)
         self.active_table.setColumnWidth(3, 100)
         self.active_table.horizontalHeader().setStretchLastSection(True)
         al.addWidget(self.active_table)
-        tabs.addTab(active_w, "活跃告警")
+        tabs.addTab(active_w, i18n.t('alerts.active_tab'))
 
         # 历史
         hist_w = QWidget()
@@ -166,22 +177,22 @@ class AlertsPanel(FitToScreenMixin, QDialog):
         self.hist_list = QListWidget()
         self.hist_list.setFont(QFont("Consolas", 9))
         hl.addWidget(self.hist_list)
-        tabs.addTab(hist_w, "历史")
+        tabs.addTab(hist_w, i18n.t('alerts.history_tab'))
 
         # 规则
         rules_w = QWidget()
         rl = QVBoxLayout(rules_w)
 
         rules_top = QHBoxLayout()
-        add_btn = QPushButton("➕ 新建规则")
+        add_btn = QPushButton(f"➕ {i18n.t('alerts.new_rule')}")
         add_btn.clicked.connect(self._add_rule)
         rules_top.addWidget(add_btn)
 
-        default_btn = QPushButton("⭐ 添加默认规则")
+        default_btn = QPushButton(f"⭐ {i18n.t('alerts.add_defaults')}")
         default_btn.clicked.connect(self._add_defaults)
         rules_top.addWidget(default_btn)
 
-        del_btn = QPushButton("🗑 删除")
+        del_btn = QPushButton(f"🗑 {i18n.t('alerts.delete')}")
         del_btn.clicked.connect(self._del_rule)
         rules_top.addWidget(del_btn)
         rules_top.addStretch()
@@ -189,8 +200,15 @@ class AlertsPanel(FitToScreenMixin, QDialog):
 
         self.rules_table = QTableWidget()
         self.rules_table.setColumnCount(7)
-        self.rules_table.setHorizontalHeaderLabels(
-            ['名称', '指标', '类型', '条件', '严重度', '触发次数', '启用'])
+        self.rules_table.setHorizontalHeaderLabels([
+            i18n.t('alerts.col_name'),
+            i18n.t('alerts.col_metric'),
+            i18n.t('alerts.col_type'),
+            i18n.t('alerts.col_condition'),
+            i18n.t('alerts.col_severity'),
+            i18n.t('alerts.col_triggers'),
+            i18n.t('alerts.col_enabled'),
+        ])
         self.rules_table.setColumnWidth(0, 160)
         self.rules_table.setColumnWidth(1, 120)
         self.rules_table.setColumnWidth(2, 100)
@@ -199,11 +217,11 @@ class AlertsPanel(FitToScreenMixin, QDialog):
         self.rules_table.setColumnWidth(5, 80)
         self.rules_table.horizontalHeader().setStretchLastSection(True)
         rl.addWidget(self.rules_table)
-        tabs.addTab(rules_w, "规则")
+        tabs.addTab(rules_w, i18n.t('alerts.rules_tab'))
 
         layout.addWidget(tabs)
 
-        close_btn = QPushButton("关闭")
+        close_btn = QPushButton(i18n.t('alerts.close'))
         close_btn.clicked.connect(self.accept)
         layout.addWidget(close_btn, alignment=Qt.AlignRight)
 

@@ -10,6 +10,7 @@ from PySide6.QtGui import QColor, QFont
 from datetime import datetime
 
 from ..core.snapshot import SnapshotManager
+from ..utils.i18n import i18n
 
 
 from .ui_fit import FitToScreenMixin
@@ -18,7 +19,7 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
         super().__init__(parent)
         self.mgr = manager or SnapshotManager()
         self.conn_getter = conn_getter
-        self.setWindowTitle("快照 / 克隆")
+        self.setWindowTitle(i18n.t('snapshot.title'))
         self.resize(1000, 720)
         self._build_ui()
         self._refresh_list()
@@ -33,13 +34,18 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
         snap_w = QWidget()
         sl = QVBoxLayout(snap_w)
 
-        sl.addWidget(QLabel(
-            "创建数据库快照（导出为 SQL 文件），用于备份或迁移。"))
+        sl.addWidget(QLabel(i18n.t('snapshot.snapshot_desc')))
 
         self.list_widget = QTableWidget()
         self.list_widget.setColumnCount(6)
-        self.list_widget.setHorizontalHeaderLabels(
-            ['名称', '连接', '库', '表数', '大小', '创建时间'])
+        self.list_widget.setHorizontalHeaderLabels([
+            i18n.t('snapshot.col_name'),
+            i18n.t('snapshot.col_connection'),
+            i18n.t('snapshot.col_database'),
+            i18n.t('snapshot.col_tables'),
+            i18n.t('snapshot.col_size'),
+            i18n.t('snapshot.col_created'),
+        ])
         self.list_widget.setColumnWidth(0, 200)
         self.list_widget.setColumnWidth(1, 120)
         self.list_widget.setColumnWidth(2, 120)
@@ -58,19 +64,20 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
 
         row = QHBoxLayout()
 
-        create_btn = QPushButton("➕ 创建快照")
+        create_btn = QPushButton(f"➕ {i18n.t('snapshot.create')}")
         create_btn.clicked.connect(self._create)
         row.addWidget(create_btn)
 
-        restore_btn = QPushButton("↩️ 恢复快照")
+        restore_btn = QPushButton(f"↩️ {i18n.t('snapshot.restore')}")
         restore_btn.clicked.connect(self._restore)
         row.addWidget(restore_btn)
 
-        self.restore_preview_btn = QPushButton("👁 恢复预览")
+        self.restore_preview_btn = QPushButton(
+            f"👁 {i18n.t('snapshot.preview')}")
         self.restore_preview_btn.clicked.connect(self._on_preview_restore)
         row.addWidget(self.restore_preview_btn)
 
-        delete_btn = QPushButton("🗑 删除")
+        delete_btn = QPushButton(f"🗑 {i18n.t('snapshot.delete')}")
         delete_btn.clicked.connect(self._delete)
         row.addWidget(delete_btn)
 
@@ -78,39 +85,46 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
         sl.addLayout(row)
 
         # P2-5：保留策略 / 定时快照设置（不做后台线程，由外部定时器/按钮触发）
-        strategy = QGroupBox("保留策略 / 定时快照（无后台常驻线程）")
+        strategy = QGroupBox(i18n.t('snapshot.retention'))
         sfl = QFormLayout(strategy)
         self.keep_last_spin = QSpinBox()
         self.keep_last_spin.setRange(0, 10000)
         self.keep_last_spin.setValue(10)
-        self.keep_last_spin.setSpecialValueText("0（不按数量）")
-        sfl.addRow("保留最新 N 个:", self.keep_last_spin)
+        self.keep_last_spin.setSpecialValueText(
+            i18n.t('snapshot.no_count_limit'))
+        sfl.addRow(i18n.t('snapshot.keep_last'), self.keep_last_spin)
         self.max_age_spin = QSpinBox()
         self.max_age_spin.setRange(0, 3650)
-        self.max_age_spin.setSuffix(" 天")
-        self.max_age_spin.setSpecialValueText("0（不按年龄）")
-        sfl.addRow("删除超过:", self.max_age_spin)
-        self.schedule_enabled = QCheckBox("启用定时快照")
-        sfl.addRow("定时:", self.schedule_enabled)
+        self.max_age_spin.setSuffix(i18n.t('snapshot.days_suffix'))
+        self.max_age_spin.setSpecialValueText(
+            i18n.t('snapshot.no_age_limit'))
+        sfl.addRow(i18n.t('snapshot.max_age'), self.max_age_spin)
+        self.schedule_enabled = QCheckBox(
+            i18n.t('snapshot.schedule_enabled'))
+        sfl.addRow(i18n.t('snapshot.schedule'), self.schedule_enabled)
         self.interval_spin = QSpinBox()
         self.interval_spin.setRange(1, 1440)
         self.interval_spin.setValue(60)
-        self.interval_spin.setSuffix(" 分钟")
-        sfl.addRow("间隔:", self.interval_spin)
+        self.interval_spin.setSuffix(i18n.t('snapshot.minutes_suffix'))
+        sfl.addRow(i18n.t('snapshot.interval'), self.interval_spin)
         self.prefix_edit = QLineEdit("auto")
-        sfl.addRow("名称前缀:", self.prefix_edit)
+        sfl.addRow(i18n.t('snapshot.prefix'), self.prefix_edit)
 
         btns = QHBoxLayout()
-        self.save_schedule_btn = QPushButton("💾 保存设置")
+        self.save_schedule_btn = QPushButton(
+            f"💾 {i18n.t('snapshot.save')}")
         self.save_schedule_btn.clicked.connect(self._on_save_strategy)
         btns.addWidget(self.save_schedule_btn)
-        self.prune_preview_btn = QPushButton("🔍 预览清理")
+        self.prune_preview_btn = QPushButton(
+            f"🔍 {i18n.t('snapshot.preview_cleanup')}")
         self.prune_preview_btn.clicked.connect(self._on_prune_preview)
         btns.addWidget(self.prune_preview_btn)
-        self.prune_apply_btn = QPushButton("🧹 执行清理")
+        self.prune_apply_btn = QPushButton(
+            f"🧹 {i18n.t('snapshot.run_cleanup')}")
         self.prune_apply_btn.clicked.connect(self._on_prune_apply)
         btns.addWidget(self.prune_apply_btn)
-        self.run_due_btn = QPushButton("⏱ 运行到期检查")
+        self.run_due_btn = QPushButton(
+            f"⏱ {i18n.t('snapshot.due_check')}")
         self.run_due_btn.clicked.connect(self._on_run_due)
         btns.addWidget(self.run_due_btn)
         btns.addStretch()
@@ -118,31 +132,30 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
         self.strategy_status = QLabel("")
         self.strategy_status.setWordWrap(True)
         self.strategy_status.setStyleSheet("color: #9cdcfe;")
-        sfl.addRow("状态:", self.strategy_status)
+        sfl.addRow(i18n.t('snapshot.status'), self.strategy_status)
         sl.addWidget(strategy)
 
-        tabs.addTab(snap_w, "快照")
+        tabs.addTab(snap_w, i18n.t('snapshot.tab_snapshots'))
 
         # Tab2: 克隆
         clone_w = QWidget()
         cl = QVBoxLayout(clone_w)
 
-        cl.addWidget(QLabel(
-            "将源数据库直接克隆到另一个连接（表结构 + 数据）。"))
+        cl.addWidget(QLabel(i18n.t('snapshot.clone_desc')))
 
         form = QFormLayout()
         self.src_edit = QLineEdit()
-        form.addRow("源连接:", self.src_edit)
+        form.addRow(i18n.t('snapshot.src_connection'), self.src_edit)
         self.dst_edit = QLineEdit()
-        form.addRow("目标连接:", self.dst_edit)
+        form.addRow(i18n.t('snapshot.dst_connection'), self.dst_edit)
 
         cl.addLayout(form)
 
-        self.drop_check = QCheckBox("目标库已存在的同名表先删除")
+        self.drop_check = QCheckBox(i18n.t('snapshot.drop'))
         self.drop_check.setChecked(True)
         cl.addWidget(self.drop_check)
 
-        clone_btn = QPushButton("▶ 开始克隆")
+        clone_btn = QPushButton(f"▶ {i18n.t('snapshot.start_clone')}")
         clone_btn.clicked.connect(self._clone)
         cl.addWidget(clone_btn)
 
@@ -150,7 +163,7 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
         self.clone_log.setFont(QFont("Consolas", 9))
         cl.addWidget(self.clone_log)
 
-        tabs.addTab(clone_w, "克隆")
+        tabs.addTab(clone_w, i18n.t('snapshot.tab_clone'))
 
         layout.addWidget(tabs)
 
@@ -358,7 +371,8 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
 
         def cb(i, total, tname):
             progress.setValue(int(i / total * 100))
-            progress.setLabelText(f"处理表: {tname}")
+            progress.setLabelText(
+                i18n.t('snapshot.processing').format(table=tname))
 
         try:
             result = self.mgr.create_snapshot(
@@ -423,7 +437,9 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
 
         def cb(i, total, preview_stmt):
             progress.setValue(int(i / total * 100))
-            progress.setLabelText(f"执行: {preview_stmt[:60]}")
+            progress.setLabelText(
+                i18n.t('snapshot.executing').format(
+                    sql=preview_stmt[:60]))
 
         try:
             result = self.mgr.restore_snapshot(
@@ -501,7 +517,8 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
 
         def cb(i, total, tname):
             progress.setValue(int(i / total * 100))
-            progress.setLabelText(f"克隆表: {tname}")
+            progress.setLabelText(
+                i18n.t('snapshot.cloning').format(table=tname))
             item = QListWidgetItem(f"→ {tname}")
             item.setForeground(QColor("#89d185"))
             self.clone_log.addItem(item)
