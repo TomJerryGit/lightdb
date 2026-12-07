@@ -44,5 +44,7 @@ def test_new_feature_english_labels(qapp):
         assert category_display('连接') == 'Connect'
         assert i18n.t('history.all_connections') == 'All connections'
         assert i18n.t('ribbon.cat.backup') == 'Backup'
+        from lightdb_studio.utils.ui_i18n import translate_text
+        assert translate_text('新建连接...') == 'New Connection...'
     finally:
         i18n.set_lang(old)

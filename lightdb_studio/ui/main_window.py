@@ -4296,6 +4296,12 @@ class MainWindow(QMainWindow):
             else '')
         # 刷新 key 列表（供测试/下一次热切换使用；只存字符串 key，不存 QWidget）
         try:
+            self._localize_tools_menu(getattr(self, '_tools_menu', None))
+            from ..utils.ui_i18n import translate_widget_tree
+            translate_widget_tree(self)
+        except Exception:
+            pass
+        try:
             self._setup_i18n_refs()
         except Exception:
             pass
