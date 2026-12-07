@@ -47,21 +47,26 @@ class TableListWidget(QWidget):
 
         bar = QHBoxLayout()
         self.filter_edit = QLineEdit()
-        self.filter_edit.setPlaceholderText('过滤表名...')
+        self.filter_edit.setPlaceholderText(i18n.t('tree.filter_placeholder'))
         self.filter_edit.setText(str(self._state.get('filter') or ''))
         self.filter_edit.textChanged.connect(self._on_filter_changed)
         bar.addWidget(self.filter_edit, 1)
-        self.refresh_btn = QPushButton('刷新')
+        self.refresh_btn = QPushButton(i18n.t('table_list.refresh'))
         self.refresh_btn.clicked.connect(self._refresh_clicked)
         bar.addWidget(self.refresh_btn)
-        self.status_label = QLabel('双击表打开数据')
+        self.status_label = QLabel(i18n.t('table_list.hint'))
         self.status_label.setStyleSheet(
             'color: %s;' % theme_color('fg_dim'))
         bar.addWidget(self.status_label)
         layout.addLayout(bar)
 
         self.table = QTableWidget(0, 4)
-        self.table.setHorizontalHeaderLabels(['表名', '行数', '引擎', '备注'])
+        self.table.setHorizontalHeaderLabels([
+            i18n.t('table_list.col_table'),
+            i18n.t('table_list.col_rows'),
+            i18n.t('table_list.col_engine'),
+            i18n.t('table_list.col_note'),
+        ])
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.setAlternatingRowColors(True)
@@ -179,14 +184,14 @@ class TableListWidget(QWidget):
         generation = self._load_generation
         self._tables = []
         if conn is None:
-            self.status_label.setText('未连接')
+            self.status_label.setText(i18n.t('table_list.disconnected'))
             self.table.setRowCount(0)
             return
         if not async_load:
             rows, error = self._collect_rows(conn)
             self._on_loaded(generation, rows, error)
             return
-        self.status_label.setText('加载中…')
+        self.status_label.setText(i18n.t('table_list.loading'))
         thread = threading.Thread(
             target=self._load_worker, args=(conn, generation), daemon=True)
         thread.start()
@@ -216,7 +221,8 @@ class TableListWidget(QWidget):
         if generation != self._load_generation:
             return
         if error:
-            self.status_label.setText(f'读取表失败: {error}')
+            self.status_label.setText(
+                i18n.t('table_list.load_failed').format(error=error))
             self.table.setRowCount(0)
             return
         self._tables = sorted(list(rows or []),
@@ -316,7 +322,8 @@ class TableListWidget(QWidget):
 
     def _copy_table_name(self, name):
         QApplication.clipboard().setText(name)
-        self.notified.emit(f'已复制表名: {name}')
+        self.notified.emit(
+            i18n.t('table_list.copied_name').format(name=name))
 
     def _on_double_click(self, row, _column):
         item = self.table.item(row, 0)
@@ -332,22 +339,27 @@ class TableListWidget(QWidget):
         menu = QMenu(self)
         style = self.style()
         act = menu.addAction(
-            style.standardIcon(QStyle.SP_FileDialogContentsView), '打开数据')
+            style.standardIcon(QStyle.SP_FileDialogContentsView),
+            i18n.t('table_list.open_data'))
         act.triggered.connect(lambda: self.table_activated.emit(name))
         act = menu.addAction(
-            style.standardIcon(QStyle.SP_FileDialogDetailedView), '设计表')
+            style.standardIcon(QStyle.SP_FileDialogDetailedView),
+            i18n.t('table_list.design_table'))
         act.triggered.connect(lambda: self.design_table_requested.emit(name))
         act = menu.addAction(
-            style.standardIcon(QStyle.SP_FileIcon), '复制表名')
+            style.standardIcon(QStyle.SP_FileIcon),
+            i18n.t('table_list.copy_name'))
         act.triggered.connect(
             lambda: self._copy_table_name(name))
         menu.addSeparator()
         act = menu.addAction(
-            style.standardIcon(QStyle.SP_BrowserReload), '刷新')
+            style.standardIcon(QStyle.SP_BrowserReload),
+            i18n.t('table_list.refresh'))
         act.triggered.connect(self._refresh_clicked)
         menu.addSeparator()
         act = menu.addAction(
-            style.standardIcon(QStyle.SP_TrashIcon), '删除表…')
+            style.standardIcon(QStyle.SP_TrashIcon),
+            i18n.t('table_list.delete_table'))
         act.triggered.connect(
             lambda: self.table_delete_requested.emit(name))
         return menu

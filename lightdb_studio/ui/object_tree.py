@@ -209,6 +209,7 @@ class ObjectTree(QWidget):
         bar_layout.setSpacing(4)
 
         self.filter_edit = QLineEdit()
+        self.filter_edit.setMinimumWidth(90)
         self.filter_edit.setPlaceholderText(
             i18n.t('tree.filter_placeholder'))
         self.filter_edit.textChanged.connect(self._apply_filter)

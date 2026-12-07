@@ -72,7 +72,7 @@ class ConnectionDialog(QDialog):
                  default_port=None, remember=True, groups=None):
         super().__init__(parent)
         self.setWindowTitle("连接到 LightDB")
-        self.setMinimumWidth(460)
+        self.setMinimumWidth(680)
         self._is_new = info is None
         self._default_port = default_port
         self._remember = bool(remember)
@@ -181,7 +181,7 @@ class ConnectionDialog(QDialog):
         pwd_row.addWidget(self.pwd_edit, 1)
         self.pwd_toggle_btn = QPushButton("显示")
         self.pwd_toggle_btn.setCheckable(True)
-        self.pwd_toggle_btn.setFixedWidth(52)
+        self.pwd_toggle_btn.setMinimumWidth(64)
         self.pwd_toggle_btn.setToolTip("显示/隐藏口令（只影响本对话框显示）")
         self.pwd_toggle_btn.toggled.connect(self._toggle_password_visibility)
         pwd_row.addWidget(self.pwd_toggle_btn)
@@ -325,6 +325,7 @@ class ConnectionDialog(QDialog):
             '关闭后只保存连接配置，不主动拨号；下次可从对象树/连接菜单连接')
         btn_row.addWidget(self.auto_connect_check)
         self.test_btn = QPushButton("测试连接")
+        self.test_btn.setMinimumWidth(128)
         self.test_btn.clicked.connect(self._test_connection)
         btn_row.addWidget(self.test_btn)
 

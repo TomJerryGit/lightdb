@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "total": 1130,
+  "total": 1120,
   "files": {
     "lightdb_studio/ui/agent_chat.py": 17,
     "lightdb_studio/ui/ai_chat.py": 27,
@@ -47,7 +47,6 @@
     "lightdb_studio/ui/snippet_panel.py": 16,
     "lightdb_studio/ui/sql_editor.py": 11,
     "lightdb_studio/ui/table_designer.py": 20,
-    "lightdb_studio/ui/table_list.py": 10,
     "lightdb_studio/ui/team_config_dialog.py": 17,
     "lightdb_studio/ui/toolbar.py": 9,
     "lightdb_studio/ui/toolbox.py": 37
