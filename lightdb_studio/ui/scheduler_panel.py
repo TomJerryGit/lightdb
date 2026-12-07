@@ -22,7 +22,8 @@ class JobEditorDialog(FitToScreenMixin, QDialog):
         self.job = job or ScheduledJob()
         self.conn_names = conn_names or []
         self.report_names = report_names or []
-        self.setWindowTitle("编辑任务" if job else "新建任务")
+        self.setWindowTitle(
+            i18n.t('sched.edit_job') if job else i18n.t('sched.new_job'))
         self.resize(640, 620)
         self._build_ui()
         self._fill()
@@ -32,21 +33,22 @@ class JobEditorDialog(FitToScreenMixin, QDialog):
 
         form = QFormLayout()
         self.name_edit = QLineEdit()
-        form.addRow("任务名称:", self.name_edit)
+        form.addRow(i18n.t('sched.task_name'), self.name_edit)
 
         self.type_combo = QComboBox()
-        self.type_combo.addItems(
-            ['执行 SQL', '生成报表', i18n.t('sched.backup_group')])
+        self.type_combo.addItems([
+            i18n.t('sched.run_sql'), i18n.t('sched.generate_report'),
+            i18n.t('sched.backup_group')])
         self.type_combo.currentIndexChanged.connect(self._on_type_change)
-        form.addRow("任务类型:", self.type_combo)
+        form.addRow(i18n.t('sched.task_type'), self.type_combo)
 
         self.conn_combo = QComboBox()
         self.conn_combo.setEditable(True)
         self.conn_combo.addItems(self.conn_names)
-        form.addRow("连接:", self.conn_combo)
+        form.addRow(i18n.t('sched.connection'), self.conn_combo)
 
         self.db_edit = QLineEdit()
-        form.addRow("数据库:", self.db_edit)
+        form.addRow(i18n.t('sched.database'), self.db_edit)
 
         layout.addLayout(form)
 
@@ -58,7 +60,7 @@ class JobEditorDialog(FitToScreenMixin, QDialog):
         self.sql_edit.setMaximumHeight(120)
         layout.addWidget(self.sql_edit)
 
-        self.report_label = QLabel("选择报表:")
+        self.report_label = QLabel(i18n.t('sched.report'))
         layout.addWidget(self.report_label)
         self.report_combo = QComboBox()
         self.report_combo.addItems(self.report_names)
@@ -103,64 +105,69 @@ class JobEditorDialog(FitToScreenMixin, QDialog):
         layout.addWidget(self.backup_group)
 
         # 触发
-        trigger_group = QGroupBox("触发条件")
+        trigger_group = QGroupBox(i18n.t('sched.trigger_group'))
         tg = QFormLayout(trigger_group)
 
         self.trigger_combo = QComboBox()
-        self.trigger_combo.addItems(
-            ['立即执行一次', '间隔执行', '每天', '每周', '每月'])
+        self.trigger_combo.addItems([
+            i18n.t('sched.trigger.once'), i18n.t('sched.trigger.interval'),
+            i18n.t('sched.trigger.daily'), i18n.t('sched.trigger.weekly'),
+            i18n.t('sched.trigger.monthly')])
         self.trigger_combo.currentIndexChanged.connect(
             self._on_trigger_change)
-        tg.addRow("频率:", self.trigger_combo)
+        tg.addRow(i18n.t('sched.frequency'), self.trigger_combo)
 
         self.time_edit = QTimeEdit()
         self.time_edit.setDisplayFormat("HH:mm")
         self.time_edit.setTime(QTime(9, 0))
-        tg.addRow("时间:", self.time_edit)
+        tg.addRow(i18n.t('sched.time'), self.time_edit)
 
         self.interval_spin = QSpinBox()
         self.interval_spin.setRange(10, 86400 * 30)
         self.interval_spin.setValue(3600)
-        self.interval_spin.setSuffix(" 秒")
-        tg.addRow("间隔:", self.interval_spin)
+        self.interval_spin.setSuffix(i18n.t('sched.seconds_suffix'))
+        tg.addRow(i18n.t('sched.interval_seconds'), self.interval_spin)
 
         self.day_combo = QComboBox()
-        self.day_combo.addItems(['周一', '周二', '周三', '周四',
-                                 '周五', '周六', '周日'])
-        tg.addRow("星期:", self.day_combo)
+        self.day_combo.addItems([
+            i18n.t(f'sched.weekday.{key}') for key in
+            ('mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun')])
+        tg.addRow(i18n.t('sched.week'), self.day_combo)
 
         self.month_spin = QSpinBox()
         self.month_spin.setRange(1, 28)
         self.month_spin.setValue(1)
-        tg.addRow("每月第几天:", self.month_spin)
+        tg.addRow(i18n.t('sched.month_day'), self.month_spin)
 
         layout.addWidget(trigger_group)
 
         # 导出
-        exp_group = QGroupBox("导出")
+        exp_group = QGroupBox(i18n.t('sched.export_group'))
         self.exp_group = exp_group
         eg = QFormLayout(exp_group)
         self.exp_format = QComboBox()
-        self.exp_format.addItems(['不导出', 'CSV', 'Excel', 'HTML'])
-        eg.addRow("格式:", self.exp_format)
+        self.exp_format.addItems([
+            i18n.t('sched.export_none'), 'CSV', 'Excel', 'HTML'])
+        eg.addRow(i18n.t('sched.format'), self.exp_format)
         layout.addWidget(exp_group)
 
         # 高级
-        adv_group = QGroupBox("高级")
+        adv_group = QGroupBox(i18n.t('sched.advanced'))
         ag = QFormLayout(adv_group)
-        self.enabled_check = QCheckBox("启用")
+        self.enabled_check = QCheckBox(i18n.t('sched.enabled'))
         self.enabled_check.setChecked(True)
         ag.addRow("", self.enabled_check)
 
         self.retries_spin = QSpinBox()
         self.retries_spin.setRange(0, 5)
-        ag.addRow("失败重试:", self.retries_spin)
+        ag.addRow(i18n.t('sched.retries'), self.retries_spin)
         layout.addWidget(adv_group)
 
         buttons = QDialogButtonBox(
             QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        buttons.button(QDialogButtonBox.Ok).setText("保存")
-        buttons.button(QDialogButtonBox.Cancel).setText("取消")
+        buttons.button(QDialogButtonBox.Ok).setText(i18n.t('sched.save'))
+        buttons.button(QDialogButtonBox.Cancel).setText(
+            i18n.t('sched.cancel'))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -290,7 +297,7 @@ class SchedulerPanel(FitToScreenMixin, QDialog):
         self.scheduler = scheduler
         self.conn_names = conn_names or []
         self.report_names = report_names or []
-        self.setWindowTitle("任务调度")
+        self.setWindowTitle(i18n.t('sched.title'))
         self.resize(940, 620)
         self._build_ui()
         self._refresh()
@@ -307,8 +314,11 @@ class SchedulerPanel(FitToScreenMixin, QDialog):
 
         self.jobs_table = QTableWidget()
         self.jobs_table.setColumnCount(7)
-        self.jobs_table.setHorizontalHeaderLabels(
-            ['状态', '名称', '类型', '频率', '下次执行', '上次结果', '运行次数'])
+        self.jobs_table.setHorizontalHeaderLabels([
+            i18n.t('sched.col.status'), i18n.t('sched.col.name'),
+            i18n.t('sched.col.type'), i18n.t('sched.col.frequency'),
+            i18n.t('sched.col.next'), i18n.t('sched.col.last'),
+            i18n.t('sched.col.runs')])
         self.jobs_table.setColumnWidth(0, 60)
         self.jobs_table.setColumnWidth(1, 180)
         self.jobs_table.setColumnWidth(2, 80)
@@ -320,33 +330,33 @@ class SchedulerPanel(FitToScreenMixin, QDialog):
         jl.addWidget(self.jobs_table)
 
         row = QHBoxLayout()
-        add_btn = QPushButton("➕ 新建任务")
+        add_btn = QPushButton(i18n.t('sched.new'))
         add_btn.clicked.connect(self._add_job)
         row.addWidget(add_btn)
 
-        edit_btn = QPushButton("✏ 编辑")
+        edit_btn = QPushButton(i18n.t('sched.edit'))
         edit_btn.clicked.connect(self._edit_job)
         row.addWidget(edit_btn)
 
-        del_btn = QPushButton("🗑 删除")
+        del_btn = QPushButton(i18n.t('sched.delete'))
         del_btn.clicked.connect(self._del_job)
         row.addWidget(del_btn)
 
-        toggle_btn = QPushButton("⏯ 启用/禁用")
+        toggle_btn = QPushButton(i18n.t('sched.toggle'))
         toggle_btn.clicked.connect(self._toggle_job)
         row.addWidget(toggle_btn)
 
-        run_btn = QPushButton("▶ 立即执行")
+        run_btn = QPushButton(i18n.t('sched.run_now'))
         run_btn.clicked.connect(self._run_now)
         row.addWidget(run_btn)
         row.addStretch()
 
-        refresh_btn = QPushButton("🔄 刷新")
+        refresh_btn = QPushButton(i18n.t('sched.refresh'))
         refresh_btn.clicked.connect(self._refresh)
         row.addWidget(refresh_btn)
         jl.addLayout(row)
 
-        tabs.addTab(jobs_widget, "任务列表")
+        tabs.addTab(jobs_widget, i18n.t('sched.tab.jobs'))
 
         # Tab2: 执行历史
         hist_widget = QWidget()
@@ -357,16 +367,16 @@ class SchedulerPanel(FitToScreenMixin, QDialog):
         hl.addWidget(self.hist_list)
 
         hist_row = QHBoxLayout()
-        ref_hist_btn = QPushButton("🔄 刷新")
+        ref_hist_btn = QPushButton(i18n.t('sched.refresh'))
         ref_hist_btn.clicked.connect(self._refresh_history)
         hist_row.addWidget(ref_hist_btn)
-        clear_hist_btn = QPushButton("清空历史")
+        clear_hist_btn = QPushButton(i18n.t('sched.clear_history'))
         clear_hist_btn.clicked.connect(self._clear_history)
         hist_row.addWidget(clear_hist_btn)
         hist_row.addStretch()
         hl.addLayout(hist_row)
 
-        tabs.addTab(hist_widget, "执行历史")
+        tabs.addTab(hist_widget, i18n.t('sched.tab.history'))
 
         layout.addWidget(tabs)
 
@@ -378,13 +388,14 @@ class SchedulerPanel(FitToScreenMixin, QDialog):
         jobs = self.scheduler.jobs
         self.jobs_table.setRowCount(len(jobs))
         for r, j in enumerate(jobs):
-            status = '✅ 启用' if j.enabled else '⏸ 禁用'
+            status = (i18n.t('sched.status.enabled') if j.enabled
+                      else i18n.t('sched.status.disabled'))
             self.jobs_table.setItem(r, 0, QTableWidgetItem(status))
 
             self.jobs_table.setItem(r, 1, QTableWidgetItem(j.name))
             self.jobs_table.setItem(
                 r, 2, QTableWidgetItem(
-                    {'sql': 'SQL', 'report': '报表',
+                    {'sql': 'SQL', 'report': i18n.t('sched.type.report'),
                      'backup': i18n.t('sched.backup_group')}.get(
                          j.job_type, j.job_type)))
 
@@ -409,16 +420,20 @@ class SchedulerPanel(FitToScreenMixin, QDialog):
 
     def _fmt_freq(self, j):
         if j.trigger == 'once':
-            return '一次'
+            return i18n.t('sched.freq.once')
         if j.trigger == 'interval':
-            return f"每 {j.interval_seconds} 秒"
+            return i18n.t('sched.freq.interval').format(
+                n=j.interval_seconds)
         if j.trigger == 'daily':
-            return f"每天 {j.time_of_day}"
+            return i18n.t('sched.freq.daily').format(time=j.time_of_day)
         if j.trigger == 'weekly':
-            days = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
-            return f"每{days[j.day_of_week]} {j.time_of_day}"
+            days = [i18n.t(f'sched.weekday.{key}') for key in
+                    ('mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun')]
+            return i18n.t('sched.freq.weekly').format(
+                day=days[j.day_of_week], time=j.time_of_day)
         if j.trigger == 'monthly':
-            return f"每月 {j.day_of_month} 号 {j.time_of_day}"
+            return i18n.t('sched.freq.monthly').format(
+                day=j.day_of_month, time=j.time_of_day)
         return '-'
 
     def _fmt_time(self, ts):
@@ -435,7 +450,9 @@ class SchedulerPanel(FitToScreenMixin, QDialog):
         if dlg.exec() == JobEditorDialog.Accepted:
             job = dlg.get_job()
             if not job.name:
-                QMessageBox.warning(self, "提示", "请填写任务名")
+                QMessageBox.warning(
+                    self, i18n.t('sched.msg.tip'),
+                    i18n.t('sched.msg.name_required'))
                 return
             self.scheduler.jobs.append(job)
             self.scheduler.save()
@@ -458,8 +475,9 @@ class SchedulerPanel(FitToScreenMixin, QDialog):
         if r < 0 or r >= len(self.scheduler.jobs):
             return
         job = self.scheduler.jobs[r]
-        ret = QMessageBox.question(self, "确认",
-                                    f"删除任务 '{job.name}'？")
+        ret = QMessageBox.question(
+            self, i18n.t('sched.msg.confirm'),
+            i18n.t('sched.msg.confirm_delete').format(name=job.name))
         if ret == QMessageBox.Yes:
             del self.scheduler.jobs[r]
             self.scheduler.save()
@@ -483,10 +501,13 @@ class SchedulerPanel(FitToScreenMixin, QDialog):
         job = self.scheduler.jobs[r]
         ret = self.scheduler.execute_now(job.name)
         if ret:
+            text = i18n.t('sched.msg.result').format(
+                status=ret.status, rows=ret.rows)
+            if ret.error:
+                text += '\n' + i18n.t('sched.msg.error').format(
+                    error=ret.error)
             QMessageBox.information(
-                self, "完成",
-                f"状态: {ret.status}\n行数: {ret.rows}\n"
-                + (f"错误: {ret.error}" if ret.error else ""))
+                self, i18n.t('sched.msg.done'), text)
         self._refresh()
         self._refresh_history()
 
@@ -503,7 +524,7 @@ class SchedulerPanel(FitToScreenMixin, QDialog):
             status = '✅' if run.status == 'success' else '❌'
             el = run.end_time - run.start_time
             text = (f"{start}  {status}  {run.job_name}  "
-                    f"({el:.2f}s, {run.rows} 行)")
+                    f"({el:.2f}s, {run.rows}{i18n.t('sched.rows_suffix')})")
             item = QListWidgetItem(text)
             if run.status == 'failed':
                 item.setForeground(QColor("#f48771"))
@@ -512,7 +533,9 @@ class SchedulerPanel(FitToScreenMixin, QDialog):
             self.hist_list.addItem(item)
 
     def _clear_history(self):
-        ret = QMessageBox.question(self, "确认", "清空执行历史？")
+        ret = QMessageBox.question(
+            self, i18n.t('sched.msg.confirm'),
+            i18n.t('sched.msg.clear_history'))
         if ret == QMessageBox.Yes:
             self.scheduler.history.clear()
             self.scheduler.save()

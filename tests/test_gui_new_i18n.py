@@ -29,6 +29,9 @@ def test_new_feature_english_labels(qapp):
 
         job = JobEditorDialog()
         try:
+            assert job.windowTitle() == 'New Job'
+            assert job.type_combo.itemText(2) == 'Backup chain'
+            assert job.trigger_combo.itemText(0) == 'Once'
             job.type_combo.setCurrentIndex(2)
             assert job.backup_group.title() == 'Backup chain'
             assert job.backup_action_combo.itemText(0) == \
