@@ -54,12 +54,14 @@ def test_job_editor_backup_fields(qapp):
         dlg.backup_root_edit.setText(r'D:\backups')
         dlg.backup_action_combo.setCurrentIndex(1)
         dlg.backup_keep_spin.setValue(5)
+        dlg.backup_keep_chains_spin.setValue(4)
         job = dlg.get_job()
         assert job.job_type == 'backup'
         assert job.backup_data_dir == r'D:\data_demo'
         assert job.backup_root == r'D:\backups'
         assert job.backup_action == 'incr'
         assert job.backup_keep == 5
+        assert job.backup_keep_chains == 4
     finally:
         dlg.close()
 
@@ -115,3 +117,28 @@ def test_next_chain_dir_generates_under_root(tmp_path):
     assert first.parent == tmp_path
     assert second.parent == tmp_path
     assert first != second
+
+
+def test_prune_old_chains_keeps_newest(tmp_path):
+    import os
+    chains = []
+    for i in range(4):
+        chain = tmp_path / f'chain_{i}'
+        chain.mkdir()
+        (chain / 'chain_manifest.json').write_text('{}', encoding='utf-8')
+        os.utime(chain, (1000 + i, 1000 + i))
+        chains.append(chain)
+    result = bc.prune_old_chains(tmp_path, 2)
+    assert result['ok'] is True, result
+    assert (tmp_path / 'chain_2').is_dir()
+    assert (tmp_path / 'chain_3').is_dir()
+    assert not (tmp_path / 'chain_0').exists()
+    assert not (tmp_path / 'chain_1').exists()
+    # protect 可强制保留一条旧链
+    chain = tmp_path / 'keep_me'
+    chain.mkdir()
+    (chain / 'chain_manifest.json').write_text('{}', encoding='utf-8')
+    os.utime(chain, (1, 1))
+    result = bc.prune_old_chains(tmp_path, 1, protect=[chain])
+    assert result['ok'] is True
+    assert chain.is_dir()

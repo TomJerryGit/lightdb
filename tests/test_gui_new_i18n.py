@@ -1,0 +1,40 @@
+"""新增功能英文文案回归：连接分组/备份定时/参数化执行。"""
+from lightdb_studio.utils.i18n import i18n
+
+
+def test_new_feature_english_labels(qapp):
+    from lightdb_studio.ui.connection_dialog import ConnectionDialog
+    from lightdb_studio.ui.param_query import ParameterizedQueryDialog
+    from lightdb_studio.ui.scheduler_panel import JobEditorDialog
+
+    old = i18n.lang
+    i18n.set_lang('en_US')
+    try:
+        dlg = ConnectionDialog()
+        try:
+            groups = [dlg.group_combo.itemText(i)
+                      for i in range(dlg.group_combo.count())]
+            assert 'Development' in groups, groups
+            assert '开发' not in groups, groups
+            assert dlg.color_combo.itemText(4) == 'Red'
+        finally:
+            dlg.close()
+
+        param = ParameterizedQueryDialog('SELECT ?')
+        try:
+            assert param.windowTitle() == 'Parameterized Execution'
+            assert param.count_label.text().startswith('Placeholders:')
+        finally:
+            param.close()
+
+        job = JobEditorDialog()
+        try:
+            job.type_combo.setCurrentIndex(2)
+            assert job.backup_group.title() == 'Backup chain'
+            assert job.backup_action_combo.itemText(0) == \
+                'Initialize new chain'
+            assert job.backup_keep_chains_spin.suffix().strip() == 'chains'
+        finally:
+            job.close()
+    finally:
+        i18n.set_lang(old)

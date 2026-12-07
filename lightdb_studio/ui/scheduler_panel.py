@@ -11,6 +11,7 @@ from PySide6.QtGui import QColor, QFont
 from datetime import datetime
 
 from ..core.scheduler import Scheduler, ScheduledJob
+from ..utils.i18n import i18n
 
 
 from .ui_fit import FitToScreenMixin
@@ -34,7 +35,8 @@ class JobEditorDialog(FitToScreenMixin, QDialog):
         form.addRow("任务名称:", self.name_edit)
 
         self.type_combo = QComboBox()
-        self.type_combo.addItems(['执行 SQL', '生成报表', '备份链'])
+        self.type_combo.addItems(
+            ['执行 SQL', '生成报表', i18n.t('sched.backup_group')])
         self.type_combo.currentIndexChanged.connect(self._on_type_change)
         form.addRow("任务类型:", self.type_combo)
 
@@ -62,33 +64,42 @@ class JobEditorDialog(FitToScreenMixin, QDialog):
         self.report_combo.addItems(self.report_names)
         layout.addWidget(self.report_combo)
 
-        self.backup_group = QGroupBox("备份链")
+        self.backup_group = QGroupBox(i18n.t('sched.backup_group'))
         bg = QFormLayout(self.backup_group)
         self.backup_data_edit = QLineEdit()
-        self.backup_data_edit.setPlaceholderText('LightDB data 目录')
+        self.backup_data_edit.setPlaceholderText(
+            i18n.t('sched.data_placeholder'))
         data_row = QHBoxLayout()
         data_row.addWidget(self.backup_data_edit)
-        data_btn = QPushButton('浏览...')
+        data_btn = QPushButton(i18n.t('sched.browse'))
         data_btn.clicked.connect(self._browse_backup_data)
         data_row.addWidget(data_btn)
-        bg.addRow("data 目录:", data_row)
+        bg.addRow(i18n.t('sched.backup_data'), data_row)
         self.backup_root_edit = QLineEdit()
-        self.backup_root_edit.setPlaceholderText('留空使用工具中设置的备份根目录')
+        self.backup_root_edit.setPlaceholderText(
+            i18n.t('sched.root_placeholder'))
         root_row = QHBoxLayout()
         root_row.addWidget(self.backup_root_edit)
-        root_btn = QPushButton('浏览...')
+        root_btn = QPushButton(i18n.t('sched.browse'))
         root_btn.clicked.connect(self._browse_backup_root)
         root_row.addWidget(root_btn)
-        bg.addRow("备份根目录:", root_row)
+        bg.addRow(i18n.t('sched.backup_root'), root_row)
         self.backup_action_combo = QComboBox()
-        self.backup_action_combo.addItems(
-            ['初始化新链', '追加增量到最新链'])
-        bg.addRow("动作:", self.backup_action_combo)
+        self.backup_action_combo.addItems([
+            i18n.t('sched.backup_init'), i18n.t('sched.backup_incr')])
+        bg.addRow(i18n.t('sched.backup_action'), self.backup_action_combo)
         self.backup_keep_spin = QSpinBox()
         self.backup_keep_spin.setRange(1, 1000)
         self.backup_keep_spin.setValue(7)
-        self.backup_keep_spin.setSuffix(" 段")
-        bg.addRow("保留增量:", self.backup_keep_spin)
+        self.backup_keep_spin.setSuffix(i18n.t('sched.seg_suffix'))
+        bg.addRow(i18n.t('sched.keep_increments'), self.backup_keep_spin)
+        self.backup_keep_chains_spin = QSpinBox()
+        self.backup_keep_chains_spin.setRange(1, 1000)
+        self.backup_keep_chains_spin.setValue(10)
+        self.backup_keep_chains_spin.setSuffix(
+            i18n.t('sched.chain_suffix'))
+        bg.addRow(i18n.t('sched.keep_chains'),
+                  self.backup_keep_chains_spin)
         layout.addWidget(self.backup_group)
 
         # 触发
@@ -173,6 +184,8 @@ class JobEditorDialog(FitToScreenMixin, QDialog):
         self.backup_action_combo.setCurrentIndex(
             1 if j.backup_action == 'incr' else 0)
         self.backup_keep_spin.setValue(int(j.backup_keep or 7))
+        self.backup_keep_chains_spin.setValue(
+            int(j.backup_keep_chains or 10))
 
         # 触发
         trigger_map = {'once': 0, 'interval': 1,
@@ -214,13 +227,13 @@ class JobEditorDialog(FitToScreenMixin, QDialog):
 
     def _browse_backup_data(self):
         path = QFileDialog.getExistingDirectory(
-            self, '选择 LightDB data 目录', self.backup_data_edit.text())
+            self, i18n.t('sched.backup_data'), self.backup_data_edit.text())
         if path:
             self.backup_data_edit.setText(path)
 
     def _browse_backup_root(self):
         path = QFileDialog.getExistingDirectory(
-            self, '选择备份链根目录', self.backup_root_edit.text())
+            self, i18n.t('sched.backup_root'), self.backup_root_edit.text())
         if path:
             self.backup_root_edit.setText(path)
 
@@ -246,6 +259,7 @@ class JobEditorDialog(FitToScreenMixin, QDialog):
         j.backup_action = (
             'incr' if self.backup_action_combo.currentIndex() == 1 else 'init')
         j.backup_keep = self.backup_keep_spin.value()
+        j.backup_keep_chains = self.backup_keep_chains_spin.value()
 
         trigger_map = ['once', 'interval', 'daily', 'weekly', 'monthly']
         j.trigger = trigger_map[self.trigger_combo.currentIndex()]
@@ -371,7 +385,8 @@ class SchedulerPanel(FitToScreenMixin, QDialog):
             self.jobs_table.setItem(
                 r, 2, QTableWidgetItem(
                     {'sql': 'SQL', 'report': '报表',
-                     'backup': '备份链'}.get(j.job_type, j.job_type)))
+                     'backup': i18n.t('sched.backup_group')}.get(
+                         j.job_type, j.job_type)))
 
             # 频率描述
             freq = self._fmt_freq(j)

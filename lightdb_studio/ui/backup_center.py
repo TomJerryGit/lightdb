@@ -10,6 +10,7 @@
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -108,6 +109,39 @@ def next_chain_dir(root):
         candidate = root / f'{base}_{suffix}'
         suffix += 1
     return candidate
+
+
+def prune_old_chains(root, keep, protect=()):
+    """只删除根目录下带 chain_manifest.json 的旧链，保留最新 keep 条。
+
+    不递归删除其它目录；当前链/显式 protect 路径永远保留。
+    """
+    root = Path(root).expanduser()
+    keep = int(keep or 0)
+    if keep <= 0 or not root.is_dir():
+        return {'ok': True, 'removed': [], 'errors': []}
+    protected = {Path(p).resolve() for p in protect or []}
+    chains = []
+    for child in root.iterdir():
+        try:
+            if child.is_dir() and (child / 'chain_manifest.json').is_file():
+                chains.append(child)
+        except OSError:
+            continue
+    chains.sort(key=lambda p: (p.stat().st_mtime, p.name), reverse=True)
+    keep_paths = set(chains[:keep])
+    removed = []
+    errors = []
+    for child in chains:
+        resolved = child.resolve()
+        if resolved in protected or resolved in keep_paths:
+            continue
+        try:
+            shutil.rmtree(child)
+            removed.append(str(child))
+        except Exception as exc:                      # noqa: BLE001
+            errors.append(f'{child}: {exc}')
+    return {'ok': not errors, 'removed': removed, 'errors': errors}
 
 
 def _sha256_file(path) -> str:

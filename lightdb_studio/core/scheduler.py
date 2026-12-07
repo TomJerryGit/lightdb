@@ -31,6 +31,7 @@ class ScheduledJob:
     backup_root: str = ""
     backup_action: str = "init"    # init / incr
     backup_keep: int = 7           # incr 后保留的增量段数
+    backup_keep_chains: int = 10   # 备份根目录保留的完整链数量
     export_format: str = "csv"     # csv / excel / html
     export_dir: str = ""
     # 触发: 'once' | 'interval' | 'daily' | 'weekly' | 'monthly'

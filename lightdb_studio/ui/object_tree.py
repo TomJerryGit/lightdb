@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QTreeWidget, QTreeWidgetItem,
     QMenu, QMessageBox, QInputDialog, QToolBar, QLineEdit,
     QPushButton, QHBoxLayout, QLabel, QApplication, QAbstractItemView,
-    QToolButton, QFileDialog,
+    QToolButton, QFileDialog, QComboBox,
 )
 from PySide6.QtCore import Qt, Signal, QMimeData, QTimer, QSize, QObject
 from PySide6.QtGui import (
@@ -17,6 +17,7 @@ from PySide6.QtGui import (
 
 from ..db.connection import DBConnection
 from ..db.metadata import MetadataLoader
+from ..utils.i18n import i18n
 from .theme import icon_color
 from .perf import timed
 
@@ -119,6 +120,7 @@ def mono_tree_icon(kind):
 
 # 节点类型
 NODE_CONN = 'conn'
+NODE_CONN_GROUP = 'conn_group'
 NODE_DB = 'db'
 NODE_TABLE_FOLDER = 'tables'
 NODE_TABLE = 'table'
@@ -211,6 +213,14 @@ class ObjectTree(QWidget):
         self.filter_edit.textChanged.connect(self._apply_filter)
         bar_layout.addWidget(self.filter_edit)
 
+        self.group_filter = QComboBox()
+        self.group_filter.setFixedWidth(112)
+        self.group_filter.addItem(i18n.t('tree.all_groups'), '')
+        self.group_filter.setToolTip(i18n.t('tree.group_filter_tip'))
+        self.group_filter.currentIndexChanged.connect(
+            lambda _i: self._apply_group_filter())
+        bar_layout.addWidget(self.group_filter)
+
         new_btn = QToolButton()
         new_btn.setText("＋")
         new_btn.setFixedWidth(26)
@@ -273,6 +283,78 @@ class ObjectTree(QWidget):
 
     # ==================== 对外接口 ====================
 
+    def _find_group_item(self, group):
+        for i in range(self.tree.topLevelItemCount()):
+            item = self.tree.topLevelItem(i)
+            data = item.data(0, Qt.UserRole)
+            if data and data[0] == NODE_CONN_GROUP and data[1] == group:
+                return item
+        return None
+
+    def _connection_items(self):
+        for i in range(self.tree.topLevelItemCount()):
+            top = self.tree.topLevelItem(i)
+            data = top.data(0, Qt.UserRole)
+            if data and data[0] == NODE_CONN:
+                yield top
+            elif data and data[0] == NODE_CONN_GROUP:
+                for j in range(top.childCount()):
+                    child = top.child(j)
+                    cdata = child.data(0, Qt.UserRole)
+                    if cdata and cdata[0] == NODE_CONN:
+                        yield child
+
+    def _find_connection_item(self, name):
+        for item in self._connection_items():
+            data = item.data(0, Qt.UserRole)
+            if data and data[0] == NODE_CONN and data[1] == name:
+                return item
+        return None
+
+    def _populate_group_filter(self):
+        current = self.group_filter.currentData()
+        groups = sorted({
+            str(getattr(conn.config, 'group', '') or '').strip()
+            for conn in self.connections.values()
+            if str(getattr(conn.config, 'group', '') or '').strip()})
+        self.group_filter.blockSignals(True)
+        self.group_filter.clear()
+        self.group_filter.addItem('全部分组', '')
+        self.group_filter.addItem(i18n.t('tree.ungrouped'), '__none__')
+        for group in groups:
+            self.group_filter.addItem(group, group)
+        index = self.group_filter.findData(current) if current else 0
+        self.group_filter.setCurrentIndex(index if index >= 0 else 0)
+        self.group_filter.blockSignals(False)
+        self._apply_group_filter()
+
+    def _set_group_filter(self, group):
+        index = self.group_filter.findData(group)
+        if index >= 0:
+            self.group_filter.setCurrentIndex(index)
+            self._apply_group_filter()
+
+    def _apply_group_filter(self):
+        if not hasattr(self, 'group_filter'):
+            return
+        target = self.group_filter.currentData() or ''
+        for i in range(self.tree.topLevelItemCount()):
+            item = self.tree.topLevelItem(i)
+            data = item.data(0, Qt.UserRole)
+            if not data:
+                continue
+            if data[0] == NODE_CONN_GROUP:
+                visible = not target or (
+                    target != '__none__' and data[1] == target)
+            elif data[0] == NODE_CONN:
+                meta = item.data(0, Qt.UserRole + 1) or {}
+                group = str(meta.get('group') or '').strip()
+                visible = not target or (
+                    target == '__none__' and not group) or group == target
+            else:
+                continue
+            item.setHidden(not visible)
+
     def add_connection(self, info, conn: DBConnection):
         """添加一个连接节点"""
         self.connections[info.name] = conn
@@ -282,6 +364,18 @@ class ObjectTree(QWidget):
         group = str(getattr(info, 'group', '') or '').strip()
         if group:
             label = f'{info.name}  ·  {group}'
+            group_item = self._find_group_item(group)
+            if group_item is None:
+                group_item = QTreeWidgetItem(self.tree)
+                group_item.setText(0, group)
+                group_item.setIcon(0, mono_tree_icon('folder'))
+                group_item.setData(0, Qt.UserRole, (NODE_CONN_GROUP, group))
+                group_item.setData(0, Qt.UserRole + 1, {'group': group})
+                font = group_item.font(0)
+                font.setBold(True)
+                group_item.setFont(0, font)
+                group_item.setExpanded(True)
+            root = QTreeWidgetItem(group_item)
         root.setText(0, label)
         root.setIcon(0, mono_tree_icon(NODE_CONN))
         color = str(getattr(info, 'color', '') or '').strip()
@@ -294,7 +388,8 @@ class ObjectTree(QWidget):
         root.setData(0, Qt.UserRole, (NODE_CONN, info.name))
         root.setData(0, Qt.UserRole + 1, {'host': info.host,
                                           'port': info.port,
-                                          'user': info.user})
+                                          'user': info.user,
+                                          'group': group})
         root.setExpanded(True)
         font = root.font(0)
         font.setBold(True)
@@ -318,6 +413,7 @@ class ObjectTree(QWidget):
             err_item.setText(0, f"⚠ 加载失败: {e}")
             err_item.setForeground(0, QColor("#f48771"))
         self._refresh_empty_hint()
+        self._populate_group_filter()
 
     def select_connection(self, name: str) -> bool:
         """把 `name` 这条连接设为「当前连接」（找不到返回 False）。
@@ -326,22 +422,28 @@ class ObjectTree(QWidget):
         `get_current_connection()` / `MainWindow._get_current_conn()` 立刻
         返回它，用户不必先去树里点一下。
         """
-        for i in range(self.tree.topLevelItemCount()):
-            item = self.tree.topLevelItem(i)
-            data = item.data(0, Qt.UserRole)
-            if data and data[0] == NODE_CONN and data[1] == name:
-                self.tree.setCurrentItem(item)
-                return True
+        item = self._find_connection_item(name)
+        if item is not None:
+            self.tree.setCurrentItem(item)
+            return True
         return False
 
     def remove_connection(self, name: str):
-        # 遍历顶层节点
-        for i in range(self.tree.topLevelItemCount()):
-            item = self.tree.topLevelItem(i)
-            data = item.data(0, Qt.UserRole)
-            if data and data[0] == NODE_CONN and data[1] == name:
-                self.tree.takeTopLevelItem(i)
-                break
+        item = self._find_connection_item(name)
+        if item is not None:
+            parent = item.parent()
+            if parent is not None:
+                parent.removeChild(item)
+                if parent.data(0, Qt.UserRole) and \
+                        parent.data(0, Qt.UserRole)[0] == NODE_CONN_GROUP \
+                        and parent.childCount() == 0:
+                    idx = self.tree.indexOfTopLevelItem(parent)
+                    if idx >= 0:
+                        self.tree.takeTopLevelItem(idx)
+            else:
+                idx = self.tree.indexOfTopLevelItem(item)
+                if idx >= 0:
+                    self.tree.takeTopLevelItem(idx)
         if name in self.connections:
             try:
                 self.connections[name].close()
@@ -349,6 +451,7 @@ class ObjectTree(QWidget):
                 pass
             del self.connections[name]
         self._refresh_empty_hint()
+        self._populate_group_filter()
 
     def _refresh_empty_hint(self):
         """有连接时显示树，无连接时显示居中的空态提示。"""
@@ -905,7 +1008,16 @@ class ObjectTree(QWidget):
                 cb.setText(str(value))
             self.notified.emit(f'已复制: {value}')
 
-        if node_type == NODE_CONN:
+        if node_type == NODE_CONN_GROUP:
+            add(i18n.t('tree.group_expand'),
+                lambda: item.setExpanded(True), 'folder')
+            add(i18n.t('tree.group_collapse'),
+                lambda: item.setExpanded(False), 'folder')
+            add(i18n.t('tree.group_only'),
+                lambda: self._set_group_filter(name), 'eye')
+            add(i18n.t('tree.group_copy'),
+                lambda: copy_text(name), 'copy')
+        elif node_type == NODE_CONN:
             add("断开连接", lambda: self.remove_connection(name), 'delete')
             add("刷新", lambda: self._reload_connection(item, name),
                 'refresh')
@@ -950,21 +1062,21 @@ class ObjectTree(QWidget):
             batch = self._batch_table_names(item)
             if len(batch) > 1:
                 menu.addSeparator()
-                add(f"批量删除 {len(batch)} 张表…",
+                add(i18n.t('tree.batch_delete').format(n=len(batch)),
                     lambda: self._drop_tables_batch(
                         batch, conn_name, db_name), 'delete')
-                add(f"批量生成 SELECT（{len(batch)} 张表）",
+                add(i18n.t('tree.batch_select').format(n=len(batch)),
                     lambda: self.new_query_requested.emit(
                         ';\n'.join(
                             f"SELECT * FROM {self._qualified_table(db_name, n)}"
                             f" LIMIT 200"
                             for n in batch)), 'code')
-                add(f"复制 {len(batch)} 个表名",
+                add(i18n.t('tree.batch_copy').format(n=len(batch)),
                     lambda: copy_text('\n'.join(batch)), 'copy')
-                add(f"批量导出 {len(batch)} 张表（CSV）…",
+                add(i18n.t('tree.batch_export').format(n=len(batch)),
                     lambda: self._export_tables_batch(
                         batch, conn_name, db_name), 'export')
-                add("批量刷新所选表",
+                add(i18n.t('tree.batch_refresh'),
                     lambda: self._refresh_conn_root(conn_name), 'refresh')
         elif node_type == NODE_COLUMN:
             add("复制列名", lambda: copy_text(name), 'copy')
@@ -1198,11 +1310,7 @@ class ObjectTree(QWidget):
         # 即时过滤：有搜索词时先把尚未展开的库懒加载出来，再匹配表名
         if self._filter_text:
             try:
-                for i in range(self.tree.topLevelItemCount()):
-                    conn_item = self.tree.topLevelItem(i)
-                    data = conn_item.data(0, Qt.UserRole)
-                    if not data or data[0] != NODE_CONN:
-                        continue
+                for conn_item in list(self._connection_items()):
                     for j in range(conn_item.childCount()):
                         db_item = conn_item.child(j)
                         if db_item.childCount() == 1 and \
@@ -1309,12 +1417,7 @@ class ObjectTree(QWidget):
         return conn or self.get_current_connection()
 
     def _conn_root_for(self, conn_name):
-        for i in range(self.tree.topLevelItemCount()):
-            item = self.tree.topLevelItem(i)
-            data = item.data(0, Qt.UserRole)
-            if data and data[0] == NODE_CONN and data[1] == conn_name:
-                return item
-        return None
+        return self._find_connection_item(conn_name)
 
     def _refresh_conn_root(self, conn_name):
         root = self._conn_root_for(conn_name)

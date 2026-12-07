@@ -267,6 +267,44 @@ def test_generated_table_sql_is_database_qualified(window):
     assert got == ['SELECT * FROM `shop`.`orders` LIMIT 200']
 
 
+def test_object_tree_group_nodes_and_filter(window):
+    from PySide6.QtCore import Qt
+    from lightdb_studio.config import ConnectionInfo
+    from lightdb_studio.ui.object_tree import NODE_CONN, NODE_CONN_GROUP
+
+    class FakeConn:
+        def __init__(self, info):
+            self.config = info
+
+        def query(self, _sql):
+            return [], []
+
+        def close(self):
+            pass
+
+    info = ConnectionInfo(name='生产库', group='生产')
+    window.object_tree.add_connection(info, FakeConn(info))
+    try:
+        tree = window.object_tree
+        groups = [tree.tree.topLevelItem(i) for i in range(
+            tree.tree.topLevelItemCount())
+            if tree.tree.topLevelItem(i).data(0, Qt.UserRole)
+            and tree.tree.topLevelItem(i).data(0, Qt.UserRole)[0]
+            == NODE_CONN_GROUP]
+        assert groups, '应存在生产分组节点'
+        group_item = groups[0]
+        assert group_item.childCount() == 1
+        assert group_item.child(0).data(0, Qt.UserRole)[0] == NODE_CONN
+        assert tree.group_filter.findData('生产') >= 0
+        tree._set_group_filter('生产')
+        assert not group_item.isHidden()
+        assert not group_item.child(0).isHidden()
+        tree._set_group_filter('__none__')
+        assert group_item.isHidden()
+    finally:
+        window.object_tree.remove_connection('生产库')
+
+
 def test_scheduled_backup_incr_prunes_keep(window, tmp_path, monkeypatch):
     from types import SimpleNamespace
     from lightdb_studio.ui import backup_center as bc

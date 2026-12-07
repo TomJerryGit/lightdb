@@ -34,6 +34,7 @@ from ..config import ConnectionInfo
 from ..core import db_types
 from ..core.db_errors import server_start_command
 from ..db.connection import DBConnection
+from ..utils.i18n import i18n
 from .error_prompts import show_connection_error
 
 
@@ -131,6 +132,11 @@ class ConnectionDialog(QDialog):
         self.group_combo.setEditable(True)
         self.group_combo.setInsertPolicy(QComboBox.NoInsert)
         groups = list(self.DEFAULT_GROUPS)
+        localized = [i18n.t(key) for key in (
+            'conn.group.development', 'conn.group.test',
+            'conn.group.staging', 'conn.group.production')]
+        if i18n.lang != 'zh_CN':
+            groups = localized
         for group in self._groups:
             if group not in groups:
                 groups.append(group)
@@ -139,20 +145,20 @@ class ConnectionDialog(QDialog):
         self.group_combo.addItems(groups)
         self.group_combo.setCurrentText(self.info.group or '')
         self.group_combo.setPlaceholderText(
-            '选择已有分组，或直接输入新分组（可空）')
-        self.group_combo.setToolTip(
-            '常用环境：开发 / 测试 / 预发布 / 生产；可直接输入自定义分组')
-        form.addRow("分组:", self.group_combo)
+            i18n.t('conn.group_placeholder'))
+        self.group_combo.setToolTip(i18n.t('conn.group_tooltip'))
+        form.addRow(i18n.t('conn.group'), self.group_combo)
 
         self.color_combo = QComboBox()
-        for label, value in (
-                ('无', ''),
-                ('蓝色', '#4e9cff'),
-                ('绿色', '#3fb950'),
-                ('橙色', '#d29922'),
-                ('红色', '#f85149'),
-                ('紫色', '#bc8cff')):
-            self.color_combo.addItem(label, value)
+        for key, value in (
+                ('conn.color.none', ''),
+                ('conn.color.blue', '#4e9cff'),
+                ('conn.color.green', '#3fb950'),
+                ('conn.color.orange', '#d29922'),
+                ('conn.color.red', '#f85149'),
+                ('conn.color.purple', '#bc8cff')):
+            self.color_combo.addItem(i18n.t(key), value)
+        form.addRow(i18n.t('conn.color'), self.color_combo)
         form.addRow("颜色:", self.color_combo)
 
         self.host_edit = QLineEdit()

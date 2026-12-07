@@ -755,7 +755,7 @@ class MainWindow(QMainWindow):
         a.triggered.connect(self._exec_statement)
         m_query.addAction(a)
 
-        a = QAction("参数化执行...", self)
+        a = QAction(i18n.t('action.param_exec'), self)
         a.setToolTip('用 ? 占位，参数每行一个，通过 pymysql 参数绑定执行')
         a.triggered.connect(self._open_parameterized_query)
         m_query.addAction(a)
@@ -882,17 +882,17 @@ class MainWindow(QMainWindow):
         a.triggered.connect(self._open_production_panel)
         m_tools.addAction(a)
 
-        a = QAction("新建默认备份根目录", self)
+        a = QAction(i18n.t('action.create_default_backup_root'), self)
         a.setToolTip('创建 ~/.lightdb_studio/backup_chains 并设为当前备份根目录')
         a.triggered.connect(self._create_default_backup_root)
         m_tools.addAction(a)
 
-        a = QAction("设置备份根目录...", self)
+        a = QAction(i18n.t('action.set_backup_root'), self)
         a.setToolTip('选择或创建增量备份链根目录；会记住选择并用于备份分类页')
         a.triggered.connect(self._choose_backup_root)
         m_tools.addAction(a)
 
-        a = QAction("💾 备份中心（增量链）...", self)
+        a = QAction(i18n.t('action.backup_center'), self)
         a.setToolTip('增量备份链：基线/增量列表、创建、prune、恢复向导')
         a.triggered.connect(self._open_backup_center)
         m_tools.addAction(a)
@@ -3566,7 +3566,8 @@ class MainWindow(QMainWindow):
     def _run_scheduled_backup(self, job):
         """调度器线程调用：init 自动建链，incr 追加到最新链。"""
         from .backup_center import (
-            load_backup_root, list_chains, next_chain_dir, run_chain_cli)
+            load_backup_root, list_chains, next_chain_dir,
+            prune_old_chains, run_chain_cli)
         data_dir = str(getattr(job, 'backup_data_dir', '') or '').strip()
         if not data_dir or not Path(data_dir).is_dir():
             return {'ok': False, 'error': f'data 目录不存在: {data_dir}'}
@@ -3603,6 +3604,22 @@ class MainWindow(QMainWindow):
                                  + str(prune.get('error') or ''),
                         'chain_dir': str(chain_dir),
                     }
+        keep_chains = int(getattr(job, 'backup_keep_chains', 0) or 0)
+        if result.get('ok') and keep_chains > 0:
+            cleanup = prune_old_chains(
+                root, keep_chains, protect=[str(chain_dir)])
+            if cleanup.get('removed'):
+                output += '\n清理旧链: ' + ', '.join(
+                    Path(p).name for p in cleanup['removed'])
+            if not cleanup.get('ok'):
+                return {
+                    'ok': False,
+                    'output': output[-4000:],
+                    'rows': 0,
+                    'error': '备份成功，但清理旧链失败: '
+                             + '; '.join(cleanup.get('errors') or []),
+                    'chain_dir': str(chain_dir),
+                }
         return {
             'ok': bool(result.get('ok')),
             'output': output[-4000:],
