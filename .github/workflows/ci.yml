@@ -123,6 +123,9 @@ jobs:
       - name: Claims registry (README markers <-> docs/claims.json)
         run: python scripts/check_claims.py
 
+      - name: UI i18n ratchet (no new hardcoded Chinese widget text)
+        run: python scripts/check_ui_i18n.py
+
       - name: GUI smoke (offscreen, fail fast)
         env:
           QT_QPA_PLATFORM: offscreen
