@@ -168,6 +168,10 @@ def test_real_test_connection_and_error(home, tmp_path, monkeypatch):
     infos, errors = [], []
     monkeypatch.setattr(QMessageBox, 'information',
                         staticmethod(lambda *a, **k: infos.append(a[2])))
+    import lightdb_studio.ui.toast as toast_mod
+    monkeypatch.setattr(
+        toast_mod, 'show_toast',
+        lambda parent, message: infos.append(message))
     import lightdb_studio.ui.connection_dialog as cd
     monkeypatch.setattr(cd, 'show_connection_error',
                         lambda parent, exc, host=None, port=None,

@@ -2146,9 +2146,14 @@ class MainWindow(QMainWindow):
         return 8898
 
     def _new_connection(self):
+        groups = sorted({
+            str(getattr(c, 'group', '') or '').strip()
+            for c in getattr(self.config, 'connections', [])
+            if str(getattr(c, 'group', '') or '').strip()})
         try:
             dlg = ConnectionDialog(
-                self, default_port=self._suggest_connection_port())
+                self, default_port=self._suggest_connection_port(),
+                groups=groups)
         except TypeError:
             dlg = ConnectionDialog(self)
         if dlg.exec() != QDialog.Accepted:

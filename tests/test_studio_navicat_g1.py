@@ -476,7 +476,7 @@ def test_connection_duplicate_edit_delete(home, tmp_path, monkeypatch):
 
 
 class FakeConnectionDialog:
-    def __init__(self, parent=None, info=None):
+    def __init__(self, parent=None, info=None, groups=None):
         from lightdb_studio.config import ConnectionInfo
         self.info = ConnectionInfo(**info.__dict__)
         self.info.host = 'edited-host'

@@ -457,7 +457,7 @@ def test_dialog_group_and_color_fields():
 
     dlg = _dialog()
     try:
-        dlg.group_edit.setText('测试环境')
+        dlg.group_combo.setCurrentText('测试环境')
         idx = dlg.color_combo.findData('#3fb950')
         dlg.color_combo.setCurrentIndex(idx)
         info = dlg._collect()
@@ -469,7 +469,7 @@ def test_dialog_group_and_color_fields():
     dlg = _dialog(ConnectionInfo(name='带分组', group='生产',
                                  color='#f85149'))
     try:
-        assert dlg.group_edit.text() == '生产'
+        assert dlg.group_combo.currentText() == '生产'
         assert dlg.color_combo.currentData() == '#f85149'
     finally:
         dlg.close()

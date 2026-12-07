@@ -66,13 +66,14 @@ class ConnectionDialog(QDialog):
     _LAST_FORM = {}
 
     def __init__(self, parent=None, info: ConnectionInfo = None,
-                 default_port=None, remember=True):
+                 default_port=None, remember=True, groups=None):
         super().__init__(parent)
         self.setWindowTitle("连接到 LightDB")
         self.setMinimumWidth(460)
         self._is_new = info is None
         self._default_port = default_port
         self._remember = bool(remember)
+        self._groups = [str(g).strip() for g in (groups or []) if str(g).strip()]
         self.info = info if info is not None else ConnectionInfo()
         # 类型不落盘：**打开已有连接**时按端口反推（`db_types.kind_for_port`：
         # 8899→LightDB，3306→MySQL，其它→其它 MySQL 兼容）。新建连接
@@ -124,9 +125,17 @@ class ConnectionDialog(QDialog):
         self.name_edit.setPlaceholderText("例如: 本地开发库")
         form.addRow("连接名称:", self.name_edit)
 
-        self.group_edit = QLineEdit()
-        self.group_edit.setPlaceholderText("例如: 开发 / 测试 / 生产（可空）")
-        form.addRow("分组:", self.group_edit)
+        self.group_combo = QComboBox()
+        self.group_combo.setEditable(True)
+        self.group_combo.setInsertPolicy(QComboBox.NoInsert)
+        groups = list(self._groups)
+        if self.info.group and self.info.group not in groups:
+            groups.append(self.info.group)
+        self.group_combo.addItems(groups)
+        self.group_combo.setCurrentText(self.info.group or '')
+        self.group_combo.setPlaceholderText(
+            '选择已有分组，或直接输入新分组（可空）')
+        form.addRow("分组:", self.group_combo)
 
         self.color_combo = QComboBox()
         for label, value in (
@@ -363,8 +372,9 @@ class ConnectionDialog(QDialog):
         self.user_edit.setText(self.info.user)
         self.pwd_edit.setText(self.info.password)
         self.db_edit.setText(self.info.database)
-        if hasattr(self, 'group_edit'):
-            self.group_edit.setText(getattr(self.info, 'group', '') or '')
+        if hasattr(self, 'group_combo'):
+            self.group_combo.setCurrentText(
+                getattr(self.info, 'group', '') or '')
         if hasattr(self, 'color_combo'):
             index = self.color_combo.findData(
                 getattr(self.info, 'color', '') or '')
@@ -563,8 +573,8 @@ class ConnectionDialog(QDialog):
             ssl=self.ssl_check.isChecked(),
             ssl_options=self.build_ssl_params(silent=True),
             ssh_options=self.build_ssh_options(),
-            group=self.group_edit.text().strip() if hasattr(
-                self, 'group_edit') else '',
+            group=self.group_combo.currentText().strip() if hasattr(
+                self, 'group_combo') else '',
             color=(self.color_combo.currentData() or '') if hasattr(
                 self, 'color_combo') else '',
         )
@@ -897,12 +907,22 @@ def edit_connection(parent, config, name, dialog_class=None):
     if info is None:
         return {'ok': False, 'error': f'连接不存在: {name}'}
     cls = dialog_class or ConnectionDialog
-    dlg = cls(parent, info=ConnectionInfo(
+    groups = sorted({
+        str(getattr(c, 'group', '') or '').strip()
+        for c in getattr(config, 'connections', [])
+        if str(getattr(c, 'group', '') or '').strip()})
+    info = ConnectionInfo(
         name=info.name, host=info.host, port=info.port, user=info.user,
         password=info.password, database=info.database,
         charset=info.charset, ssl=info.ssl,
         ssl_options=dict(getattr(info, 'ssl_options', None) or {}),
-        ssh_options=dict(getattr(info, 'ssh_options', None) or {})))
+        ssh_options=dict(getattr(info, 'ssh_options', None) or {}),
+        group=getattr(info, 'group', '') or '',
+        color=getattr(info, 'color', '') or '')
+    try:
+        dlg = cls(parent, info=info, groups=groups)
+    except TypeError:
+        dlg = cls(parent, info=info)
     # 保留高级 SSL/SSH 配置（若原连接带有时）
     if getattr(info, 'ssl_options', None):
         dlg.info.ssl_options = dict(info.ssl_options)
