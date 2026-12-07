@@ -567,7 +567,7 @@ class MainWindow(QMainWindow):
         mb = self.menuBar()
 
         # ---------- 文件 ----------
-        m_file = mb.addMenu("文件(&F)")
+        m_file = mb.addMenu(i18n.t('menu.file'))
 
         a = QAction("新建连接...", self)
         a.triggered.connect(self._new_connection)
@@ -629,7 +629,7 @@ class MainWindow(QMainWindow):
         m_file.addAction(a)
 
         # ---------- 编辑 ----------
-        m_edit = mb.addMenu("编辑(&E)")
+        m_edit = mb.addMenu(i18n.t('menu.edit'))
 
         a = QAction("关闭当前标签", self)
         a.setShortcut(QKeySequence("Ctrl+W"))
@@ -738,7 +738,7 @@ class MainWindow(QMainWindow):
         m_layout.addAction(a)
 
         # ---------- 查询 ----------
-        m_query = mb.addMenu("查询(&Q)")
+        m_query = mb.addMenu(i18n.t('menu.query'))
 
         a = QAction("执行", self)
         a.setShortcut(QKeySequence("F5"))
@@ -811,7 +811,7 @@ class MainWindow(QMainWindow):
         m_query.addAction(a)
 
         # ---------- 表 ----------
-        m_table = mb.addMenu("表(&T)")
+        m_table = mb.addMenu(i18n.t('menu.table'))
 
         a = QAction("新建表...", self)
         a.setShortcut(QKeySequence("Ctrl+T"))
@@ -1007,7 +1007,7 @@ class MainWindow(QMainWindow):
         self._new_window_action = a
 
         # ---------- 窗口（N1：菜单结构 文件/编辑/视图/查询/工具/窗口/帮助） ----------
-        m_window = mb.addMenu("窗口(&W)")
+        m_window = mb.addMenu(i18n.t('menu.window'))
         m_window.addAction(self._new_window_action)
         m_window.addAction(self._close_tab_action)
         a = QAction("关闭窗口", self)

@@ -20,6 +20,7 @@ _ZH = {
     'menu.tools': '工具(&O)',
     'menu.view': '视图(&V)',
     'menu.help': '帮助(&H)',
+    'menu.window': '窗口(&W)',
     # ---------- 菜单项 / 动作 ----------
     'action.new_connection': '新建连接...',
     'action.check_updates': '检查更新...',
@@ -364,9 +365,10 @@ _EN = {
     'menu.edit': '&Edit',
     'menu.query': '&Query',
     'menu.table': '&Table',
-    'menu.tools': '&Tools',
+    'menu.tools': 'Tools',
     'menu.view': '&View',
     'menu.help': '&Help',
+    'menu.window': '&Window',
     # ---------- actions ----------
     'action.new_connection': 'New Connection...',
     'action.check_updates': 'Check for Updates...',
