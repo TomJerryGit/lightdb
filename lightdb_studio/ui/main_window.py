@@ -1540,8 +1540,14 @@ class MainWindow(QMainWindow):
                 count = len(chain.get('entries') or chain.get('segments') or [])
                 data.append((chain.get('name', ''), [
                     chain.get('name', ''), count, chain.get('path', '')]))
-            return (['链名称', '段数', '路径'], data,
-                    f'根目录: {root}；双击打开备份中心')
+            jobs = [j for j in getattr(self.scheduler, 'jobs', []) or []
+                    if getattr(j, 'job_type', '') == 'backup']
+            hint = i18n.t('backup.page_root').format(
+                root=root, chains=len(data))
+            if jobs:
+                hint += i18n.t('backup.page_jobs').format(n=len(jobs))
+            hint += i18n.t('backup.page_open')
+            return (['链名称', '段数', '路径'], data, hint)
         if group == '计划':
             data = []
             for job in getattr(self.scheduler, 'jobs', []) or []:

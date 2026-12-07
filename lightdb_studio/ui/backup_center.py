@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QLineEdit,
     QTableWidget, QTableWidgetItem, QTabWidget, QWidget, QFileDialog,
     QMessageBox, QSpinBox, QComboBox, QTextEdit, QProgressDialog, QGroupBox,
-    QFormLayout,
+    QFormLayout, QInputDialog,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -403,6 +403,7 @@ def run_chain_cli(action, chain_dir='', data_dir='', target='', to=None,
             'target': str(target), 'data_dir': str(data_dir)}
 
 
+from ..utils.i18n import i18n
 from .ui_fit import FitToScreenMixin
 class ChainWorker(QThread):
     log = Signal(str)
@@ -493,6 +494,10 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
         self.prune_btn = QPushButton('清理旧增量 (prune)')
         self.prune_btn.clicked.connect(self._run_prune)
         ops.addWidget(self.prune_btn)
+        self.cleanup_btn = QPushButton(i18n.t('backup.cleanup_chains'))
+        self.cleanup_btn.setToolTip(i18n.t('backup.cleanup_tip'))
+        self.cleanup_btn.clicked.connect(self._cleanup_old_chains)
+        ops.addWidget(self.cleanup_btn)
         ct.addLayout(ops)
         self.log_view = QTextEdit()
         self.log_view.setReadOnly(True)
@@ -728,6 +733,30 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
             return
         self._start_worker(action, data_dir=data_dir,
                            chain_dir=chain_dir)
+
+    def _cleanup_old_chains(self):
+        root = self.root_edit.text().strip() or load_backup_root()
+        keep, ok = QInputDialog.getInt(
+            self, i18n.t('backup.keep_chains_title'),
+            i18n.t('backup.keep_chains_prompt'), 10, 1, 1000)
+        if not ok:
+            return
+        protect = []
+        current = self.chain_combo.currentData()
+        if current:
+            protect.append(current)
+        result = prune_old_chains(root, keep, protect=protect)
+        if result.get('errors'):
+            QMessageBox.warning(
+                self, i18n.t('backup.keep_chains_title'),
+                i18n.t('backup.cleanup_failed') + '\n'
+                + '\n'.join(result['errors']))
+        else:
+            QMessageBox.information(
+                self, i18n.t('backup.keep_chains_title'),
+                i18n.t('backup.cleanup_done').format(
+                    removed=len(result.get('removed') or []), keep=keep))
+        self.refresh_chains()
 
     def _run_prune(self):
         chain_dir = self.chain_combo.currentData()
