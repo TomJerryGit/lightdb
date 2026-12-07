@@ -12,6 +12,7 @@ from ..core.data_quality import DataQualityChecker
 
 
 from .theme import theme_color
+from ..utils.i18n import i18n
 
 class DataQualityDialog(QDialog):
     def __init__(self, conn_getter, parent=None):
@@ -19,7 +20,7 @@ class DataQualityDialog(QDialog):
         self.conn_getter = conn_getter
         self.checker = None
         self.summary = None
-        self.setWindowTitle("数据质量检查")
+        self.setWindowTitle(i18n.t('dataq.title'))
         self.resize(960, 660)
         self._build_ui()
 
@@ -28,23 +29,24 @@ class DataQualityDialog(QDialog):
 
         # 顶部
         top = QHBoxLayout()
-        top.addWidget(QLabel("检查范围:"))
+        top.addWidget(QLabel(i18n.t('dataq.scope')))
         self.scope_combo = QComboBox()
-        self.scope_combo.addItems(['整库', '当前表'])
+        self.scope_combo.addItems([
+            i18n.t('dataq.whole_db'), i18n.t('dataq.current_table')])
         top.addWidget(self.scope_combo)
 
-        run_btn = QPushButton("🔍 开始检查")
+        run_btn = QPushButton(f"🔍 {i18n.t('dataq.start')}")
         run_btn.clicked.connect(self._run)
         top.addWidget(run_btn)
 
-        export_btn = QPushButton("📤 导出报告 (Markdown)")
+        export_btn = QPushButton(f"📤 {i18n.t('dataq.export')}")
         export_btn.clicked.connect(self._export)
         top.addWidget(export_btn)
         top.addStretch()
         layout.addLayout(top)
 
         # 统计
-        self.stats_label = QLabel("尚未检查")
+        self.stats_label = QLabel(i18n.t('dataq.not_checked'))
         self.stats_label.setStyleSheet(
             "background: %s; color: #dcdcaa; padding: 8px;"
             "font-family: Consolas;" % theme_color('panel'))
@@ -58,12 +60,14 @@ class DataQualityDialog(QDialog):
         tl = QVBoxLayout(tree_w)
         tl.setContentsMargins(0, 0, 0, 0)
         self.tree = QTreeWidget()
-        self.tree.setHeaderLabels(['对象', '级别', '问题', '建议'])
+        self.tree.setHeaderLabels([
+            i18n.t('dataq.col_object'), i18n.t('dataq.col_level'),
+            i18n.t('dataq.col_issue'), i18n.t('dataq.col_suggestion')])
         self.tree.setColumnWidth(0, 240)
         self.tree.setColumnWidth(1, 80)
         self.tree.setColumnWidth(2, 300)
         tl.addWidget(self.tree)
-        self.tabs.addTab(tree_w, "分类视图")
+        self.tabs.addTab(tree_w, i18n.t('dataq.categories'))
 
         # 表格视图
         table_w = QWidget()
@@ -71,15 +75,17 @@ class DataQualityDialog(QDialog):
         tabl.setContentsMargins(0, 0, 0, 0)
         self.table = QTableWidget()
         self.table.setColumnCount(5)
-        self.table.setHorizontalHeaderLabels(
-            ['级别', '表', '列', '问题', '建议'])
+        self.table.setHorizontalHeaderLabels([
+            i18n.t('dataq.col_level'), i18n.t('dataq.col_table'),
+            i18n.t('dataq.col_column'), i18n.t('dataq.col_issue'),
+            i18n.t('dataq.col_suggestion')])
         self.table.setColumnWidth(0, 70)
         self.table.setColumnWidth(1, 140)
         self.table.setColumnWidth(2, 140)
         self.table.setColumnWidth(3, 280)
         self.table.horizontalHeader().setStretchLastSection(True)
         tabl.addWidget(self.table)
-        self.tabs.addTab(table_w, "列表视图")
+        self.tabs.addTab(table_w, i18n.t('dataq.list'))
 
         # Markdown 报告
         report_w = QWidget()
@@ -89,11 +95,11 @@ class DataQualityDialog(QDialog):
         self.report_view.setReadOnly(True)
         self.report_view.setFont(QFont("Consolas", 9))
         rl.addWidget(self.report_view)
-        self.tabs.addTab(report_w, "报告")
+        self.tabs.addTab(report_w, i18n.t('dataq.report'))
 
         layout.addWidget(self.tabs)
 
-        close_btn = QPushButton("关闭")
+        close_btn = QPushButton(i18n.t('dataq.close'))
         close_btn.clicked.connect(self.accept)
         layout.addWidget(close_btn, alignment=Qt.AlignRight)
 
@@ -132,7 +138,8 @@ class DataQualityDialog(QDialog):
             else:
                 def cb(i, total, tname):
                     progress.setValue(int(i / total * 100))
-                    progress.setLabelText(f"检查: {tname}")
+                    progress.setLabelText(
+                        i18n.t('dataq.checking').format(table=tname))
                 self.summary = self.checker.check_database(cb)
 
             progress.close()
@@ -144,11 +151,10 @@ class DataQualityDialog(QDialog):
     def _display(self):
         s = self.summary
         self.stats_label.setText(
-            f"表数: {s['total_tables']}  |  "
-            f"问题总数: {s['total_issues']}  |  "
-            f"🔴 错误: {s['errors']}  |  "
-            f"🟡 警告: {s['warnings']}  |  "
-            f"🔵 提示: {s['infos']}")
+            i18n.t('dataq.stats').format(
+                tables=s['total_tables'], issues=s['total_issues'],
+                errors=s['errors'], warnings=s['warnings'],
+                infos=s['infos']))
 
         # 树视图：按表分组
         by_table = {}

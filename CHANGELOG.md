@@ -336,6 +336,8 @@
 - **生产/快照/告警/工具箱/AI 面板 key 化**：production 36、snapshot 36、
   alerts 38、toolbox 37、AI Chat 27、Agent 17 全部改为命名空间 key；
   ratchet 基线从 821 降到 630。
+- **质量/ER/图表/备份 key 化**：data_quality 22、er 20、chart 17、
+  backup 18 清零；scheduler 已为 0；ratchet 基线从 630 降到 553。
 - **动态页面 i18n 收尾**：分类页内容/表头/提示在渲染后自动翻译；分组
   下拉刷新后不再回到“全部分组”；表列表表头/状态、设置快捷键功能名、
   刷新状态接入 i18n；修复连接对话框重复“颜色”行。

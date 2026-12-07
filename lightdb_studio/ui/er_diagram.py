@@ -35,6 +35,7 @@ _FK_RE = re.compile(
     re.IGNORECASE | re.DOTALL)
 
 
+from ..utils.i18n import i18n
 from .theme import theme_color
 
 class ERExportError(RuntimeError):
@@ -290,24 +291,24 @@ class AddRelationDialog(QDialog):
     def __init__(self, tables_info, parent=None):
         super().__init__(parent)
         self.tables_info = tables_info or {}
-        self.setWindowTitle('手工登记关系')
+        self.setWindowTitle(i18n.t('er.relation_title'))
         self.resize(460, 220)
         layout = QVBoxLayout(self)
         row1 = QHBoxLayout()
-        row1.addWidget(QLabel('从表:'))
+        row1.addWidget(QLabel(i18n.t('er.from_table')))
         self.from_table = QComboBox()
         self.from_table.addItems(list(self.tables_info.keys()))
         row1.addWidget(self.from_table)
-        row1.addWidget(QLabel('列:'))
+        row1.addWidget(QLabel(i18n.t('er.column')))
         self.from_col = QComboBox()
         row1.addWidget(self.from_col)
         layout.addLayout(row1)
         row2 = QHBoxLayout()
-        row2.addWidget(QLabel('到表:'))
+        row2.addWidget(QLabel(i18n.t('er.to_table')))
         self.to_table = QComboBox()
         self.to_table.addItems(list(self.tables_info.keys()))
         row2.addWidget(self.to_table)
-        row2.addWidget(QLabel('列:'))
+        row2.addWidget(QLabel(i18n.t('er.column')))
         self.to_col = QComboBox()
         row2.addWidget(self.to_col)
         layout.addLayout(row2)
@@ -316,9 +317,9 @@ class AddRelationDialog(QDialog):
         self._refresh_cols()
         buttons = QHBoxLayout()
         buttons.addStretch()
-        ok = QPushButton('确定')
+        ok = QPushButton(i18n.t('er.ok'))
         ok.clicked.connect(self._accept)
-        cancel = QPushButton('取消')
+        cancel = QPushButton(i18n.t('er.cancel'))
         cancel.clicked.connect(self.reject)
         buttons.addWidget(ok)
         buttons.addWidget(cancel)
@@ -364,7 +365,7 @@ class ERDiagramDialog(QDialog):
         self.no_relation_message = ''
         self.model = {}
         self.tables = {}
-        self.setWindowTitle(f'ER 图 - {db_name}')
+        self.setWindowTitle(i18n.t('er.title').format(db=db_name))
         self.resize(1200, 800)
         self._build_ui()
         self.load_model()
@@ -374,27 +375,29 @@ class ERDiagramDialog(QDialog):
     def _build_ui(self):
         layout = QVBoxLayout(self)
         top = QHBoxLayout()
-        top.addWidget(QLabel('布局:'))
+        top.addWidget(QLabel(i18n.t('er.layout')))
         self.layout_combo = QComboBox()
-        self.layout_combo.addItems(['圆形', '网格', '力导向'])
+        self.layout_combo.addItems([
+            i18n.t('er.layout_circular'), i18n.t('er.layout_grid'),
+            i18n.t('er.layout_force')])
         self.layout_combo.currentTextChanged.connect(self._redraw)
         top.addWidget(self.layout_combo)
 
-        self.source_label = QLabel('关系来源: -')
+        self.source_label = QLabel(i18n.t('er.source_none'))
         self.source_label.setStyleSheet('color: #9cdcfe;')
         top.addWidget(self.source_label)
         top.addStretch()
 
-        self.add_rel_btn = QPushButton('➕ 手工关系')
+        self.add_rel_btn = QPushButton(f"➕ {i18n.t('er.add_relation')}")
         self.add_rel_btn.clicked.connect(self._on_add_relation)
         top.addWidget(self.add_rel_btn)
-        self.del_rel_btn = QPushButton('🗑 删除关系')
+        self.del_rel_btn = QPushButton(f"🗑 {i18n.t('er.delete_relation')}")
         self.del_rel_btn.clicked.connect(self._on_delete_relation)
         top.addWidget(self.del_rel_btn)
-        self.export_btn = QPushButton('📤 导出 PNG')
+        self.export_btn = QPushButton(f"📤 {i18n.t('er.export_png')}")
         self.export_btn.clicked.connect(self._on_export_png)
         top.addWidget(self.export_btn)
-        refresh_btn = QPushButton('🔄 刷新')
+        refresh_btn = QPushButton(f"🔄 {i18n.t('er.refresh')}")
         refresh_btn.clicked.connect(self.load_model)
         top.addWidget(refresh_btn)
         layout.addLayout(top)
@@ -426,19 +429,25 @@ class ERDiagramDialog(QDialog):
                            'rect': None}
                        for t, info in self.tables_info.items()}
         source_text = {
-            'foreign_key': f"真实外键 ({len(self.relations)})",
-            'manual': f"手工登记 ({len(self.relations)})",
-            'none': '无关系',
+            'foreign_key': i18n.t('er.source_fk').format(
+                n=len(self.relations)),
+            'manual': i18n.t('er.source_manual').format(
+                n=len(self.relations)),
+            'none': i18n.t('er.source_none_value'),
         }.get(self.relation_source, self.relation_source)
-        self.source_label.setText(f'关系来源: {source_text}')
+        self.source_label.setText(i18n.t('er.source').format(
+            source=source_text))
         extra = ''
         if self.relation_source == 'none':
-            extra = ' | ⚠ ' + self.no_relation_message
+            extra = i18n.t('er.warning_suffix').format(
+                message=self.no_relation_message)
         elif self.warnings:
-            extra = ' | ⚠ ' + '；'.join(self.warnings[:2])
+            extra = i18n.t('er.warning_suffix').format(
+                message='; '.join(self.warnings[:2]))
         self.info_label.setText(
-            f"{len(self.tables)} 张表 | {len(self.relations)} 条关系"
-            f"（source={self.relation_source}）{extra}")
+            i18n.t('er.summary').format(
+                tables=len(self.tables), relations=len(self.relations),
+                source=self.relation_source) + extra)
         self._redraw()
         return self.model
 

@@ -577,7 +577,8 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
         save_backup_root(root)
         self.refresh_chains()
         if hasattr(self, 'chain_status'):
-            self.chain_status.setText(f'已创建备份根目录: {root}')
+            self.chain_status.setText(
+                i18n.t('backup.root_created').format(root=root))
             self.chain_status.setStyleSheet('color: #89d185;')
 
     def _browse_target(self):
@@ -595,16 +596,16 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
         self.current_chain = None
         if not res.get('ok'):
             self.chain_status.setText(
-                f"读取失败: {res.get('error')}\n"
-                "可点「创建目录」创建该路径，或「浏览...」选择其他目录。")
+                i18n.t('backup.read_failed_hint').format(
+                    error=res.get('error')))
             self.chain_status.setStyleSheet('color: #f48771;')
             return res
         chains = res.get('chains') or []
         if not chains:
-            self.chain_status.setText('暂无备份链；可点“初始化基线”创建。')
+            self.chain_status.setText(i18n.t('backup.no_chains'))
         else:
             self.chain_status.setText(
-                f'共 {len(chains)} 条链；点击链名可刷新。')
+                i18n.t('backup.chains_count').format(n=len(chains)))
             self.chain_status.setStyleSheet('color: #89d185;')
         for ch in chains:
             self.chain_combo.addItem(ch['name'], ch['path'])
@@ -612,8 +613,9 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
                 self._append_chain_row(ch, row)
             if ch.get('problems'):
                 self.chain_status.setText(
-                    f"链 {ch['name']} 校验问题: " +
-                    '; '.join(ch['problems'])[:500])
+                    i18n.t('backup.chain_problem').format(
+                        chain=ch['name'],
+                        problems='; '.join(ch['problems'])[:500]))
                 self.chain_status.setStyleSheet('color: #f48771;')
         if self.chain_combo.count():
             self.chain_combo.setCurrentIndex(0)
@@ -640,7 +642,8 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
         try:
             info = chain_rows(path)
         except Exception as exc:                      # noqa: BLE001
-            self.restore_status.setText(f'链解析失败: {exc}')
+            self.restore_status.setText(
+                i18n.t('backup.parse_failed').format(error=exc))
             return
         for row in info.get('rows') or []:
             label = (f"#{row['id']} " +
@@ -659,7 +662,7 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
         self.log_view.clear()
         self.restore_log.clear()
         self.progress = QProgressDialog('备份链任务执行中...', None, 0, 0, self)
-        self.progress.setWindowTitle('备份链')
+        self.progress.setWindowTitle(i18n.t('backup.chain_title'))
         self.progress.setCancelButton(None)
         self.progress.setMinimumDuration(0)
         self.progress.show()
@@ -686,13 +689,15 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
         if not result.get('ok'):
             msg = result.get('error') or 'CLI 失败'
             self.chain_status.setText(
-                f"失败（返回码 {result.get('returncode')}）: {msg}")
+                i18n.t('backup.action_failed').format(
+                    code=result.get('returncode'), error=msg))
             self.chain_status.setStyleSheet('color: #f48771;')
             QMessageBox.warning(self, '备份链操作失败', msg)
             return
         self.chain_status.setText(
-            f"成功（返回码 {result.get('returncode')}）"
-            f" 动作={result.get('action')}")
+            i18n.t('backup.action_success').format(
+                code=result.get('returncode'),
+                action=result.get('action')))
         self.chain_status.setStyleSheet('color: #89d185;')
         if result.get('action') == 'restore':
             self._show_verify(result)
@@ -783,7 +788,9 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
         res = preview_restore(chain_dir, to)
         self.preview_table.setRowCount(0)
         if not res.get('ok'):
-            self.restore_status.setText(f"预览失败: {res.get('error')}")
+            self.restore_status.setText(
+                i18n.t('backup.preview_failed').format(
+                    error=res.get('error')))
             self.restore_status.setStyleSheet('color: #f48771;')
             return res
         p = res['preview']
@@ -798,7 +805,7 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
             self.preview_table.insertRow(r)
             self.preview_table.setItem(r, 0, QTableWidgetItem(label))
             self.preview_table.setItem(r, 1, QTableWidgetItem(str(p.get(k))))
-        self.restore_status.setText('预览完成（尚未触碰目标目录）')
+        self.restore_status.setText(i18n.t('backup.preview_done'))
         self.restore_status.setStyleSheet('color: #89d185;')
         return res
 
@@ -819,7 +826,7 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
             self, '二次确认：恢复备份链', msg,
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         if ret != QMessageBox.Yes:
-            self.restore_status.setText('用户取消（未执行恢复）')
+            self.restore_status.setText(i18n.t('backup.restore_cancelled'))
             return
         self._start_worker('restore', chain_dir=chain_dir, target=target,
                            to=self.segment_combo.currentData(), force=True)
@@ -840,10 +847,12 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
                                        if row['verified'] else '✗'))
         state_ok = bool(report.get('state_verified')) and bool(
             report.get('wal_zero'))
-        verify_text = '状态校验通过' if state_ok else '状态校验未通过'
+        verify_text = i18n.t(
+            'backup.state_ok' if state_ok else 'backup.state_failed')
         self.restore_status.setText(
-            f"恢复成功：{report.get('tables', len(rows))} 表 / "
-            f"{report.get('row_total', '—')} 行；{verify_text}"
-            f"（wal_zero={report.get('wal_zero')}）"
-            f"耗时={report.get('total_s', '—')}s")
+            i18n.t('backup.restore_success').format(
+                tables=report.get('tables', len(rows)),
+                rows=report.get('row_total', '—'),
+                state=verify_text, wal=report.get('wal_zero'),
+                seconds=report.get('total_s', '—')))
         self.restore_status.setStyleSheet('color: #89d185;')

@@ -24,6 +24,7 @@ from PySide6.QtCore import Qt, QRectF, QPoint, QPointF, QSize, QRect, Signal
 from PySide6.QtGui import (
     QPainter, QColor, QPen, QBrush, QFont, QFontMetrics, QImage,
 )
+from ..utils.i18n import i18n
 from .theme import theme_color
 
 CHART_TYPES = ('bar', 'line', 'pie', 'scatter')
@@ -628,7 +629,7 @@ class ChartDialog(QDialog):
         self.rows = list(rows or [])
         self._last_error = ''
         self._last_data = None
-        self.setWindowTitle('数据图表')
+        self.setWindowTitle(i18n.t('chart.title'))
         self.resize(980, 700)
         self._build_ui()
         self.refresh()
@@ -639,21 +640,24 @@ class ChartDialog(QDialog):
         layout = QVBoxLayout(self)
 
         top = QHBoxLayout()
-        top.addWidget(QLabel('图表类型:'))
+        top.addWidget(QLabel(i18n.t('chart.type')))
         self.type_combo = QComboBox()
-        for label, code in (('柱状图', 'bar'), ('折线图', 'line'),
-                            ('饼图', 'pie'), ('散点图', 'scatter')):
+        for label, code in (
+                (i18n.t('chart.type_bar'), 'bar'),
+                (i18n.t('chart.type_line'), 'line'),
+                (i18n.t('chart.type_pie'), 'pie'),
+                (i18n.t('chart.type_scatter'), 'scatter')):
             self.type_combo.addItem(label, code)
         self.type_combo.currentIndexChanged.connect(self.refresh)
         top.addWidget(self.type_combo)
 
-        top.addWidget(QLabel('X 轴:'))
+        top.addWidget(QLabel(i18n.t('chart.x_axis')))
         self.x_combo = QComboBox()
         self.x_combo.addItems(self.columns)
         self.x_combo.currentIndexChanged.connect(self.refresh)
         top.addWidget(self.x_combo)
 
-        top.addWidget(QLabel('聚合:'))
+        top.addWidget(QLabel(i18n.t('chart.aggregation')))
         self.agg_combo = QComboBox()
         for agg in AGGREGATIONS:
             self.agg_combo.addItem(agg, agg)
@@ -663,22 +667,23 @@ class ChartDialog(QDialog):
         self.limit_spin = QSpinBox()
         self.limit_spin.setRange(0, 5000)
         self.limit_spin.setValue(20)
-        self.limit_spin.setPrefix('前 ')
-        self.limit_spin.setSuffix(' 行')
+        self.limit_spin.setPrefix(i18n.t('chart.limit_prefix'))
+        self.limit_spin.setSuffix(i18n.t('chart.limit_suffix'))
         self.limit_spin.valueChanged.connect(self.refresh)
         top.addWidget(self.limit_spin)
         top.addStretch()
         layout.addLayout(top)
 
         title_row = QHBoxLayout()
-        title_row.addWidget(QLabel('标题:'))
+        title_row.addWidget(QLabel(i18n.t('chart.title_label')))
         self.title_edit = QLineEdit()
-        self.title_edit.setPlaceholderText('图表标题（可选）')
+        self.title_edit.setPlaceholderText(
+            i18n.t('chart.title_placeholder'))
         self.title_edit.textChanged.connect(self.refresh)
         title_row.addWidget(self.title_edit)
         layout.addLayout(title_row)
 
-        y_group = QGroupBox('Y 轴（数值列，可多选）')
+        y_group = QGroupBox(i18n.t('chart.y_axis'))
         y_layout = QHBoxLayout(y_group)
         self.y_list = QListWidget()
         self.y_list.setMaximumHeight(92)
@@ -696,16 +701,16 @@ class ChartDialog(QDialog):
             'color: %s; padding: 4px; background: %s;'
             % (theme_color('fg_dim'), theme_color('panel')))
         bottom.addWidget(self.info_label, 1)
-        self.png_btn = QPushButton('🖼 导出 PNG')
+        self.png_btn = QPushButton(f"🖼 {i18n.t('chart.export_png')}")
         self.png_btn.clicked.connect(self._on_export_png)
         bottom.addWidget(self.png_btn)
-        self.svg_btn = QPushButton('🖊 导出 SVG')
+        self.svg_btn = QPushButton(f"🖊 {i18n.t('chart.export_svg')}")
         self.svg_btn.clicked.connect(self._on_export_svg)
         bottom.addWidget(self.svg_btn)
-        self.save_cfg_btn = QPushButton('💾 保存配置')
+        self.save_cfg_btn = QPushButton(f"💾 {i18n.t('chart.save_config')}")
         self.save_cfg_btn.clicked.connect(self._on_save_config)
         bottom.addWidget(self.save_cfg_btn)
-        self.load_cfg_btn = QPushButton('📂 加载配置')
+        self.load_cfg_btn = QPushButton(f"📂 {i18n.t('chart.load_config')}")
         self.load_cfg_btn.clicked.connect(self._on_load_config)
         bottom.addWidget(self.load_cfg_btn)
         layout.addLayout(bottom)
@@ -726,7 +731,7 @@ class ChartDialog(QDialog):
                     first_checked = True
             else:
                 item.setFlags(Qt.NoItemFlags)
-                item.setToolTip('非数值列，不能作为 Y 轴')
+                item.setToolTip(i18n.t('chart.nonnumeric_tip'))
             self.y_list.addItem(item)
         self.y_list.blockSignals(False)
 
@@ -823,8 +828,9 @@ class ChartDialog(QDialog):
             'color: %s; padding: 4px; background: %s;'
             % (theme_color('fg_dim'), theme_color('panel')))
         self.info_label.setText(
-            f"X={cfg['x']} | Y={', '.join(cfg['y'])} | 聚合={cfg['agg']} | "
-            f"{len(data['labels'])} 个分类 / {total_points} 个数据点")
+            i18n.t('chart.summary').format(
+                x=cfg['x'], y=', '.join(cfg['y']), agg=cfg['agg'],
+                categories=len(data['labels']), points=total_points))
         self.png_btn.setEnabled(True)
         self.svg_btn.setEnabled(True)
         self._emit_config(cfg)
