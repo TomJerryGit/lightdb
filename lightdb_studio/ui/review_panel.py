@@ -10,13 +10,14 @@ from PySide6.QtGui import QColor, QFont
 from datetime import datetime
 
 from ..core.review_workflow import ReviewWorkflow, ReviewRequest
+from ..utils.i18n import i18n
 
 
 class ReviewSubmitDialog(QDialog):
     def __init__(self, sql: str, connection: str = '',
                  database: str = '', parent=None):
         super().__init__(parent)
-        self.setWindowTitle("提交 SQL 审查")
+        self.setWindowTitle(i18n.t('review.title'))
         self.resize(640, 520)
         self._build_ui(sql, connection, database)
 
@@ -25,22 +26,24 @@ class ReviewSubmitDialog(QDialog):
 
         form = QFormLayout()
         self.title_edit = QLineEdit()
-        self.title_edit.setPlaceholderText("简述变更内容，如: 修复用户表索引")
-        form.addRow("标题:", self.title_edit)
+        self.title_edit.setPlaceholderText(
+            i18n.t('review.title_placeholder'))
+        form.addRow(i18n.t('review.title_label'), self.title_edit)
 
         self.conn_edit = QLineEdit(conn)
-        form.addRow("连接:", self.conn_edit)
+        form.addRow(i18n.t('review.conn'), self.conn_edit)
 
         self.db_edit = QLineEdit(db)
-        form.addRow("数据库:", self.db_edit)
+        form.addRow(i18n.t('review.db'), self.db_edit)
 
         self.reason_edit = QTextEdit()
         self.reason_edit.setMaximumHeight(80)
-        self.reason_edit.setPlaceholderText("变更原因 / 影响范围 / 回滚方案")
-        form.addRow("说明:", self.reason_edit)
+        self.reason_edit.setPlaceholderText(
+            i18n.t('review.reason_placeholder'))
+        form.addRow(i18n.t('review.reason'), self.reason_edit)
         layout.addLayout(form)
 
-        layout.addWidget(QLabel("SQL 内容:"))
+        layout.addWidget(QLabel(i18n.t('review.sql')))
         self.sql_edit = QTextEdit()
         self.sql_edit.setFont(QFont("Consolas", 10))
         self.sql_edit.setPlainText(sql)
@@ -48,8 +51,10 @@ class ReviewSubmitDialog(QDialog):
 
         buttons = QDialogButtonBox(
             QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        buttons.button(QDialogButtonBox.Ok).setText("提交")
-        buttons.button(QDialogButtonBox.Cancel).setText("取消")
+        buttons.button(QDialogButtonBox.Ok).setText(
+            i18n.t('review.submit'))
+        buttons.button(QDialogButtonBox.Cancel).setText(
+            i18n.t('review.cancel'))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -90,8 +95,10 @@ class ReviewPanel(QWidget):
 
         self.pending_table = QTableWidget()
         self.pending_table.setColumnCount(5)
-        self.pending_table.setHorizontalHeaderLabels(
-            ['ID', '标题', '提交人', '提交时间', '操作'])
+        self.pending_table.setHorizontalHeaderLabels([
+            'ID', i18n.t('review.col_title'),
+            i18n.t('review.col_submitter'), i18n.t('review.col_time'),
+            i18n.t('review.col_action')])
         self.pending_table.setColumnWidth(0, 100)
         self.pending_table.setColumnWidth(1, 240)
         self.pending_table.setColumnWidth(2, 100)
@@ -102,7 +109,7 @@ class ReviewPanel(QWidget):
         pl.addWidget(self.pending_table)
 
         # SQL 详情
-        pl.addWidget(QLabel("SQL 详情:"))
+        pl.addWidget(QLabel(i18n.t('review.sql_detail')))
         self.pending_sql = QPlainTextEdit()
         self.pending_sql.setReadOnly(True)
         self.pending_sql.setFont(QFont("Consolas", 10))
@@ -111,21 +118,21 @@ class ReviewPanel(QWidget):
 
         # 操作
         op_row = QHBoxLayout()
-        approve_btn = QPushButton("✅ 批准")
+        approve_btn = QPushButton(f"✅ {i18n.t('review.approve')}")
         approve_btn.clicked.connect(self._approve)
         op_row.addWidget(approve_btn)
 
-        reject_btn = QPushButton("❌ 拒绝")
+        reject_btn = QPushButton(f"❌ {i18n.t('review.reject')}")
         reject_btn.clicked.connect(self._reject)
         op_row.addWidget(reject_btn)
 
         op_row.addStretch()
-        refresh_btn = QPushButton("🔄 刷新")
+        refresh_btn = QPushButton(f"🔄 {i18n.t('review.refresh')}")
         refresh_btn.clicked.connect(self.refresh)
         op_row.addWidget(refresh_btn)
         pl.addLayout(op_row)
 
-        self.tabs.addTab(pending_w, "待审查")
+        self.tabs.addTab(pending_w, i18n.t('review.pending_tab'))
 
         # Tab2: 已批准
         approved_w = QWidget()
@@ -133,8 +140,10 @@ class ReviewPanel(QWidget):
 
         self.approved_table = QTableWidget()
         self.approved_table.setColumnCount(5)
-        self.approved_table.setHorizontalHeaderLabels(
-            ['ID', '标题', '审核人', '审核时间', '操作'])
+        self.approved_table.setHorizontalHeaderLabels([
+            'ID', i18n.t('review.col_title'),
+            i18n.t('review.col_reviewer'), i18n.t('review.col_review_time'),
+            i18n.t('review.col_action')])
         self.approved_table.setColumnWidth(0, 100)
         self.approved_table.setColumnWidth(1, 240)
         self.approved_table.horizontalHeader().setStretchLastSection(True)
@@ -142,18 +151,18 @@ class ReviewPanel(QWidget):
             self._on_approved_select)
         al.addWidget(self.approved_table)
 
-        al.addWidget(QLabel("SQL:"))
+        al.addWidget(QLabel('SQL:'))
         self.approved_sql = QPlainTextEdit()
         self.approved_sql.setReadOnly(True)
         self.approved_sql.setFont(QFont("Consolas", 10))
         self.approved_sql.setMaximumHeight(120)
         al.addWidget(self.approved_sql)
 
-        run_btn = QPushButton("▶ 立即执行")
+        run_btn = QPushButton(f"▶ {i18n.t('review.execute')}")
         run_btn.clicked.connect(self._execute_approved)
         al.addWidget(run_btn)
 
-        self.tabs.addTab(approved_w, "已批准")
+        self.tabs.addTab(approved_w, i18n.t('review.approved_tab'))
 
         # Tab3: 全部历史
         hist_w = QWidget()
@@ -161,15 +170,17 @@ class ReviewPanel(QWidget):
 
         self.hist_table = QTableWidget()
         self.hist_table.setColumnCount(6)
-        self.hist_table.setHorizontalHeaderLabels(
-            ['ID', '标题', '状态', '提交人', '审核人', '时间'])
+        self.hist_table.setHorizontalHeaderLabels([
+            'ID', i18n.t('review.col_title'), i18n.t('review.col_status'),
+            i18n.t('review.col_submitter'), i18n.t('review.col_reviewer'),
+            i18n.t('review.col_time')])
         self.hist_table.setColumnWidth(0, 100)
         self.hist_table.setColumnWidth(1, 200)
         self.hist_table.setColumnWidth(2, 90)
         self.hist_table.horizontalHeader().setStretchLastSection(True)
         hl.addWidget(self.hist_table)
 
-        self.tabs.addTab(hist_w, "历史")
+        self.tabs.addTab(hist_w, i18n.t('review.history_tab'))
 
         layout.addWidget(self.tabs)
 

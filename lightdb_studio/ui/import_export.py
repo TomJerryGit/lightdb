@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QFileDialog, QMessageBox, QProgressDialog, QDialogButtonBox,
     QCheckBox, QTableWidget, QTableWidgetItem, QComboBox,
 )
+from ..utils.i18n import i18n
 
 DEFAULT_BATCH_SIZE = 500
 
@@ -524,7 +525,8 @@ class ImportCSVDialog(QDialog):
         self._pool = QThreadPool(self)
         self._pool.setMaxThreadCount(1)
         self.batch_size = DEFAULT_BATCH_SIZE   # 可被测试/调用方覆盖
-        self.setWindowTitle(f"导入 CSV → {table_name}")
+        self.setWindowTitle(i18n.t('impexp.import_csv_title').format(
+            table=table_name))
         self.resize(760, 560)
         self._build_ui()
 
@@ -533,23 +535,23 @@ class ImportCSVDialog(QDialog):
 
         # 文件行
         file_row = QHBoxLayout()
-        file_row.addWidget(QLabel("数据文件:"))
+        file_row.addWidget(QLabel(i18n.t('impexp.data_file')))
         self.file_edit = QLineEdit()
         self.file_edit.setReadOnly(True)
         file_row.addWidget(self.file_edit)
-        browse_btn = QPushButton("浏览...")
+        browse_btn = QPushButton(i18n.t('impexp.browse'))
         browse_btn.clicked.connect(self._browse)
         file_row.addWidget(browse_btn)
         layout.addLayout(file_row)
 
         # 选项
         opt_row = QHBoxLayout()
-        self.skip_header = QCheckBox("首行是表头")
+        self.skip_header = QCheckBox(i18n.t('impexp.header'))
         self.skip_header.setChecked(True)
         self.skip_header.stateChanged.connect(self._reload_preview)
         opt_row.addWidget(self.skip_header)
 
-        self.truncate = QCheckBox("导入前清空表")
+        self.truncate = QCheckBox(i18n.t('impexp.truncate'))
         opt_row.addWidget(self.truncate)
         opt_row.addStretch()
         layout.addLayout(opt_row)
@@ -560,13 +562,13 @@ class ImportCSVDialog(QDialog):
         layout.addWidget(self.map_label)
 
         # 预览
-        layout.addWidget(QLabel("预览（前 20 行）:"))
+        layout.addWidget(QLabel(i18n.t('impexp.preview')))
         self.preview = QTableWidget()
         layout.addWidget(self.preview)
 
         # 失败报告按钮（导入后才可能启用）
         report_row = QHBoxLayout()
-        self.failure_btn = QPushButton("导出失败行 CSV...")
+        self.failure_btn = QPushButton(i18n.t('impexp.export_failed'))
         self.failure_btn.setEnabled(False)
         self.failure_btn.clicked.connect(self._export_failures)
         report_row.addWidget(self.failure_btn)
@@ -576,8 +578,10 @@ class ImportCSVDialog(QDialog):
         # 按钮
         buttons = QDialogButtonBox(
             QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        buttons.button(QDialogButtonBox.Ok).setText("开始导入")
-        buttons.button(QDialogButtonBox.Cancel).setText("取消")
+        buttons.button(QDialogButtonBox.Ok).setText(
+            i18n.t('impexp.start'))
+        buttons.button(QDialogButtonBox.Cancel).setText(
+            i18n.t('impexp.cancel'))
         buttons.accepted.connect(self._do_import)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -607,7 +611,8 @@ class ImportCSVDialog(QDialog):
         self.headers = data['headers']
         self.rows = data['rows']
         self.file_edit.setText(path)
-        self.setWindowTitle(f"导入 {data['kind'].upper()} → {self.table_name}")
+        self.setWindowTitle(i18n.t('impexp.import_title').format(
+            kind=data['kind'].upper(), table=self.table_name))
         return True
 
     def _load_csv(self):
@@ -653,9 +658,9 @@ class ImportCSVDialog(QDialog):
                 self.preview.setItem(ri, ci, QTableWidgetItem(str(v)))
         self.preview.resizeColumnsToContents()
 
-        self.map_label.setText(
-            f"CSV 有 {cols} 列 | 表有 {len(self.columns)} 列 | "
-            f"共 {len(self.rows)} 行待导入")
+        self.map_label.setText(i18n.t('impexp.info').format(
+            cols=len(self.rows[0]) if self.rows else 0,
+            table_cols=len(self.columns), rows=len(self.rows)))
 
     def build_import_sql(self):
         n_cols = len(self.columns)
@@ -785,19 +790,19 @@ class ExportCSVDialog(QDialog):
         import re as _re
         self.table_name = (_re.sub(r'[^A-Za-z0-9_$]', '_', stem)
                            or 'query_result')
-        self.setWindowTitle("导出结果")
+        self.setWindowTitle(i18n.t('impexp.export_title'))
         self.resize(560, 340)
 
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel(
-            f"共 {len(rows)} 行，{len(columns)} 列"))
+        layout.addWidget(QLabel(i18n.t('impexp.total').format(
+            rows=len(rows), cols=len(columns))))
 
         fmt_row = QHBoxLayout()
-        fmt_row.addWidget(QLabel("格式:"))
+        fmt_row.addWidget(QLabel(i18n.t('impexp.format')))
         self.fmt_combo = QComboBox()
         self.fmt_combo.addItem("CSV", 'csv')
         self.fmt_combo.addItem("Excel (XLSX)", 'xlsx')
-        self.fmt_combo.addItem("JSON (对象数组)", 'json')
+        self.fmt_combo.addItem(i18n.t('impexp.json_array'), 'json')
         self.fmt_combo.addItem("SQL INSERT", 'sql_insert')
         self.fmt_combo.currentIndexChanged.connect(self._on_format_changed)
         fmt_row.addWidget(self.fmt_combo)
@@ -805,19 +810,19 @@ class ExportCSVDialog(QDialog):
         layout.addLayout(fmt_row)
 
         row = QHBoxLayout()
-        row.addWidget(QLabel("保存到:"))
+        row.addWidget(QLabel(i18n.t('impexp.save_to')))
         self.path_edit = QLineEdit(default_name)
         row.addWidget(self.path_edit)
-        browse_btn = QPushButton("浏览...")
+        browse_btn = QPushButton(i18n.t('impexp.browse'))
         browse_btn.clicked.connect(self._browse)
         row.addWidget(browse_btn)
         layout.addLayout(row)
 
-        self.with_header = QCheckBox("包含表头")
+        self.with_header = QCheckBox(i18n.t('impexp.include_header'))
         self.with_header.setChecked(True)
         layout.addWidget(self.with_header)
 
-        self.null_as_empty = QCheckBox("NULL 导出为空字符串")
+        self.null_as_empty = QCheckBox(i18n.t('impexp.null_empty'))
         self.null_as_empty.setChecked(True)
         layout.addWidget(self.null_as_empty)
 
@@ -825,8 +830,10 @@ class ExportCSVDialog(QDialog):
 
         buttons = QDialogButtonBox(
             QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        buttons.button(QDialogButtonBox.Ok).setText("导出")
-        buttons.button(QDialogButtonBox.Cancel).setText("取消")
+        buttons.button(QDialogButtonBox.Ok).setText(
+            i18n.t('impexp.export'))
+        buttons.button(QDialogButtonBox.Cancel).setText(
+            i18n.t('impexp.cancel'))
         buttons.accepted.connect(self._do_export)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)

@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, QDateTime
 from PySide6.QtGui import QColor, QFont
 from datetime import datetime
+from ..utils.i18n import i18n
 
 
 class AuditViewer(QDialog):
@@ -17,7 +18,7 @@ class AuditViewer(QDialog):
         self.conn_getter = conn_getter
         self.records = []
         self.filtered = []
-        self.setWindowTitle("审计日志查看器")
+        self.setWindowTitle(i18n.t('audit.title'))
         self.resize(1100, 720)
         self._build_ui()
 
@@ -27,35 +28,36 @@ class AuditViewer(QDialog):
         # 过滤栏
         filter_bar = QHBoxLayout()
 
-        filter_bar.addWidget(QLabel("用户:"))
+        filter_bar.addWidget(QLabel(i18n.t('audit.user')))
         self.user_combo = QComboBox()
         self.user_combo.setEditable(True)
         self.user_combo.setMinimumWidth(120)
         filter_bar.addWidget(self.user_combo)
 
-        filter_bar.addWidget(QLabel("操作:"))
+        filter_bar.addWidget(QLabel(i18n.t('audit.action')))
         self.cmd_combo = QComboBox()
         self.cmd_combo.setEditable(True)
-        self.cmd_combo.addItems(
-            ['全部', 'SELECT', 'INSERT', 'UPDATE', 'DELETE',
-             'CREATE TABLE', 'DROP TABLE', 'GRANT', 'REVOKE'])
+        self.cmd_combo.addItems([
+            i18n.t('audit.all'), 'SELECT', 'INSERT', 'UPDATE', 'DELETE',
+            'CREATE TABLE', 'DROP TABLE', 'GRANT', 'REVOKE'])
         self.cmd_combo.setMinimumWidth(140)
         filter_bar.addWidget(self.cmd_combo)
 
-        filter_bar.addWidget(QLabel("SQL 关键字:"))
+        filter_bar.addWidget(QLabel(i18n.t('audit.keyword')))
         self.kw_edit = QLineEdit()
-        self.kw_edit.setPlaceholderText("搜索 SQL 内容...")
+        self.kw_edit.setPlaceholderText(
+            i18n.t('audit.search_placeholder'))
         self.kw_edit.setMinimumWidth(180)
         filter_bar.addWidget(self.kw_edit)
 
-        self.only_fail_check = QCheckBox("仅显示失败")
+        self.only_fail_check = QCheckBox(i18n.t('audit.fail_only'))
         filter_bar.addWidget(self.only_fail_check)
 
-        apply_btn = QPushButton("🔍 过滤")
+        apply_btn = QPushButton(f"🔍 {i18n.t('audit.filter')}")
         apply_btn.clicked.connect(self._apply_filter)
         filter_bar.addWidget(apply_btn)
 
-        clear_btn = QPushButton("清空条件")
+        clear_btn = QPushButton(i18n.t('audit.clear'))
         clear_btn.clicked.connect(self._clear_filter)
         filter_bar.addWidget(clear_btn)
         filter_bar.addStretch()
@@ -63,20 +65,20 @@ class AuditViewer(QDialog):
 
         # 按钮行
         btn_row = QHBoxLayout()
-        load_btn = QPushButton("🔄 加载审计日志")
+        load_btn = QPushButton(f"🔄 {i18n.t('audit.load')}")
         load_btn.clicked.connect(self._load)
         btn_row.addWidget(load_btn)
 
-        export_btn = QPushButton("📤 导出为 CSV")
+        export_btn = QPushButton(f"📤 {i18n.t('audit.export_csv')}")
         export_btn.clicked.connect(self._export_csv)
         btn_row.addWidget(export_btn)
 
-        export_html_btn = QPushButton("📄 导出为 HTML")
+        export_html_btn = QPushButton(f"📄 {i18n.t('audit.export_html')}")
         export_html_btn.clicked.connect(self._export_html)
         btn_row.addWidget(export_html_btn)
         btn_row.addStretch()
 
-        self.count_label = QLabel("0 条记录")
+        self.count_label = QLabel(i18n.t('audit.records'))
         self.count_label.setStyleSheet("color: #969696;")
         btn_row.addWidget(self.count_label)
         layout.addLayout(btn_row)
@@ -86,8 +88,10 @@ class AuditViewer(QDialog):
 
         self.table = QTableWidget()
         self.table.setColumnCount(7)
-        self.table.setHorizontalHeaderLabels(
-            ['时间', '用户', '操作', '耗时(ms)', '结果', 'SQL', '错误'])
+        self.table.setHorizontalHeaderLabels([
+            i18n.t('audit.col_time'), i18n.t('audit.col_user'),
+            i18n.t('audit.col_action'), i18n.t('audit.col_elapsed'),
+            i18n.t('audit.col_result'), 'SQL', i18n.t('audit.col_error')])
         self.table.setColumnWidth(0, 150)
         self.table.setColumnWidth(1, 100)
         self.table.setColumnWidth(2, 110)
@@ -102,7 +106,7 @@ class AuditViewer(QDialog):
         detail_w = QWidget()
         dl = QVBoxLayout(detail_w)
         dl.setContentsMargins(0, 0, 0, 0)
-        dl.addWidget(QLabel("详情:"))
+        dl.addWidget(QLabel(i18n.t('audit.detail')))
         self.detail = QTextEdit()
         self.detail.setReadOnly(True)
         self.detail.setFont(QFont("Consolas", 10))
@@ -147,7 +151,7 @@ class AuditViewer(QDialog):
         # 填充用户下拉
         users = sorted({r['user'] for r in self.records})
         self.user_combo.clear()
-        self.user_combo.addItem('全部')
+        self.user_combo.addItem(i18n.t('audit.all'))
         self.user_combo.addItems(users)
 
         self._apply_filter()
@@ -160,9 +164,11 @@ class AuditViewer(QDialog):
 
         self.filtered = []
         for r in self.records:
-            if user and user != '全部' and user.lower() != r['user'].lower():
+            if user and user != i18n.t('audit.all') \
+                    and user.lower() != r['user'].lower():
                 continue
-            if cmd and cmd != '全部' and cmd.upper() != r['cmd'].upper():
+            if cmd and cmd != i18n.t('audit.all') \
+                    and cmd.upper() != r['cmd'].upper():
                 continue
             if kw and kw not in str(r['sql']).lower():
                 continue
@@ -172,7 +178,8 @@ class AuditViewer(QDialog):
 
         self._refresh_table()
         self.count_label.setText(
-            f"显示 {len(self.filtered)} / {len(self.records)} 条")
+            i18n.t('audit.showing').format(
+                shown=len(self.filtered), total=len(self.records)))
 
     def _clear_filter(self):
         self.user_combo.setCurrentIndex(0)

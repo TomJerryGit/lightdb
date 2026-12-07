@@ -25,6 +25,7 @@ from ..db.table_ops import build_create_table
 from .er_diagram import parse_show_index_rows
 
 
+from ..utils.i18n import i18n
 from .theme import theme_color
 
 class SchemaCompareError(RuntimeError):
@@ -477,7 +478,7 @@ class DBCompareDialog(QDialog):
         self.diff_result = {}
         self.plan = {}
         self.last_diff_file = ''
-        self.setWindowTitle('数据库结构对比')
+        self.setWindowTitle(i18n.t('dbcompare.title'))
         self.resize(1200, 760)
         self._build_ui()
 
@@ -486,32 +487,36 @@ class DBCompareDialog(QDialog):
     def _build_ui(self):
         layout = QVBoxLayout(self)
         top = QHBoxLayout()
-        top.addWidget(QLabel('源连接:'))
+        top.addWidget(QLabel(i18n.t('dbcompare.source_conn')))
         self.conn_a_combo = QComboBox()
         self.conn_a_combo.addItems(list(self.connections.keys()))
         self.conn_a_combo.currentTextChanged.connect(self._on_conn_a_changed)
         top.addWidget(self.conn_a_combo)
-        top.addWidget(QLabel('源库:'))
+        top.addWidget(QLabel(i18n.t('dbcompare.source_db')))
         self.db_a_combo = QComboBox()
         top.addWidget(self.db_a_combo)
         top.addSpacing(16)
-        top.addWidget(QLabel('目标连接:'))
+        top.addWidget(QLabel(i18n.t('dbcompare.target_conn')))
         self.conn_b_combo = QComboBox()
         self.conn_b_combo.addItems(list(self.connections.keys()))
         self.conn_b_combo.currentTextChanged.connect(self._on_conn_b_changed)
         top.addWidget(self.conn_b_combo)
-        top.addWidget(QLabel('目标库:'))
+        top.addWidget(QLabel(i18n.t('dbcompare.target_db')))
         self.db_b_combo = QComboBox()
         top.addWidget(self.db_b_combo)
         top.addStretch()
-        self.compare_btn = QPushButton('🔍 开始对比')
+        self.compare_btn = QPushButton(f"🔍 {i18n.t('dbcompare.start')}")
         self.compare_btn.clicked.connect(self._do_compare)
         top.addWidget(self.compare_btn)
         layout.addLayout(top)
 
         splitter = QSplitter(Qt.Horizontal)
         self.tree = QTreeWidget()
-        self.tree.setHeaderLabels(['对象', '类型', '详情', '状态'])
+        self.tree.setHeaderLabels([
+            i18n.t('dbcompare.col_object'),
+            i18n.t('dbcompare.col_type'),
+            i18n.t('dbcompare.col_detail'),
+            i18n.t('dbcompare.col_status')])
         self.tree.setColumnWidth(0, 220)
         self.tree.setColumnWidth(1, 90)
         self.tree.setColumnWidth(2, 420)
@@ -524,7 +529,7 @@ class DBCompareDialog(QDialog):
         self.sql_view.setFont(QFont('Consolas', 10))
         self.sql_view.setStyleSheet(
             'background: %s; color: #ce9178;' % theme_color('bg'))
-        rl.addWidget(QLabel('可执行 SQL 预览 / 手工处理说明:'))
+        rl.addWidget(QLabel(i18n.t('dbcompare.preview')))
         rl.addWidget(self.sql_view)
         self.summary = QLabel('')
         self.summary.setStyleSheet(
@@ -536,23 +541,22 @@ class DBCompareDialog(QDialog):
 
         bottom = QHBoxLayout()
         bottom.addStretch()
-        self.save_btn = QPushButton('💾 保存 diff SQL')
+        self.save_btn = QPushButton(f"💾 {i18n.t('dbcompare.save_sql')}")
         self.save_btn.setEnabled(False)
         self.save_btn.clicked.connect(self._save_diff_dialog)
         bottom.addWidget(self.save_btn)
-        self.sync_btn = QPushButton('⚡ 执行同步')
+        self.sync_btn = QPushButton(f"⚡ {i18n.t('dbcompare.sync')}")
         self.sync_btn.setEnabled(False)
         self.sync_btn.clicked.connect(self._sync)
         bottom.addWidget(self.sync_btn)
-        self.safe_sync_btn = QPushButton('🛡 安全同步（仅 CREATE）')
+        self.safe_sync_btn = QPushButton(
+            f"🛡 {i18n.t('dbcompare.safe_sync')}")
         self.safe_sync_btn.setEnabled(False)
-        self.safe_sync_btn.setToolTip(
-            '预演 → 二次确认 → 事务内只执行 CREATE TABLE / CREATE INDEX；\n'
-            'ALTER、DROP 等风险/不支持差异不执行，逐条报告并失败回滚。')
+        self.safe_sync_btn.setToolTip(i18n.t('dbcompare.safe_tip'))
         self.safe_sync_btn.clicked.connect(
             lambda: self.execute_sync_safe(interactive=True))
         bottom.addWidget(self.safe_sync_btn)
-        close_btn = QPushButton('关闭')
+        close_btn = QPushButton(i18n.t('dbcompare.close'))
         close_btn.clicked.connect(self.reject)
         bottom.addWidget(close_btn)
         layout.addLayout(bottom)
@@ -618,11 +622,12 @@ class DBCompareDialog(QDialog):
         self.save_btn.setEnabled(True)
         s = self.diff_result['summary']
         self.summary.setText(
-            f"差异: 仅源 {s['only_source']} | 仅目标 {s['only_target']} | "
-            f"变更 {s['changed']} | 一致 {s['same']} || "
-            f"可执行 {self.plan['summary']['executable']} 条 | 需手工 "
-            f"{self.plan['summary']['manual']} 处 | 高风险 "
-            f"{self.plan['summary']['high_risk']} 条")
+            i18n.t('dbcompare.summary').format(
+                source=s['only_source'], target=s['only_target'],
+                changed=s['changed'], same=s['same'],
+                executable=self.plan['summary']['executable'],
+                manual=self.plan['summary']['manual'],
+                risk=self.plan['summary']['high_risk']))
         return self.diff_result
 
     def _render_tree(self):
@@ -630,7 +635,8 @@ class DBCompareDialog(QDialog):
             if entry['status'] == 'same':
                 continue
             table_item = QTreeWidgetItem(self.tree)
-            table_item.setText(0, f"表: {entry['table']}")
+            table_item.setText(0, i18n.t('dbcompare.table').format(
+                table=entry['table']))
             kind = {'only_source': 'CREATE', 'only_target': 'DROP',
                     'changed': 'ALTER'}.get(entry['status'],
                                             entry['status'])
@@ -638,23 +644,27 @@ class DBCompareDialog(QDialog):
             table_item.setForeground(1, QColor(
                 '#89d185' if kind == 'CREATE' else
                 '#f48771' if kind == 'DROP' else '#dcdcaa'))
-            detail = f"列差异 {len(entry['column_diffs'])} | " \
-                     f"索引差异 {len(entry['index_diffs'])}"
+            detail = i18n.t('dbcompare.col_diff').format(
+                cols=len(entry['column_diffs']),
+                indexes=len(entry['index_diffs']))
             if entry['pk_changed']:
-                detail += ' | 主键变化'
+                detail += i18n.t('dbcompare.pk_changed')
             table_item.setText(2, detail)
-            table_item.setText(3, '需手工处理' if
-                               (entry['status'] == 'changed') else '可执行')
+            table_item.setText(
+                3, i18n.t('dbcompare.manual')
+                if entry['status'] == 'changed'
+                else i18n.t('dbcompare.executable'))
             for diff in entry['column_diffs']:
                 child = QTreeWidgetItem(table_item)
                 child.setText(0, f"  {diff['name']}")
                 child.setText(1, diff['kind'])
                 child.setText(2, _column_diff_text(diff))
-                child.setText(3, '需手工处理')
+                child.setText(3, i18n.t('dbcompare.manual'))
                 child.setForeground(1, QColor('#dcdcaa'))
             for diff in entry['index_diffs']:
                 child = QTreeWidgetItem(table_item)
-                child.setText(0, f"  索引 {diff['name']}")
+                child.setText(0, i18n.t('dbcompare.index').format(
+                    name=diff['name']))
                 child.setText(1, diff['kind'])
                 child.setText(2, str(diff.get('fields') or ''))
                 child.setText(3, '可执行 CREATE INDEX'

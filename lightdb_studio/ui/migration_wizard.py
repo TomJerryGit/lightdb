@@ -16,7 +16,7 @@ class MigrationWizard(QWizard):
     def __init__(self, target_conn_getter, parent=None):
         super().__init__(parent)
         self.target_conn_getter = target_conn_getter
-        self.setWindowTitle("数据库迁移向导")
+        self.setWindowTitle(i18n.t('migration.title'))
         self.resize(920, 680)
 
         self._migrator = None
@@ -33,7 +33,7 @@ class MigrationWizard(QWizard):
 
         l1 = QVBoxLayout(p1)
 
-        src_group = QGroupBox("数据源类型")
+        src_group = QGroupBox(i18n.t('migration.source_type'))
         sg = QHBoxLayout(src_group)
         self.src_group = QButtonGroup(p1)
         rb_mysql = QRadioButton("MySQL")
@@ -47,29 +47,29 @@ class MigrationWizard(QWizard):
         l1.addWidget(src_group)
 
         # MySQL 配置
-        self.mysql_group = QGroupBox("MySQL 连接")
+        self.mysql_group = QGroupBox(i18n.t('migration.mysql_conn'))
         mg = QFormLayout(self.mysql_group)
         self.mysql_host = QLineEdit("127.0.0.1")
-        mg.addRow("主机:", self.mysql_host)
+        mg.addRow(i18n.t('migration.host'), self.mysql_host)
         self.mysql_port = QSpinBox()
         self.mysql_port.setRange(1, 65535)
         self.mysql_port.setValue(3306)
-        mg.addRow("端口:", self.mysql_port)
+        mg.addRow(i18n.t('migration.port'), self.mysql_port)
         self.mysql_user = QLineEdit("root")
-        mg.addRow("用户名:", self.mysql_user)
+        mg.addRow(i18n.t('migration.user'), self.mysql_user)
         self.mysql_pass = QLineEdit()
         self.mysql_pass.setEchoMode(QLineEdit.Password)
-        mg.addRow("密码:", self.mysql_pass)
+        mg.addRow(i18n.t('migration.password'), self.mysql_pass)
         self.mysql_db = QLineEdit()
-        mg.addRow("数据库:", self.mysql_db)
+        mg.addRow(i18n.t('migration.database'), self.mysql_db)
         l1.addWidget(self.mysql_group)
 
         # SQLite 配置
-        self.sqlite_group = QGroupBox("SQLite 文件")
+        self.sqlite_group = QGroupBox(i18n.t('migration.sqlite_file'))
         sl = QHBoxLayout(self.sqlite_group)
         self.sqlite_path = QLineEdit()
         sl.addWidget(self.sqlite_path)
-        browse_btn = QPushButton("浏览...")
+        browse_btn = QPushButton(i18n.t('migration.browse'))
         browse_btn.clicked.connect(self._browse_sqlite)
         sl.addWidget(browse_btn)
         self.sqlite_group.setVisible(False)
@@ -86,20 +86,21 @@ class MigrationWizard(QWizard):
 
         # 页2：预览
         p2 = QWizardPage()
-        p2.setTitle("预览迁移")
-        p2.setSubTitle("确认表结构与类型映射")
+        p2.setTitle(i18n.t('migration.preview_title'))
+        p2.setSubTitle(i18n.t('migration.preview_subtitle'))
 
         l2 = QVBoxLayout(p2)
         self.preview_table = QTableWidget()
         self.preview_table.setColumnCount(3)
-        self.preview_table.setHorizontalHeaderLabels(
-            ['选择', '表名', '行数'])
+        self.preview_table.setHorizontalHeaderLabels([
+            i18n.t('migration.col_select'), i18n.t('migration.col_table'),
+            i18n.t('migration.col_rows')])
         self.preview_table.setColumnWidth(0, 60)
         self.preview_table.setColumnWidth(1, 240)
         self.preview_table.horizontalHeader().setStretchLastSection(True)
         l2.addWidget(self.preview_table)
 
-        l2.addWidget(QLabel("类型映射预览:"))
+        l2.addWidget(QLabel(i18n.t('migration.type_preview')))
         self.type_view = QTextEdit()
         self.type_view.setReadOnly(True)
         self.type_view.setFont(QFont("Consolas", 9))
@@ -110,14 +111,14 @@ class MigrationWizard(QWizard):
 
         # 页3：选项
         p3 = QWizardPage()
-        p3.setTitle("迁移选项")
+        p3.setTitle(i18n.t('migration.options_title'))
         l3 = QVBoxLayout(p3)
 
-        self.drop_check = QCheckBox("删除目标端已存在的同名表")
+        self.drop_check = QCheckBox(i18n.t('migration.drop'))
         self.drop_check.setChecked(False)
         l3.addWidget(self.drop_check)
 
-        self.data_check = QCheckBox("复制数据（取消则只迁移结构）")
+        self.data_check = QCheckBox(i18n.t('migration.copy_data'))
         self.data_check.setChecked(True)
         l3.addWidget(self.data_check)
 
@@ -126,7 +127,7 @@ class MigrationWizard(QWizard):
         self.batch_spin.setRange(50, 5000)
         self.batch_spin.setValue(500)
         self.batch_spin.setSingleStep(50)
-        opt_form.addRow("批量大小:", self.batch_spin)
+        opt_form.addRow(i18n.t('migration.batch'), self.batch_spin)
         l3.addLayout(opt_form)
 
         l3.addStretch()
@@ -134,7 +135,7 @@ class MigrationWizard(QWizard):
 
         # 页4：执行
         p4 = QWizardPage()
-        p4.setTitle("执行迁移")
+        p4.setTitle(i18n.t('migration.execute_title'))
         l4 = QVBoxLayout(p4)
 
         self.progress_bar = QProgressBar()

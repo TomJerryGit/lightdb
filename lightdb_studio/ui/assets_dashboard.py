@@ -9,6 +9,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont
 
 from ..core.assets import AssetAnalyzer
+from ..utils.i18n import i18n
 
 
 class AssetsDashboard(QDialog):
@@ -16,7 +17,7 @@ class AssetsDashboard(QDialog):
         super().__init__(parent)
         self.catalog = catalog
         self.analyzer = AssetAnalyzer(catalog)
-        self.setWindowTitle("数据资产报表")
+        self.setWindowTitle(i18n.t('assets.title'))
         self.resize(960, 680)
         self._build_ui()
         self._refresh()
@@ -25,23 +26,25 @@ class AssetsDashboard(QDialog):
         layout = QVBoxLayout(self)
 
         top = QHBoxLayout()
-        refresh_btn = QPushButton("🔄 刷新")
+        refresh_btn = QPushButton(f"🔄 {i18n.t('assets.refresh')}")
         refresh_btn.clicked.connect(self._refresh)
         top.addWidget(refresh_btn)
 
-        export_btn = QPushButton("📤 导出报告")
+        export_btn = QPushButton(f"📤 {i18n.t('assets.export')}")
         export_btn.clicked.connect(self._export)
         top.addWidget(export_btn)
         top.addStretch()
         layout.addLayout(top)
 
         # 顶部统计
-        self.stats_group = QGroupBox("概览")
+        self.stats_group = QGroupBox(i18n.t('assets.overview'))
         sg = QHBoxLayout(self.stats_group)
         self.stats_labels = {}
         for key, label in [
-                ('tables', '表'), ('columns', '列'),
-                ('rows', '总行数'), ('size', '估算存储')]:
+                ('tables', i18n.t('assets.stat_tables')),
+                ('columns', i18n.t('assets.stat_columns')),
+                ('rows', i18n.t('assets.stat_rows')),
+                ('size', i18n.t('assets.stat_size'))]:
             w = QWidget()
             wl = QVBoxLayout(w)
             wl.setContentsMargins(8, 4, 8, 4)
@@ -65,46 +68,49 @@ class AssetsDashboard(QDialog):
         # Top 表
         top_w = QWidget()
         tl = QVBoxLayout(top_w)
-        tl.addWidget(QLabel("按查询次数:"))
+        tl.addWidget(QLabel(i18n.t('assets.by_queries')))
         self.top_query_table = QTableWidget()
         self.top_query_table.setColumnCount(4)
-        self.top_query_table.setHorizontalHeaderLabels(
-            ['表', '库', '域', '查询次数'])
+        self.top_query_table.setHorizontalHeaderLabels([
+            i18n.t('assets.col_table'), i18n.t('assets.col_db'),
+            i18n.t('assets.col_domain'), i18n.t('assets.col_queries')])
         self.top_query_table.horizontalHeader().setStretchLastSection(True)
         tl.addWidget(self.top_query_table)
-        tabs.addTab(top_w, "使用排行")
+        tabs.addTab(top_w, i18n.t('assets.usage_tab'))
 
         # Top 数据量
         top_rows_w = QWidget()
         trl = QVBoxLayout(top_rows_w)
-        trl.addWidget(QLabel("按行数:"))
+        trl.addWidget(QLabel(i18n.t('assets.by_rows')))
         self.top_rows_table = QTableWidget()
         self.top_rows_table.setColumnCount(4)
-        self.top_rows_table.setHorizontalHeaderLabels(
-            ['表', '库', '域', '行数'])
+        self.top_rows_table.setHorizontalHeaderLabels([
+            i18n.t('assets.col_table'), i18n.t('assets.col_db'),
+            i18n.t('assets.col_domain'), i18n.t('assets.col_rows')])
         self.top_rows_table.horizontalHeader().setStretchLastSection(True)
         trl.addWidget(self.top_rows_table)
-        tabs.addTab(top_rows_w, "数据量排行")
+        tabs.addTab(top_rows_w, i18n.t('assets.volume_tab'))
 
         # 闲置表
         idle_w = QWidget()
         il = QVBoxLayout(idle_w)
-        il.addWidget(QLabel("30 天未使用:"))
+        il.addWidget(QLabel(i18n.t('assets.idle_30d')))
         self.idle_list = QListWidget()
         self.idle_list.setFont(QFont("Consolas", 10))
         il.addWidget(self.idle_list)
-        tabs.addTab(idle_w, "闲置表")
+        tabs.addTab(idle_w, i18n.t('assets.idle_tab'))
 
         # 业务域
         domain_w = QWidget()
         dl = QVBoxLayout(domain_w)
         self.domain_table = QTableWidget()
         self.domain_table.setColumnCount(4)
-        self.domain_table.setHorizontalHeaderLabels(
-            ['业务域', '表数', '行数', '列数'])
+        self.domain_table.setHorizontalHeaderLabels([
+            i18n.t('assets.col_domain_name'), i18n.t('assets.col_tables'),
+            i18n.t('assets.col_rows'), i18n.t('assets.col_columns')])
         self.domain_table.horizontalHeader().setStretchLastSection(True)
         dl.addWidget(self.domain_table)
-        tabs.addTab(domain_w, "业务域分布")
+        tabs.addTab(domain_w, i18n.t('assets.domain_tab'))
 
         # 报告
         report_w = QWidget()
@@ -113,11 +119,11 @@ class AssetsDashboard(QDialog):
         self.report_view.setReadOnly(True)
         self.report_view.setFont(QFont("Consolas", 9))
         rl.addWidget(self.report_view)
-        tabs.addTab(report_w, "报告")
+        tabs.addTab(report_w, i18n.t('assets.report_tab'))
 
         layout.addWidget(tabs)
 
-        close_btn = QPushButton("关闭")
+        close_btn = QPushButton(i18n.t('assets.close'))
         close_btn.clicked.connect(self.accept)
         layout.addWidget(close_btn, alignment=Qt.AlignRight)
 
@@ -160,7 +166,7 @@ class AssetsDashboard(QDialog):
             item.setForeground(QColor('#dcdcaa'))
             self.idle_list.addItem(item)
         if not idle:
-            self.idle_list.addItem("✅ 无闲置表")
+            self.idle_list.addItem(i18n.t('assets.no_idle'))
 
         # 业务域
         domain_data = list(stats.by_domain.items())

@@ -25,12 +25,13 @@ STRATEGIES = [
 
 
 from .theme import theme_color
+from ..utils.i18n import i18n
 
 class MaskingDialog(QDialog):
     def __init__(self, engine: MaskingEngine, parent=None):
         super().__init__(parent)
         self.engine = engine
-        self.setWindowTitle("数据脱敏规则")
+        self.setWindowTitle(i18n.t('masking.title'))
         self.resize(860, 580)
         self._build_ui()
         self._load_rules()
@@ -38,17 +39,17 @@ class MaskingDialog(QDialog):
     def _build_ui(self):
         layout = QVBoxLayout(self)
 
-        info = QLabel(
-            "定义按列名匹配的脱敏规则。导出的数据会自动应用这些规则。\n"
-            "列名支持通配符：`*phone*` 匹配所有含 phone 的列。")
+        info = QLabel(i18n.t('masking.desc'))
         info.setStyleSheet("color: #969696;")
         layout.addWidget(info)
 
         # 表格
         self.table = QTableWidget()
         self.table.setColumnCount(6)
-        self.table.setHorizontalHeaderLabels(
-            ['启用', '列名模式', '策略', '保留前', '保留后', '替换值'])
+        self.table.setHorizontalHeaderLabels([
+            i18n.t('masking.enabled'), i18n.t('masking.pattern'),
+            i18n.t('masking.strategy'), i18n.t('masking.keep_prefix'),
+            i18n.t('masking.keep_suffix'), i18n.t('masking.replacement')])
         self.table.setColumnWidth(0, 50)
         self.table.setColumnWidth(1, 200)
         self.table.setColumnWidth(2, 200)
@@ -60,39 +61,39 @@ class MaskingDialog(QDialog):
         # 按钮行
         btn_row = QHBoxLayout()
 
-        add_btn = QPushButton("➕ 添加规则")
+        add_btn = QPushButton(f"➕ {i18n.t('masking.add')}")
         add_btn.clicked.connect(self._add_rule)
         btn_row.addWidget(add_btn)
 
-        del_btn = QPushButton("➖ 删除选中")
+        del_btn = QPushButton(f"➖ {i18n.t('masking.delete')}")
         del_btn.clicked.connect(self._del_rules)
         btn_row.addWidget(del_btn)
 
-        auto_btn = QPushButton("🔍 自动识别常见敏感列")
+        auto_btn = QPushButton(f"🔍 {i18n.t('masking.auto')}")
         auto_btn.clicked.connect(self._auto_detect)
         btn_row.addWidget(auto_btn)
 
         btn_row.addStretch()
 
-        clear_btn = QPushButton("清空全部")
+        clear_btn = QPushButton(i18n.t('masking.clear_all'))
         clear_btn.clicked.connect(self._clear)
         btn_row.addWidget(clear_btn)
 
         layout.addLayout(btn_row)
 
         # 测试区
-        test_group = QGroupBox("测试")
+        test_group = QGroupBox(i18n.t('masking.test_group'))
         tg = QHBoxLayout(test_group)
-        tg.addWidget(QLabel("列名:"))
+        tg.addWidget(QLabel(i18n.t('masking.column')))
         self.test_col = QLineEdit("user_phone")
         tg.addWidget(self.test_col)
-        tg.addWidget(QLabel("值:"))
+        tg.addWidget(QLabel(i18n.t('masking.value')))
         self.test_val = QLineEdit("13812345678")
         tg.addWidget(self.test_val)
-        test_btn = QPushButton("测试")
+        test_btn = QPushButton(i18n.t('masking.test'))
         test_btn.clicked.connect(self._test)
         tg.addWidget(test_btn)
-        tg.addWidget(QLabel("结果:"))
+        tg.addWidget(QLabel(i18n.t('masking.result')))
         self.test_result = QLineEdit()
         self.test_result.setReadOnly(True)
         self.test_result.setStyleSheet(
@@ -104,8 +105,10 @@ class MaskingDialog(QDialog):
         # 确定/取消
         buttons = QDialogButtonBox(
             QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        buttons.button(QDialogButtonBox.Ok).setText("保存")
-        buttons.button(QDialogButtonBox.Cancel).setText("取消")
+        buttons.button(QDialogButtonBox.Ok).setText(
+            i18n.t('masking.save'))
+        buttons.button(QDialogButtonBox.Cancel).setText(
+            i18n.t('masking.cancel'))
         buttons.accepted.connect(self._save)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -227,10 +230,12 @@ class MaskingDialog(QDialog):
             if rule:
                 result = self.engine.mask_value(val, rule)
                 self.test_result.setText(
-                    f"{result}  (策略: {rule.strategy})")
+                    f"{result}"
+                    + i18n.t('masking.strategy_suffix').format(
+                        strategy=rule.strategy))
             else:
                 self.test_result.setText(
-                    f"{val}  (无匹配规则)")
+                    f"{val}" + i18n.t('masking.no_match'))
         finally:
             self.engine.rules = old_rules
 
