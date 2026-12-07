@@ -9,8 +9,42 @@ from __future__ import annotations
 import re
 
 from .i18n import i18n
+from .text import strip_emoji
 
 _CJK_RE = re.compile(r'[\u4e00-\u9fff]')
+_PATTERNS = (
+    (re.compile(r'^端口 (\d+) 已有服务监听$'),
+     lambda m: f'Port {m.group(1)} is already in use'),
+    (re.compile(r'^端口 (\d+) 已有服务监听'),
+     lambda m: f'Port {m.group(1)} is already in use'),
+    (re.compile(r'^已连接: (.+)$'),
+     lambda m: f'Connected: {m.group(1)}'),
+    (re.compile(r'^已断开连接: (.+)$'),
+     lambda m: f'Disconnected: {m.group(1)}'),
+    (re.compile(r'^非法值: (.+)$'),
+     lambda m: f'Invalid value: {m.group(1)}'),
+    (re.compile(r'^生成测试数据 → (.+)$'),
+     lambda m: f'Generate Test Data → {m.group(1)}'),
+    (re.compile(r'^编辑表 - (.+)$'),
+     lambda m: f'Edit Table - {m.group(1)}'),
+    (re.compile(r'^生成失败（不完整批次见错误）: (.+)$'),
+     lambda m: f'Generation failed (partial batch in error): {m.group(1)}'),
+    (re.compile(r'^共 (\d+) 行，当前显示 (\d+) 行$'),
+     lambda m: f'Rows: {m.group(1)}, showing {m.group(2)}'),
+    (re.compile(r'^检测到本机 (.+) 有服务，已自动填入端口；可直接点「测试连接」$'),
+     lambda m: f'Detected a service at {m.group(1)}; port filled. '
+               'Click "Test Connection".'),
+    (re.compile(r'^LightDB（本机）当前将连接 (.+)$'),
+     lambda m: 'LightDB (local) will connect to the configured host/port. '
+               'If the local server is not running, start it with '
+               'python -m lightdb.main --mode single.'),
+    (re.compile(r'^LightDB（本机）.*$', re.S),
+     lambda m: 'LightDB (local) will connect to the configured host/port. '
+               'If the local server is not running, start it with '
+               'python -m lightdb.main --mode single.'),
+    (re.compile(r'^SSL 已启用，但证书状态异常：(.*)$', re.S),
+     lambda m: f'SSL enabled, but certificate issues: {m.group(1)}'),
+)
 
 ZH_EN = {
     # common dialog chrome
@@ -48,6 +82,101 @@ ZH_EN = {
     '测试连接': 'Test Connection',
     '保存后立即连接': 'Connect After Save',
     '例如: 本地开发库': 'e.g. Local development',
+    '（可空）': '(optional)',
+    '（可选）': '(optional)',
+    'CA 证书路径（可选）': 'CA certificate path (optional)',
+    'CA 证书:': 'CA Certificate:',
+    '客户端证书（可选）': 'Client certificate (optional)',
+    '客户端证书:': 'Client Certificate:',
+    '客户端私钥（可选）': 'Client key (optional)',
+    '客户端私钥:': 'Client Key:',
+    'SSH 主机:': 'SSH Host:',
+    'SSH 端口:': 'SSH Port:',
+    'SSH 用户:': 'SSH User:',
+    'SSH 密码:': 'SSH Password:',
+    'SSH 私钥:': 'SSH Key:',
+    '远程库主机:': 'Remote Host:',
+    '远程库端口:': 'Remote Port:',
+    'SSH 隧道未启用（paramiko 可用，勾选后配置转发）。':
+        'SSH tunnel disabled (paramiko available; enable to configure forwarding).',
+    '使用 SSH 隧道': 'Use SSH Tunnel',
+    '显示': 'Show',
+    '隐藏': 'Hide',
+    '显示/隐藏口令（只影响本对话框显示）':
+        'Show / hide password (this dialog only)',
+    '连接配置错误': 'Connection configuration error',
+    'SSL 配置错误': 'SSL configuration error',
+    'SSH 配置错误': 'SSH configuration error',
+    '请填写连接名称': 'Connection name is required',
+    '主机和用户名不能为空': 'Host and user are required',
+    '测试中...': 'Testing...',
+    '端口 {} 已有服务监听': 'Port {} is already in use',
+    'SSL 未启用。': 'SSL is disabled.',
+    'SSL 已启用；证书文件存在可读。':
+        'SSL enabled; certificate files are readable.',
+    'SSL 已启用（未指定 CA/客户端证书，使用驱动默认校验）。':
+        'SSL enabled (no CA/client cert; using driver defaults).',
+    # table designer
+    '表名:': 'Table Name:',
+    '例如: users': 'e.g. users',
+    '预览 SQL': 'Preview SQL',
+    'SQL 预览:': 'SQL Preview:',
+    'AUTO_INCREMENT 起始值:': 'AUTO_INCREMENT start:',
+    '末尾': 'End',
+    '新增列位置：末尾 / FIRST / AFTER 已有列':
+        'Column position: End / FIRST / AFTER existing column',
+    '请先选择要删除的列': 'Select a column to delete first',
+    '待执行 ALTER（保存前会二次确认）':
+        'Pending ALTER (confirmation before save)',
+    '（无自增信息）': '(no auto-increment info)',
+    '创建失败': 'Create Failed',
+    '成功': 'Success',
+    '表已创建': 'Table created',
+    '无法保存修改': 'Cannot Save Changes',
+    '添加列': 'Add Column',
+    '删除列': 'Delete Column',
+    '上移': 'Move Up',
+    '下移': 'Move Down',
+    '创建表': 'Create Table',
+    '新建表 - 表设计器': 'New Table - Table Designer',
+    'LightDB (本机)': 'LightDB (local)',
+    '其它 MySQL 兼容': 'Other MySQL-compatible',
+    'MariaDB': 'MariaDB',
+    'PostgreSQL': 'PostgreSQL',
+    'Oracle': 'Oracle',
+    'SQLite': 'SQLite',
+    '列': 'Column',
+    '列名': 'Column',
+    '类型': 'Type',
+    '策略': 'Strategy',
+    '长度': 'Length',
+    '主键': 'PK',
+    '非空': 'Not Null',
+    '唯一': 'Unique',
+    '自增': 'Auto Increment',
+    '默认值': 'Default',
+    '位置': 'Position',
+    # data editor
+    '整数 或 NULL': 'Integer or NULL',
+    '数值 或 NULL': 'Numeric or NULL',
+    'JSON（如 {"a": 1}）或 NULL': 'JSON (e.g. {"a": 1}) or NULL',
+    '生成测试数据...': 'Generate Test Data...',
+    '每页:': 'Page size:',
+    '加载失败': 'Load Failed',
+    '请先选中要删除的行': 'Select rows to delete first',
+    '没有待提交的修改': 'No pending changes',
+    '放弃所有未提交的修改？': 'Discard all uncommitted changes?',
+    '行数:': 'Rows:',
+    'NULL 比例:': 'NULL ratio:',
+    '随机种子:': 'Random seed:',
+    '每批行数:': 'Batch size:',
+    '列策略（逐列选择；默认按类型推断）:':
+        'Column strategy (per column; default inferred by type):',
+    '预览（前 20 行；确认后才写入数据库）:':
+        'Preview (first 20 rows; written only after confirmation):',
+    '刷新预览': 'Refresh Preview',
+    '生成并写入（需确认）': 'Generate and Write (confirm first)',
+    '行数为 0，没有可生成的数据': 'Row count is 0; nothing to generate',
     '无': 'None',
     '蓝色': 'Blue',
     '绿色': 'Green',
@@ -83,6 +212,12 @@ ZH_EN = {
     '撤销': 'Revert',
     '新增': 'Add',
     '删除': 'Delete',
+    '↩ 撤销': 'Revert',
+    '➕ 新增': 'Add',
+    '➖ 删除': 'Delete',
+    '🔄 刷新': 'Refresh',
+    '💾 提交': 'Commit',
+    '🧪 生成测试数据...': 'Generate Test Data...',
     # table designer
     '表名:': 'Table Name:',
     'SQL 预览:': 'SQL Preview:',
@@ -196,7 +331,15 @@ def translate_text(text):
     translated = ZH_EN.get(text)
     if translated:
         return translated
-    return ZH_EN_LOWER.get(str(text).casefold(), text)
+    clean = strip_emoji(str(text)).strip()
+    translated = ZH_EN.get(clean)
+    if translated:
+        return translated
+    for pattern, repl in _PATTERNS:
+        match = pattern.match(clean)
+        if match:
+            return repl(match)
+    return ZH_EN_LOWER.get(clean.casefold(), text)
 
 
 def translate_widget_tree(root):
@@ -209,15 +352,14 @@ def translate_widget_tree(root):
     try:
         from PySide6.QtGui import QAction
         from PySide6.QtWidgets import (
-            QAbstractButton, QGroupBox, QLabel, QLineEdit, QMenu,
-            QTabWidget,
+            QAbstractButton, QComboBox, QGroupBox, QLabel, QLineEdit,
+            QMenu, QSpinBox, QTableWidget, QTabWidget,
         )
     except Exception:
         return
 
-    def apply(obj, getter, setter):
+    def apply(obj, getter, setter, prop='_zh_ui_text'):
         try:
-            prop = '_zh_ui_text'
             if i18n.lang == 'zh_CN':
                 original = obj.property(prop)
                 if original is not None and getter() != original:
@@ -238,21 +380,71 @@ def translate_widget_tree(root):
             pass
 
     for action in root.findChildren(QAction):
-        apply(action, action.text, action.setText)
-        apply(action, action.toolTip, action.setToolTip)
+        apply(action, action.text, action.setText, '_zh_text')
+        apply(action, action.toolTip, action.setToolTip, '_zh_tip')
     for menu in root.findChildren(QMenu):
-        apply(menu, menu.title, menu.setTitle)
+        apply(menu, menu.title, menu.setTitle, '_zh_title')
+    try:
+        if root.isWindow():
+            apply(root, root.windowTitle, root.setWindowTitle, '_zh_title')
+    except Exception:
+        pass
     for widget in root.findChildren(QAbstractButton):
-        apply(widget, widget.text, widget.setText)
-        apply(widget, widget.toolTip, widget.setToolTip)
+        apply(widget, widget.text, widget.setText, '_zh_text')
+        apply(widget, widget.toolTip, widget.setToolTip, '_zh_tip')
     for label in root.findChildren(QLabel):
-        apply(label, label.text, label.setText)
-        apply(label, label.toolTip, label.setToolTip)
+        apply(label, label.text, label.setText, '_zh_text')
+        apply(label, label.toolTip, label.setToolTip, '_zh_tip')
     for edit in root.findChildren(QLineEdit):
-        apply(edit, edit.placeholderText, edit.setPlaceholderText)
-        apply(edit, edit.toolTip, edit.setToolTip)
+        apply(edit, edit.placeholderText, edit.setPlaceholderText,
+              '_zh_placeholder')
+        apply(edit, edit.toolTip, edit.setToolTip, '_zh_tip')
     for group in root.findChildren(QGroupBox):
-        apply(group, group.title, group.setTitle)
+        apply(group, group.title, group.setTitle, '_zh_title')
+    for spin in root.findChildren(QSpinBox):
+        apply(spin, spin.suffix, spin.setSuffix, '_zh_suffix')
+    for combo in root.findChildren(QComboBox):
+        try:
+            if combo.isEditable():
+                continue
+            if i18n.lang == 'zh_CN':
+                original = combo.property('_zh_combo_items') or []
+                for index, text in enumerate(original):
+                    if index < combo.count():
+                        combo.setItemText(index, text)
+                continue
+            original = combo.property('_zh_combo_items')
+            if original is None:
+                original = [combo.itemText(i) for i in range(combo.count())]
+                combo.setProperty('_zh_combo_items', original)
+            for index, text in enumerate(original):
+                if index < combo.count():
+                    combo.setItemText(index, translate_text(text))
+        except Exception:
+            pass
+    for table in root.findChildren(QTableWidget):
+        try:
+            if i18n.lang == 'zh_CN':
+                original = table.property('_zh_headers') or []
+                for index, text in original:
+                    item = table.horizontalHeaderItem(index)
+                    if item is not None:
+                        item.setText(text)
+                continue
+            original = table.property('_zh_headers')
+            if original is None:
+                original = []
+                for index in range(table.columnCount()):
+                    item = table.horizontalHeaderItem(index)
+                    if item is not None and _CJK_RE.search(item.text()):
+                        original.append((index, item.text()))
+                table.setProperty('_zh_headers', original)
+            for index, text in original:
+                item = table.horizontalHeaderItem(index)
+                if item is not None:
+                    item.setText(translate_text(text))
+        except Exception:
+            pass
     for tabs in root.findChildren(QTabWidget):
         try:
             if i18n.lang == 'zh_CN':

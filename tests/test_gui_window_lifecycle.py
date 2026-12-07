@@ -20,6 +20,8 @@ def _app():
 @pytest.fixture()
 def window(tmp_path, monkeypatch):
     _app()
+    from lightdb_studio.utils.i18n import i18n
+    i18n.set_lang('zh_CN')
     import lightdb_studio.config as cfg_mod
     from lightdb_studio.ui.main_window import MainWindow
 
@@ -64,6 +66,18 @@ def test_tools_menu_is_grouped(window):
     assert i18n.t('tools.group.system') in labels
     for action in top.actions():
         assert action.menu() is not None
+
+
+def test_second_window_keeps_tool_groups(window):
+    from lightdb_studio.ui.main_window import MainWindow
+    second = MainWindow(window.config)
+    second.do_startup_restore = lambda: None
+    try:
+        labels = [a.text() for a in second._tools_menu.actions()]
+        assert '实用工具' in labels, labels
+        assert len(labels) >= 4, labels
+    finally:
+        second.close()
 
 
 def test_window_geometry_is_clamped_on_screen(window):

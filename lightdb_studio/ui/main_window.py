@@ -1890,6 +1890,11 @@ class MainWindow(QMainWindow):
             return
 
         editor = DataEditor(conn, table_name, cols_meta)
+        try:
+            from ..utils.ui_i18n import translate_widget_tree
+            translate_widget_tree(editor)
+        except Exception:
+            pass
         idx = self.tabs.addTab(editor, f"📋 {table_name}")
         self.tabs.setTabToolTip(idx, f"数据编辑器: {table_name}")
         self.tabs.setCurrentIndex(idx)
@@ -4715,6 +4720,9 @@ class MainWindow(QMainWindow):
         for name in names:
             if not groups[name].isEmpty():
                 tools.addMenu(groups[name])
+        # 保住 Python 引用：PySide 下仅靠 C++ parent 时，连续创建多个
+        # MainWindow 曾出现分组 QMenu 被提前回收、只剩“实用工具”的问题。
+        self._tools_group_menus = groups
 
     def _fill_fallback_menu(self, menu):
         menu.clear()

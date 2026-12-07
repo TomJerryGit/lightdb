@@ -133,6 +133,8 @@ def test_backup_root_menu_actions(tmp_path, monkeypatch):
         QApplication([])
     import lightdb_studio.config as cfg_mod
     from lightdb_studio.ui.main_window import MainWindow
+    from lightdb_studio.utils.i18n import i18n
+    i18n.set_lang('zh_CN')
     monkeypatch.setenv('LIGHTDB_STUDIO_LAYOUT_DIR', str(tmp_path / 'layout'))
     monkeypatch.setattr(cfg_mod, 'CONFIG_DIR', tmp_path / 'cfg')
     monkeypatch.setattr(cfg_mod, 'CONFIG_FILE',
