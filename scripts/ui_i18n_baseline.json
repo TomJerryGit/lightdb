@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "total": 1120,
+  "total": 1079,
   "files": {
     "lightdb_studio/ui/agent_chat.py": 17,
     "lightdb_studio/ui/ai_chat.py": 27,
@@ -14,7 +14,6 @@
     "lightdb_studio/ui/cloud_sync_dialog.py": 16,
     "lightdb_studio/ui/collaboration_panel.py": 18,
     "lightdb_studio/ui/command_palette.py": 3,
-    "lightdb_studio/ui/connection_dialog.py": 41,
     "lightdb_studio/ui/data_editor.py": 31,
     "lightdb_studio/ui/data_map_view.py": 17,
     "lightdb_studio/ui/data_quality_dialog.py": 22,

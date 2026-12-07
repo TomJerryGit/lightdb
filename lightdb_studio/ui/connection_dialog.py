@@ -71,7 +71,7 @@ class ConnectionDialog(QDialog):
     def __init__(self, parent=None, info: ConnectionInfo = None,
                  default_port=None, remember=True, groups=None):
         super().__init__(parent)
-        self.setWindowTitle("连接到 LightDB")
+        self.setWindowTitle(i18n.t('conn_dialog.title'))
         self.setMinimumWidth(680)
         self._is_new = info is None
         self._default_port = default_port
@@ -115,18 +115,18 @@ class ConnectionDialog(QDialog):
             self.type_combo.addItem(entry['display'], kind)
             tip = entry['reason']
             if not entry['supported']:
-                tip = '暂不支持：%s\n（下拉里仍列出，是为了让你知道它连不上，'\
-                      '而不是以为能连）' % entry['reason']
+                tip = i18n.t('conn_dialog.unsupported_tip').format(
+                    reason=entry['reason'])
             self.type_combo.setItemData(self.type_combo.count() - 1, tip,
                                         Qt.ToolTipRole)
-        self.type_combo.setToolTip('选择要连接的数据库类型；切换会填好该类型的'
-                                   '默认值（已手填的字段不会被覆盖）')
+        self.type_combo.setToolTip(i18n.t('conn_dialog.type_tip'))
         self.type_combo.currentIndexChanged.connect(self._on_type_changed)
-        form.addRow("数据库类型:", self.type_combo)
+        form.addRow(i18n.t('conn_dialog.type'), self.type_combo)
 
         self.name_edit = QLineEdit()
-        self.name_edit.setPlaceholderText("例如: 本地开发库")
-        form.addRow("连接名称:", self.name_edit)
+        self.name_edit.setPlaceholderText(
+            i18n.t('conn_dialog.name_placeholder'))
+        form.addRow(i18n.t('conn_dialog.name'), self.name_edit)
 
         self.group_combo = QComboBox()
         self.group_combo.setEditable(True)
@@ -161,52 +161,54 @@ class ConnectionDialog(QDialog):
         form.addRow(i18n.t('conn.color'), self.color_combo)
 
         self.host_edit = QLineEdit()
-        form.addRow("主机:", self.host_edit)
+        form.addRow(i18n.t('conn_dialog.host'), self.host_edit)
 
         self.port_spin = QSpinBox()
         self.port_spin.setRange(1, 65535)
         # 端口一变，「启动命令」那行提示跟着变（lightdb 类型）
         self.port_spin.valueChanged.connect(lambda _v: self._refresh_type_hint())
-        form.addRow("端口:", self.port_spin)
+        form.addRow(i18n.t('conn_dialog.port'), self.port_spin)
 
         self.user_edit = QLineEdit()
-        form.addRow("用户名:", self.user_edit)
+        form.addRow(i18n.t('conn_dialog.user'), self.user_edit)
 
         self.pwd_edit = QLineEdit()
         self.pwd_edit.setEchoMode(QLineEdit.Password)
-        self.pwd_edit.setPlaceholderText("（可空）")
+        self.pwd_edit.setPlaceholderText(i18n.t('conn_dialog.optional'))
         self.pwd_edit.setObjectName('pwd_edit')
         pwd_row = QHBoxLayout()
         pwd_row.setContentsMargins(0, 0, 0, 0)
         pwd_row.addWidget(self.pwd_edit, 1)
-        self.pwd_toggle_btn = QPushButton("显示")
+        self.pwd_toggle_btn = QPushButton(i18n.t('conn_dialog.show'))
         self.pwd_toggle_btn.setCheckable(True)
         self.pwd_toggle_btn.setMinimumWidth(64)
-        self.pwd_toggle_btn.setToolTip("显示/隐藏口令（只影响本对话框显示）")
+        self.pwd_toggle_btn.setToolTip(i18n.t('conn_dialog.pwd_tip'))
         self.pwd_toggle_btn.toggled.connect(self._toggle_password_visibility)
         pwd_row.addWidget(self.pwd_toggle_btn)
-        form.addRow("密码:", pwd_row)
+        form.addRow(i18n.t('conn_dialog.password'), pwd_row)
 
         self.db_edit = QLineEdit()
-        self.db_edit.setPlaceholderText("（可空）")
-        form.addRow("默认库:", self.db_edit)
+        self.db_edit.setPlaceholderText(i18n.t('conn_dialog.optional'))
+        form.addRow(i18n.t('conn_dialog.database'), self.db_edit)
 
         self.charset_combo = QComboBox()
         self.charset_combo.addItems(['utf8mb4', 'utf8', 'gbk', 'latin1'])
-        form.addRow("字符集:", self.charset_combo)
+        form.addRow(i18n.t('conn_dialog.charset'), self.charset_combo)
 
-        self.ssl_check = QCheckBox("启用 SSL")
+        self.ssl_check = QCheckBox(i18n.t('conn_dialog.enable_ssl'))
         form.addRow("", self.ssl_check)
         # G2：SSL 客户端高级字段（验证文件存在/可读；pymysql ssl 参数）
         self._ssl_form = form
         self._ssl_rows = []
         for label, attr, btn_attr in (
-                ("CA 证书:", 'ssl_ca_edit', 'ssl_ca_btn'),
-                ("客户端证书:", 'ssl_cert_edit', 'ssl_cert_btn'),
-                ("客户端私钥:", 'ssl_key_edit', 'ssl_key_btn')):
+                (i18n.t('conn_dialog.ca'), 'ssl_ca_edit', 'ssl_ca_btn'),
+                (i18n.t('conn_dialog.client_cert'), 'ssl_cert_edit',
+                 'ssl_cert_btn'),
+                (i18n.t('conn_dialog.client_key'), 'ssl_key_edit',
+                 'ssl_key_btn')):
             edit = QLineEdit()
-            edit.setPlaceholderText('（可选）')
-            btn = QPushButton("浏览...")
+            edit.setPlaceholderText(i18n.t('conn_dialog.optional_path'))
+            btn = QPushButton(i18n.t('conn_dialog.browse'))
             setattr(self, attr, edit)
             setattr(self, btn_attr, btn)
             row = QHBoxLayout()
@@ -215,15 +217,18 @@ class ConnectionDialog(QDialog):
             row.addWidget(btn)
             form.addRow(label, row)
             self._ssl_rows.append((edit, btn))
-        self.ssl_ca_edit.setPlaceholderText("CA 证书路径（可选）")
-        self.ssl_cert_edit.setPlaceholderText("客户端证书（可选）")
-        self.ssl_key_edit.setPlaceholderText("客户端私钥（可选）")
+        self.ssl_ca_edit.setPlaceholderText(i18n.t('conn_dialog.ca_path'))
+        self.ssl_cert_edit.setPlaceholderText(i18n.t('conn_dialog.cert_path'))
+        self.ssl_key_edit.setPlaceholderText(i18n.t('conn_dialog.key_path'))
         self.ssl_ca_btn.clicked.connect(
-            lambda: self._browse_ssl_file(self.ssl_ca_edit, 'CA 证书'))
+            lambda: self._browse_ssl_file(
+                self.ssl_ca_edit, i18n.t('conn_dialog.ca')))
         self.ssl_cert_btn.clicked.connect(
-            lambda: self._browse_ssl_file(self.ssl_cert_edit, '客户端证书'))
+            lambda: self._browse_ssl_file(
+                self.ssl_cert_edit, i18n.t('conn_dialog.client_cert')))
         self.ssl_key_btn.clicked.connect(
-            lambda: self._browse_ssl_file(self.ssl_key_edit, '客户端私钥'))
+            lambda: self._browse_ssl_file(
+                self.ssl_key_edit, i18n.t('conn_dialog.client_key')))
         self.ssl_check.toggled.connect(self._update_ssl_controls)
         self.ssl_status = QLabel('')
         self.ssl_status.setWordWrap(True)
@@ -240,17 +245,19 @@ class ConnectionDialog(QDialog):
             self._ssh_available = paramiko_available()
         except Exception:
             self._ssh_available = False
-        self.ssh_check = QCheckBox('使用 SSH 隧道')
+        self.ssh_check = QCheckBox(i18n.t('conn_dialog.use_ssh'))
         form.addRow('', self.ssh_check)
         self._ssh_rows = []
         for label, attr, spin in (
-                ('SSH 主机:', 'ssh_host_edit', None),
-                ('SSH 端口:', 'ssh_port_spin', 'port'),
-                ('SSH 用户:', 'ssh_user_edit', None),
-                ('SSH 密码:', 'ssh_pwd_edit', None),
-                ('SSH 私钥:', 'ssh_key_edit', None),
-                ('远程库主机:', 'ssh_remote_host_edit', None),
-                ('远程库端口:', 'ssh_remote_port_spin', 'port')):
+                (i18n.t('conn_dialog.ssh_host'), 'ssh_host_edit', None),
+                (i18n.t('conn_dialog.ssh_port'), 'ssh_port_spin', 'port'),
+                (i18n.t('conn_dialog.ssh_user'), 'ssh_user_edit', None),
+                (i18n.t('conn_dialog.ssh_password'), 'ssh_pwd_edit', None),
+                (i18n.t('conn_dialog.ssh_key'), 'ssh_key_edit', None),
+                (i18n.t('conn_dialog.remote_host'),
+                 'ssh_remote_host_edit', None),
+                (i18n.t('conn_dialog.remote_port'),
+                 'ssh_remote_port_spin', 'port')):
             if spin == 'port':
                 widget = QSpinBox()
                 widget.setRange(1, 65535)
@@ -264,7 +271,7 @@ class ConnectionDialog(QDialog):
                 row = QHBoxLayout()
                 row.setContentsMargins(0, 0, 0, 0)
                 row.addWidget(widget, 1)
-                btn = QPushButton('浏览...')
+                btn = QPushButton(i18n.t('conn_dialog.browse'))
                 btn.clicked.connect(
                     lambda: self._browse_ssh_key(self.ssh_key_edit))
                 row.addWidget(btn)
@@ -277,12 +284,10 @@ class ConnectionDialog(QDialog):
         self.ssh_status = QLabel('')
         self.ssh_status.setWordWrap(True)
         if self._ssh_available:
-            self.ssh_status.setText(
-                'SSH 隧道已就绪（paramiko 已安装）；连接时通过本地端口转发。')
+            self.ssh_status.setText(i18n.t('conn_dialog.ssh_ready'))
             self.ssh_status.setStyleSheet('color: #89d185;')
         else:
-            msg = ('未安装 paramiko，SSH 隧道不可用：pip install paramiko '
-                   '或 pip install ".[ssh]"')
+            msg = i18n.t('conn_dialog.ssh_missing')
             self.ssh_status.setText(msg)
             self.ssh_status.setStyleSheet('color: #f48771;')
             self.ssh_check.setEnabled(False)
@@ -319,12 +324,12 @@ class ConnectionDialog(QDialog):
 
         # 按钮
         btn_row = QHBoxLayout()
-        self.auto_connect_check = QCheckBox('保存后立即连接')
+        self.auto_connect_check = QCheckBox(i18n.t('conn_dialog.auto_connect'))
         self.auto_connect_check.setChecked(True)
         self.auto_connect_check.setToolTip(
-            '关闭后只保存连接配置，不主动拨号；下次可从对象树/连接菜单连接')
+            i18n.t('conn_dialog.auto_connect_tip'))
         btn_row.addWidget(self.auto_connect_check)
-        self.test_btn = QPushButton("测试连接")
+        self.test_btn = QPushButton(i18n.t('conn_dialog.test'))
         self.test_btn.setMinimumWidth(128)
         self.test_btn.clicked.connect(self._test_connection)
         btn_row.addWidget(self.test_btn)
@@ -334,8 +339,9 @@ class ConnectionDialog(QDialog):
         self.buttons = QDialogButtonBox(
             QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         self.ok_btn = self.buttons.button(QDialogButtonBox.Ok)
-        self.ok_btn.setText("确定")
-        self.buttons.button(QDialogButtonBox.Cancel).setText("取消")
+        self.ok_btn.setText(i18n.t('conn_dialog.ok'))
+        self.buttons.button(QDialogButtonBox.Cancel).setText(
+            i18n.t('conn_dialog.cancel'))
         self.buttons.accepted.connect(self._on_accept)
         self.buttons.rejected.connect(self.reject)
         btn_row.addWidget(self.buttons)
@@ -344,8 +350,8 @@ class ConnectionDialog(QDialog):
 
     def _fit_to_screen(self):
         """把对话框限制在屏幕可用区域内并居中，保证标题栏/按钮可达。"""
-        fit_dialog_to_screen(self, min_width=460, min_height=360,
-                             max_width=620, max_height=860)
+        fit_dialog_to_screen(self, min_width=680, min_height=360,
+                             max_width=900, max_height=860)
 
     def _fill_fields(self):
         # 新建连接（没给 info）：先按默认类型填好默认值（端口 8899 → 用户点
@@ -455,7 +461,8 @@ class ConnectionDialog(QDialog):
         host = (self.host_edit.text() or '127.0.0.1').strip()
         current = int(self.port_spin.value())
         if _probe_port(host, current):
-            self.detect_hint.setText(f'端口 {current} 已有服务监听')
+            self.detect_hint.setText(
+                i18n.t('conn_dialog.port_listening').format(port=current))
             return
         detected = detect_local_lightdb_port(host)
         if not detected:
@@ -468,8 +475,8 @@ class ConnectionDialog(QDialog):
             pass
         self.info.port = detected
         self.detect_hint.setText(
-            f'检测到本机 {host}:{detected} 有服务，已自动填入端口；'
-            f'可直接点「测试连接」')
+            i18n.t('conn_dialog.detected').format(
+                host=host, port=detected))
 
     # ---------- 类型联动 ----------
 
@@ -570,8 +577,10 @@ class ConnectionDialog(QDialog):
 
         supported = db_types.is_supported(kind)
         self.ok_btn.setEnabled(supported)
-        self.ok_btn.setToolTip('' if supported
-                               else '暂不支持：%s' % db_types.unsupported_reason(kind))
+        self.ok_btn.setToolTip(
+            '' if supported
+            else i18n.t('conn_dialog.unsupported_hint').format(
+                reason=db_types.unsupported_reason(kind)))
         return text
 
     def _collect(self) -> ConnectionInfo:
@@ -605,15 +614,16 @@ class ConnectionDialog(QDialog):
                 key_path = self.ssh_key_edit.text().strip()
                 if key_path and not os.path.isfile(key_path):
                     self.ssh_status.setText(
-                        f'SSH 已启用，但私钥不存在: {key_path}')
+                        i18n.t('conn_dialog.ssh_key_missing').format(
+                            path=key_path))
                     self.ssh_status.setStyleSheet('color: #f48771;')
                 else:
                     self.ssh_status.setText(
-                        'SSH 隧道已启用（paramiko 可用）；连接将先建立本地转发。')
+                        i18n.t('conn_dialog.ssh_enabled'))
                     self.ssh_status.setStyleSheet('color: #89d185;')
             else:
                 self.ssh_status.setText(
-                    'SSH 隧道未启用（paramiko 可用，勾选后配置转发）。')
+                    i18n.t('conn_dialog.ssh_disabled'))
                 self.ssh_status.setStyleSheet('color: #969696;')
 
     def build_ssh_options(self):
@@ -636,25 +646,25 @@ class ConnectionDialog(QDialog):
         if not self.ssh_check.isChecked():
             return True, ''
         if not self._ssh_available:
-            return False, ('未安装 paramiko，SSH 隧道不可用：'
-                           'pip install paramiko 或 pip install ".[ssh]"')
+            return False, i18n.t('conn_dialog.ssh_missing')
         host = self.ssh_host_edit.text().strip()
         user = self.ssh_user_edit.text().strip()
         if not host:
-            return False, 'SSH 主机不能为空'
+            return False, i18n.t('conn_dialog.ssh_host_required')
         if not user:
-            return False, 'SSH 用户不能为空'
+            return False, i18n.t('conn_dialog.ssh_user_required')
         key_path = self.ssh_key_edit.text().strip()
         if key_path and not os.path.isfile(key_path):
-            return False, f'SSH 私钥不存在: {key_path}'
+            return False, i18n.t('conn_dialog.ssh_key_not_found').format(
+                path=key_path)
         if not self.ssh_pwd_edit.text() and not key_path:
-            return False, 'SSH 密码和私钥至少填写一个'
+            return False, i18n.t('conn_dialog.ssh_secret_required')
         return True, ''
 
     def _browse_ssh_key(self, edit):
         path, _ = QFileDialog.getOpenFileName(
-            self, '选择 SSH 私钥', edit.text() or '',
-            '私钥 (*.pem *.key *.ppk);;所有文件 (*.*)')
+            self, i18n.t('conn_dialog.choose_ssh_key'), edit.text() or '',
+            'Private Key (*.pem *.key *.ppk);;All Files (*.*)')
         if path:
             edit.setText(path)
 
@@ -669,31 +679,36 @@ class ConnectionDialog(QDialog):
         if status is None:
             return
         if not enabled:
-            status.setText('SSL 未启用。')
+            status.setText(i18n.t('conn_dialog.ssl_disabled'))
             status.setStyleSheet('color: #969696;')
             return
         ca = self.ssl_ca_edit.text().strip()
         cert = self.ssl_cert_edit.text().strip()
         key = self.ssl_key_edit.text().strip()
         issues = []
-        for label, path in (('CA', ca), ('客户端证书', cert),
-                            ('客户端私钥', key)):
+        for label, path in (
+                ('CA', ca),
+                (i18n.t('conn_dialog.client_cert'), cert),
+                (i18n.t('conn_dialog.client_key'), key)):
             if path and not os.path.isfile(path):
-                issues.append(f'{label} 不存在: {path}')
+                issues.append(i18n.t('conn_dialog.not_found').format(
+                    label=label, path=path))
         if issues:
-            status.setText('SSL 已启用，但证书状态异常：' + '；'.join(issues))
+            status.setText(i18n.t('conn_dialog.ssl_issues').format(
+                issues='; '.join(issues)))
             status.setStyleSheet('color: #f48771;')
         elif ca or cert or key:
-            status.setText('SSL 已启用；证书文件存在可读。')
+            status.setText(i18n.t('conn_dialog.ssl_ok'))
             status.setStyleSheet('color: #89d185;')
         else:
-            status.setText('SSL 已启用（未指定 CA/客户端证书，使用驱动默认校验）。')
+            status.setText(i18n.t('conn_dialog.ssl_default'))
             status.setStyleSheet('color: #d7ba7d;')
 
     def _browse_ssl_file(self, edit, label):
         path, _ = QFileDialog.getOpenFileName(
-            self, f'选择{label}', edit.text() or '',
-            '证书/私钥 (*.pem *.crt *.cer *.key *.p12);;所有文件 (*.*)')
+            self, i18n.t('conn_dialog.choose_file').format(label=label),
+            edit.text() or '',
+            'Certificate/Key (*.pem *.crt *.cer *.key *.p12);;All Files (*.*)')
         if path:
             edit.setText(path)
         return path
@@ -706,18 +721,24 @@ class ConnectionDialog(QDialog):
         cert = self.ssl_cert_edit.text().strip()
         key = self.ssl_key_edit.text().strip()
         if bool(cert) != bool(key):
-            return False, '客户端证书与私钥必须同时提供（或都留空）'
-        for label, path in (('CA 证书', ca), ('客户端证书', cert),
-                            ('客户端私钥', key)):
+            return False, i18n.t('conn_dialog.cert_pair')
+        for label, path in (
+                (i18n.t('conn_dialog.ca'), ca),
+                (i18n.t('conn_dialog.client_cert'), cert),
+                (i18n.t('conn_dialog.client_key'), key)):
             if not path:
                 continue
             if not os.path.isfile(path):
-                return False, f'{label}不存在: {path}'
+                return False, i18n.t('conn_dialog.not_found').format(
+                    label=label, path=path)
             try:
                 if not os.access(path, os.R_OK):
-                    return False, f'{label}不可读: {path}'
+                    return False, i18n.t('conn_dialog.not_readable').format(
+                        label=label, path=path)
             except Exception as exc:                  # noqa: BLE001
-                return False, f'{label}不可读: {path}（{exc}）'
+                return False, i18n.t(
+                    'conn_dialog.not_readable_reason').format(
+                        label=label, path=path, error=exc)
         return True, ''
 
     def build_ssl_params(self, silent=False):
@@ -742,26 +763,28 @@ class ConnectionDialog(QDialog):
         """显示/隐藏口令。只改输入框回显方式，不改变保存值。"""
         self.pwd_edit.setEchoMode(
             QLineEdit.Normal if visible else QLineEdit.Password)
-        self.pwd_toggle_btn.setText("隐藏" if visible else "显示")
+        self.pwd_toggle_btn.setText(
+            i18n.t('conn_dialog.hide') if visible
+            else i18n.t('conn_dialog.show'))
 
     def _validate_fields(self):
         """字段校验；返回 (ok, error)。空主机不会再被 _collect 静默替换。"""
         host = self.host_edit.text().strip()
         user = self.user_edit.text().strip()
         if not host:
-            return False, '主机不能为空'
+            return False, i18n.t('conn_dialog.host_required')
         if not user:
-            return False, '用户名不能为空'
+            return False, i18n.t('conn_dialog.user_required')
         port = int(self.port_spin.value())
         if port < 1 or port > 65535:
-            return False, f'端口超出范围: {port}'
+            return False, i18n.t('conn_dialog.port_range').format(port=port)
         if self.ssh_check.isChecked():
             if int(self.ssh_port_spin.value()) < 1 or \
                     int(self.ssh_port_spin.value()) > 65535:
-                return False, 'SSH 端口超出范围'
+                return False, i18n.t('conn_dialog.ssh_port_range')
             if int(self.ssh_remote_port_spin.value()) < 1 or \
                     int(self.ssh_remote_port_spin.value()) > 65535:
-                return False, '远程库端口超出范围'
+                return False, i18n.t('conn_dialog.remote_port_range')
         return True, ''
 
     def auto_connect_requested(self):
@@ -781,66 +804,79 @@ class ConnectionDialog(QDialog):
     def _test_connection(self):
         ok, error = self._validate_fields()
         if not ok:
-            QMessageBox.warning(self, "提示", error)
+            QMessageBox.warning(self, i18n.t('conn_dialog.prompt'), error)
             return
         ok, error = self.validate_ssl_paths()
         if not ok:
-            QMessageBox.warning(self, 'SSL 配置错误', error)
+            QMessageBox.warning(
+                self, i18n.t('conn_dialog.ssl_error'), error)
             return
         ok, error = self.validate_ssh_options()
         if not ok:
-            QMessageBox.warning(self, 'SSH 配置错误', error)
+            QMessageBox.warning(
+                self, i18n.t('conn_dialog.ssh_error'), error)
             return
         info = self._collect()
         if not info.host or not info.user:
-            QMessageBox.warning(self, "提示", "主机和用户名不能为空")
+            QMessageBox.warning(
+                self, i18n.t('conn_dialog.prompt'),
+                i18n.t('conn_dialog.host_user_required'))
             return
 
         self.test_btn.setEnabled(False)
-        self.test_btn.setText("测试中...")
+        self.test_btn.setText(i18n.t('conn_dialog.testing'))
         try:
             conn = DBConnection(info)
             conn.connect()
             version = conn.server_version
             conn.close()
             from .toast import show_toast
-            show_toast(self, f"连接成功！服务器版本: {version}")
+            show_toast(self, i18n.t('conn_dialog.success').format(
+                version=version))
         except Exception as e:
             # 不再只丢驱动原文：结论 + 下一步（本地 host 直接给可照抄的启动
             # 命令）+ 一字不删的原始报文，文本可选中复制。
             show_connection_error(self, e, host=info.host, port=info.port,
-                                  title="失败")
+                                  title=i18n.t('conn_dialog.test_failed'))
         finally:
             self.test_btn.setEnabled(True)
-            self.test_btn.setText("测试连接")
+            self.test_btn.setText(i18n.t('conn_dialog.test'))
 
     def _on_accept(self):
         # 「确定」在不支持的类型上本来就是禁用的；这里再兜一层，避免快捷键
         # 之类的旁路把它绕过去（连不上就说连不上，不假装）。
         if not db_types.is_supported(self.current_db_type()):
             QMessageBox.warning(
-                self, "暂不支持",
-                '暂不支持：%s' % db_types.unsupported_reason(
-                    self.current_db_type()))
+                self, i18n.t('conn_dialog.unsupported'),
+                i18n.t('conn_dialog.unsupported_reason').format(
+                    reason=db_types.unsupported_reason(
+                        self.current_db_type())))
             return
         ok, error = self._validate_fields()
         if not ok:
-            QMessageBox.warning(self, '连接配置错误', error)
+            QMessageBox.warning(
+                self, i18n.t('conn_dialog.config_error'), error)
             return
         ok, ssl_error = self.validate_ssl_paths()
         if not ok:
-            QMessageBox.warning(self, 'SSL 配置错误', ssl_error)
+            QMessageBox.warning(
+                self, i18n.t('conn_dialog.ssl_error'), ssl_error)
             return
         ok, ssh_error = self.validate_ssh_options()
         if not ok:
-            QMessageBox.warning(self, 'SSH 配置错误', ssh_error)
+            QMessageBox.warning(
+                self, i18n.t('conn_dialog.ssh_error'), ssh_error)
             return
         info = self._collect()
         if not info.name:
-            QMessageBox.warning(self, "提示", "请填写连接名称")
+            QMessageBox.warning(
+                self, i18n.t('conn_dialog.prompt'),
+                i18n.t('conn_dialog.name_required'))
             return
         if not info.host or not info.user:
-            QMessageBox.warning(self, "提示", "主机和用户名不能为空")
+            QMessageBox.warning(
+                self, i18n.t('conn_dialog.prompt'),
+                i18n.t('conn_dialog.host_user_required'))
             return
         self.info = info
         self._remember_form()
@@ -856,10 +892,10 @@ def validate_connection_name(config, name, exclude=None):
     """名称非空/唯一校验。返回 (ok, error)。"""
     name = str(name or '').strip()
     if not name:
-        return False, '连接名称不能为空'
+        return False, i18n.t('conn_dialog.name_empty')
     for conn in getattr(config, 'connections', []):
         if conn.name == name and conn.name != exclude:
-            return False, f'连接名称已存在: {name}'
+            return False, i18n.t('conn_dialog.name_exists').format(name=name)
     return True, ''
 
 
@@ -867,8 +903,10 @@ def duplicate_connection(config, source_name, new_name=None):
     """复制连接（名称唯一校验；保存写回 config）。"""
     source = config.find(source_name) if hasattr(config, 'find') else None
     if source is None:
-        return {'ok': False, 'error': f'连接不存在: {source_name}'}
-    new_name = str(new_name or (source_name + ' - 副本')).strip()
+        return {'ok': False, 'error': i18n.t(
+            'conn_dialog.not_exists').format(name=source_name)}
+    new_name = str(new_name or (
+        source_name + i18n.t('conn_dialog.copy_suffix'))).strip()
     ok, error = validate_connection_name(config, new_name)
     if not ok:
         return {'ok': False, 'error': error}
@@ -883,7 +921,8 @@ def duplicate_connection(config, source_name, new_name=None):
     try:
         config.add_connection(info)
     except Exception as exc:                          # noqa: BLE001
-        return {'ok': False, 'error': f'保存连接失败: {exc}'}
+        return {'ok': False, 'error': i18n.t(
+            'conn_dialog.save_failed').format(error=exc)}
     return {'ok': True, 'connection': info, 'name': new_name, 'error': ''}
 
 
@@ -895,12 +934,14 @@ def delete_connection(config, name, ask=True, confirmer=None):
             target = conn
             break
     if target is None:
-        return {'ok': False, 'error': f'连接不存在: {name}'}
+        return {'ok': False, 'error': i18n.t(
+            'conn_dialog.not_exists').format(name=name)}
     if ask:
         question = confirmer or (lambda title, text:
                                  QMessageBox.question(None, title, text))
-        ret = question('删除连接',
-                       f'确定删除连接 {name}？仅删除本地配置，不删除数据库。')
+        ret = question(
+            i18n.t('conn_dialog.delete_title'),
+            i18n.t('conn_dialog.delete_confirm').format(name=name))
         if ret != QMessageBox.Yes:
             return {'ok': False, 'error': '用户取消', 'cancelled': True}
     try:
