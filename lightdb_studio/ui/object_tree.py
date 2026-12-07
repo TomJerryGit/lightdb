@@ -411,7 +411,8 @@ class ObjectTree(QWidget):
                 self._add_db_node(root, info.name, db)
         except Exception as e:
             err_item = QTreeWidgetItem(root)
-            err_item.setText(0, f"⚠ 加载失败: {e}")
+            err_item.setText(
+            0, '⚠ ' + i18n.t('tree.load_failed').format(error=e))
             err_item.setForeground(0, QColor("#f48771"))
         self._refresh_empty_hint()
         self._populate_group_filter()
@@ -562,7 +563,7 @@ class ObjectTree(QWidget):
         item.setData(0, Qt.UserRole, (NODE_DB, db_name))
         item.setData(0, Qt.UserRole + 1, {'conn': conn_name})
         # 惰性加载：先放一个占位节点
-        QTreeWidgetItem(item).setText(0, "加载中...")
+        QTreeWidgetItem(item).setText(0, i18n.t('tree.loading'))
 
     @timed('tree-expand')
     def _load_db_children(self, item: QTreeWidgetItem):
@@ -589,7 +590,7 @@ class ObjectTree(QWidget):
 
         # 表文件夹
         tables_folder = QTreeWidgetItem(item)
-        tables_folder.setText(0, "表")
+        tables_folder.setText(0, i18n.t('tree.tables'))
         tables_folder.setIcon(0, mono_tree_icon('folder'))
         tables_folder.setData(0, Qt.UserRole, (NODE_TABLE_FOLDER, 'tables'))
         tables_folder.setData(0, Qt.UserRole + 1, {'conn': conn_name, 'db': db_name})
@@ -604,15 +605,17 @@ class ObjectTree(QWidget):
                 for t in tables:
                     if shown >= TABLE_RENDER_LIMIT:
                         note = QTreeWidgetItem(tables_folder)
-                        note.setText(0, f"… 仅显示前 {TABLE_RENDER_LIMIT} 个表"
-                                         f"（共 {len(tables)}，请用过滤框缩小范围）")
+                        note.setText(
+                            0, i18n.t('tree.limit_note').format(
+                                limit=TABLE_RENDER_LIMIT,
+                                total=len(tables)))
                         note.setForeground(0, QColor('#d7ba7d'))
                         break
                     self._add_table_node(tables_folder, conn_name, db_name, t)
                     shown += 1
                 self._table_count += shown
             else:
-                tables_folder.setText(0, "表（加载中…）")
+                tables_folder.setText(0, i18n.t('tree.tables_loading'))
                 self._start_table_loader(conn, conn_name, db_name,
                                          tables_folder)
                 self._create_lazy_info_folders(item, conn_name, db_name)
@@ -622,7 +625,7 @@ class ObjectTree(QWidget):
 
         # 存储过程
         proc_folder = QTreeWidgetItem(item)
-        proc_folder.setText(0, "存储过程")
+        proc_folder.setText(0, i18n.t('tree.procedures'))
         proc_folder.setIcon(0, mono_tree_icon('folder'))
         proc_folder.setData(0, Qt.UserRole, (NODE_PROC_FOLDER, 'procedures'))
         proc_folder.setData(0, Qt.UserRole + 1, {'conn': conn_name, 'db': db_name})
@@ -638,7 +641,7 @@ class ObjectTree(QWidget):
 
         # 函数
         fn_folder = QTreeWidgetItem(item)
-        fn_folder.setText(0, "函数")
+        fn_folder.setText(0, i18n.t('tree.functions'))
         fn_folder.setIcon(0, mono_tree_icon('folder'))
         fn_folder.setData(0, Qt.UserRole, (NODE_FUNC_FOLDER, 'functions'))
         fn_folder.setData(0, Qt.UserRole + 1, {'conn': conn_name, 'db': db_name})
@@ -654,7 +657,7 @@ class ObjectTree(QWidget):
 
         # 触发器
         trg_folder = QTreeWidgetItem(item)
-        trg_folder.setText(0, "触发器")
+        trg_folder.setText(0, i18n.t('tree.triggers'))
         trg_folder.setIcon(0, mono_tree_icon('folder'))
         trg_folder.setData(0, Qt.UserRole, (NODE_TRIGGER_FOLDER, 'triggers'))
         trg_folder.setData(0, Qt.UserRole + 1, {'conn': conn_name, 'db': db_name})
@@ -670,7 +673,7 @@ class ObjectTree(QWidget):
 
         # 事件
         evt_folder = QTreeWidgetItem(item)
-        evt_folder.setText(0, "事件")
+        evt_folder.setText(0, i18n.t('tree.events'))
         evt_folder.setIcon(0, mono_tree_icon('folder'))
         evt_folder.setData(0, Qt.UserRole, (NODE_EVENT_FOLDER, 'events'))
         evt_folder.setData(0, Qt.UserRole + 1, {'conn': conn_name, 'db': db_name})
@@ -791,9 +794,11 @@ class ObjectTree(QWidget):
     def _on_tables_ready(self, folder, tables, error):
         try:
             if error:
-                folder.setText(0, f"表 ⚠ {error}")
+                folder.setText(
+                    0, i18n.t('tree.tables_error').format(error=error))
                 return
-            folder.setText(0, f"表（{len(tables)}）")
+            folder.setText(
+                0, i18n.t('tree.tables_count').format(count=len(tables)))
             meta = folder.data(0, Qt.UserRole + 1) or {}
             conn_name = meta.get('conn', '')
             db_name = meta.get('db', '')
@@ -803,8 +808,9 @@ class ObjectTree(QWidget):
                 shown += 1
             if len(tables) > TABLE_RENDER_LIMIT:
                 note = QTreeWidgetItem(folder)
-                note.setText(0, f"… 仅显示前 {TABLE_RENDER_LIMIT} 个表"
-                                 f"（共 {len(tables)}，请用过滤框缩小范围）")
+                note.setText(
+                    0, i18n.t('tree.limit_note').format(
+                        limit=TABLE_RENDER_LIMIT, total=len(tables)))
                 note.setForeground(0, QColor('#d7ba7d'))
             self._table_count += shown
             if self._filter_text:
@@ -874,10 +880,10 @@ class ObjectTree(QWidget):
                 })
         else:
             empty = QTreeWidgetItem(item)
-            empty.setText(0, "（无列信息）")
+            empty.setText(0, i18n.t('tree.no_columns'))
 
         index_folder = QTreeWidgetItem(item)
-        index_folder.setText(0, "索引")
+        index_folder.setText(0, i18n.t('tree.indexes'))
         index_folder.setIcon(0, mono_tree_icon('folder'))
         index_folder.setData(0, Qt.UserRole, (NODE_INDEX_FOLDER, 'indexes'))
         index_folder.setData(0, Qt.UserRole + 1,
@@ -894,7 +900,7 @@ class ObjectTree(QWidget):
                            'unique': bool(idx.get('unique'))})
 
         trg_folder = QTreeWidgetItem(item)
-        trg_folder.setText(0, "触发器")
+        trg_folder.setText(0, i18n.t('tree.triggers'))
         trg_folder.setIcon(0, mono_tree_icon('folder'))
         trg_folder.setData(0, Qt.UserRole, (NODE_TRIGGER_FOLDER, 'triggers'))
         trg_folder.setData(0, Qt.UserRole + 1,
