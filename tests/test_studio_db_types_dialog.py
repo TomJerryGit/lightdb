@@ -457,6 +457,9 @@ def test_dialog_group_and_color_fields():
 
     dlg = _dialog()
     try:
+        groups = [dlg.group_combo.itemText(i)
+                  for i in range(dlg.group_combo.count())]
+        assert {'开发', '测试', '预发布', '生产'} <= set(groups), groups
         dlg.group_combo.setCurrentText('测试环境')
         idx = dlg.color_combo.findData('#3fb950')
         dlg.color_combo.setCurrentIndex(idx)

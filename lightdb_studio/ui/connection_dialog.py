@@ -62,6 +62,8 @@ def detect_local_lightdb_port(host: str = '127.0.0.1',
 
 
 class ConnectionDialog(QDialog):
+    # 常用环境分组；用户仍可编辑输入自定义分组
+    DEFAULT_GROUPS = ('开发', '测试', '预发布', '生产')
     # task-87：仅进程内记忆上次填写值（不落盘；口令不记忆）
     _LAST_FORM = {}
 
@@ -128,13 +130,18 @@ class ConnectionDialog(QDialog):
         self.group_combo = QComboBox()
         self.group_combo.setEditable(True)
         self.group_combo.setInsertPolicy(QComboBox.NoInsert)
-        groups = list(self._groups)
+        groups = list(self.DEFAULT_GROUPS)
+        for group in self._groups:
+            if group not in groups:
+                groups.append(group)
         if self.info.group and self.info.group not in groups:
             groups.append(self.info.group)
         self.group_combo.addItems(groups)
         self.group_combo.setCurrentText(self.info.group or '')
         self.group_combo.setPlaceholderText(
             '选择已有分组，或直接输入新分组（可空）')
+        self.group_combo.setToolTip(
+            '常用环境：开发 / 测试 / 预发布 / 生产；可直接输入自定义分组')
         form.addRow("分组:", self.group_combo)
 
         self.color_combo = QComboBox()
