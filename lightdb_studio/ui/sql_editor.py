@@ -633,11 +633,6 @@ class SQLEditor(QPlainTextEdit):
             self.find_edit.setText(selected)
         self.find_edit.setFocus()
         self.find_edit.selectAll()
-        try:
-            from ..utils.ui_i18n import translate_widget_tree
-            translate_widget_tree(self)
-        except Exception:
-            pass
         self._refresh_find_matches()
         return True
 

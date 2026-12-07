@@ -126,10 +126,16 @@ jobs:
       - name: UI i18n ratchet (no new hardcoded Chinese widget text)
         run: python scripts/check_ui_i18n.py
 
+      - name: GUI architecture budget (main window split / file size)
+        run: python scripts/check_gui_architecture.py
+
       - name: English UI smoke (no static Chinese in key dialogs)
         env:
           QT_QPA_PLATFORM: offscreen
         run: python -m pytest tests/test_gui_english_visual_smoke.py -q -p no:cacheprovider
+
+      - name: English screenshot baseline manifest
+        run: python scripts/check_screenshot_baseline.py
 
       - name: GUI smoke (offscreen, fail fast)
         env:

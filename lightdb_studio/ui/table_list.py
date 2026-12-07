@@ -231,11 +231,6 @@ class TableListWidget(QWidget):
         self._restore_sort_and_selection()
         self.status_label.setText(
             i18n.t('table.list_hint').format(n=len(self._tables)))
-        try:
-            from ..utils.ui_i18n import translate_widget_tree
-            translate_widget_tree(self)
-        except Exception:
-            pass
 
     def _collect_rows(self, conn):
         try:

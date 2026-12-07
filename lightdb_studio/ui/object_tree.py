@@ -19,6 +19,7 @@ from ..db.connection import DBConnection
 from ..db.metadata import MetadataLoader
 from ..utils.i18n import i18n
 from .theme import icon_color
+from .state_views import EmptyStateLabel
 from .perf import timed
 
 
@@ -248,10 +249,7 @@ class ObjectTree(QWidget):
         layout.addWidget(bar)
 
         # 未连接空态（2026-12-03）：不插入树节点，避免影响 topLevelItemCount
-        self.empty_hint = QLabel(i18n.t('tree.empty_html'))
-        self.empty_hint.setTextFormat(Qt.RichText)
-        self.empty_hint.setAlignment(Qt.AlignCenter)
-        self.empty_hint.setWordWrap(True)
+        self.empty_hint = EmptyStateLabel(i18n.t('tree.empty_html'))
         self.empty_hint.setStyleSheet(
             'color: #6b6b6b; padding: 24px;')
         layout.addWidget(self.empty_hint, 1)

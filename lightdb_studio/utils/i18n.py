@@ -748,6 +748,7 @@ _ZH = {
     'tab.object_browser': '对象浏览器',
     # ---------- 状态栏 ----------
     'status.ready': '就绪',
+    'status.selected': ' · 选中 {n}',
     'status.executing': '执行中...',
     'status.connected': '已连接',
     'status.disconnected': '未连接',
@@ -2383,6 +2384,7 @@ _EN = {
     'tab.object_browser': 'Object Browser',
     # ---------- status ----------
     'status.ready': 'Ready',
+    'status.selected': ' · selected {n}',
     'status.executing': 'Executing...',
     'status.connected': 'Connected',
     'status.disconnected': 'Disconnected',

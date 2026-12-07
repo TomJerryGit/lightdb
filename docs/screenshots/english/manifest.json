@@ -1,0 +1,71 @@
+{
+  "schema": "lightdb-en-screenshots/1",
+  "files": {
+    "main_window": {
+      "sha256": "b3996ea0cf3687505db54157f7171f7d013e456501b68d67a8027936cfda3a4e",
+      "width": 1148,
+      "height": 760,
+      "bytes": 49438
+    },
+    "connection": {
+      "sha256": "ae59d4d4c6000f4188b03944342b0701b69dd4342883ff44fa3609c7cfeb0c37",
+      "width": 680,
+      "height": 430,
+      "bytes": 25347
+    },
+    "table_designer": {
+      "sha256": "fefa1899d80d415266e7a6af75d3ad9a8d79b074f8cd186bfd450adcf24aab0e",
+      "width": 1000,
+      "height": 780,
+      "bytes": 19658
+    },
+    "settings": {
+      "sha256": "12e3cbd224fe907abd546e22c1ea63b9918eede2a09dc0a194fa245814c1eab0",
+      "width": 428,
+      "height": 387,
+      "bytes": 24040
+    },
+    "snapshot": {
+      "sha256": "c296066f03e57cec50210b377ee0286df2384e8d69d8f38f09eeb9e6a1fcb0d7",
+      "width": 646,
+      "height": 605,
+      "bytes": 42514
+    },
+    "ai_sql": {
+      "sha256": "dd7848269a589f702a80fafe3afb438f6283a9179b490b1beb340559aeaba919",
+      "width": 980,
+      "height": 760,
+      "bytes": 32598
+    },
+    "toolbox": {
+      "sha256": "127bbc756ffde0815efb7530216e697c03c85aa1a2d8db4a1cdb6f61942b761a",
+      "width": 820,
+      "height": 620,
+      "bytes": 13645
+    },
+    "query_builder": {
+      "sha256": "a04b12dfb091287fb212d6e35a284537bc4fe0995b318daf18b438db1affa9ba",
+      "width": 900,
+      "height": 700,
+      "bytes": 27846
+    },
+    "chart": {
+      "sha256": "49cd14c93cff773f8c76c8561f9647c34a3c1d103bd4ef20994f17e34677fe26",
+      "width": 980,
+      "height": 700,
+      "bytes": 25190
+    },
+    "audit": {
+      "sha256": "74acb512f084e2f43dd389418ffaf9adad7a39c7c99d40b11c129f94fe0127b3",
+      "width": 1100,
+      "height": 720,
+      "bytes": 21748
+    },
+    "health": {
+      "sha256": "49cb797ece3012d60f5a9e65df66df2e0ebfa91b0b198eaf33141a9d71c6fcaa",
+      "width": 940,
+      "height": 680,
+      "bytes": 18563
+    }
+  }
+}
