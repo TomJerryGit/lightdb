@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "total": 553,
+  "total": 444,
   "files": {
     "lightdb_studio/ui/assets_dashboard.py": 26,
     "lightdb_studio/ui/audit_viewer.py": 23,
@@ -16,7 +16,6 @@
     "lightdb_studio/ui/impact_dialog.py": 19,
     "lightdb_studio/ui/import_export.py": 26,
     "lightdb_studio/ui/lineage_view.py": 19,
-    "lightdb_studio/ui/main_window.py": 109,
     "lightdb_studio/ui/masking_dialog.py": 21,
     "lightdb_studio/ui/migration_wizard.py": 21,
     "lightdb_studio/ui/object_tree.py": 4,

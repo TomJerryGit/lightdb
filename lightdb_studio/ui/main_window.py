@@ -581,24 +581,24 @@ class MainWindow(QMainWindow):
         # ---------- 文件 ----------
         m_file = mb.addMenu(i18n.t('menu.file'))
 
-        a = QAction("新建连接...", self)
+        a = QAction(i18n.t('action.new_connection'), self)
         a.triggered.connect(self._new_connection)
         m_file.addAction(a)
 
         # G1：编辑 / 复制 / 删除连接（作用于对象树当前选中的连接）
-        a = QAction("编辑当前连接...", self)
+        a = QAction(i18n.t('action.edit_connection'), self)
         a.triggered.connect(self._edit_current_connection)
         m_file.addAction(a)
-        a = QAction("复制当前连接...", self)
+        a = QAction(i18n.t('action.duplicate_connection'), self)
         a.triggered.connect(self._duplicate_current_connection)
         m_file.addAction(a)
-        a = QAction("删除当前连接...", self)
+        a = QAction(i18n.t('action.delete_connection'), self)
         a.triggered.connect(self._delete_current_connection)
         m_file.addAction(a)
-        a = QAction("导出连接...", self)
+        a = QAction(i18n.t('action.export_connections'), self)
         a.triggered.connect(self._export_connections)
         m_file.addAction(a)
-        a = QAction("导入连接...", self)
+        a = QAction(i18n.t('action.import_connections'), self)
         a.triggered.connect(self._import_connections)
         m_file.addAction(a)
 
@@ -607,35 +607,35 @@ class MainWindow(QMainWindow):
             lambda: self._fill_recent_connections_menu(
                 self._recent_conn_menu))
 
-        a = QAction("新建查询", self)
+        a = QAction(i18n.t('action.new_query'), self)
         a.setShortcut(QKeySequence("Ctrl+N"))
         a.triggered.connect(lambda: self._add_new_query_tab(True))
         m_file.addAction(a)
 
         m_file.addSeparator()
 
-        a = QAction("打开 SQL 文件...", self)
+        a = QAction(i18n.t('action.open_sql'), self)
         a.setShortcut(QKeySequence("Ctrl+O"))
         a.triggered.connect(self._open_sql_file)
         m_file.addAction(a)
 
-        a = QAction("保存 SQL...", self)
+        a = QAction(i18n.t('action.save_sql'), self)
         a.setShortcut(QKeySequence("Ctrl+S"))
         a.triggered.connect(self._save_sql_file)
         m_file.addAction(a)
 
         # G2：导出 JSON / SQL INSERT（当前结果集）
-        a = QAction("导出当前结果为 JSON...", self)
+        a = QAction(i18n.t('action.export_result_json'), self)
         a.triggered.connect(lambda: self._export_current_result_as('json'))
         m_file.addAction(a)
-        a = QAction("导出当前结果为 SQL INSERT...", self)
+        a = QAction(i18n.t('action.export_result_sql'), self)
         a.triggered.connect(
             lambda: self._export_current_result_as('sql_insert'))
         m_file.addAction(a)
 
         m_file.addSeparator()
 
-        a = QAction("退出", self)
+        a = QAction(i18n.t('action.exit'), self)
         a.setShortcut(QKeySequence("Ctrl+Q"))
         a.triggered.connect(self.close)
         m_file.addAction(a)
@@ -701,7 +701,7 @@ class MainWindow(QMainWindow):
             m_edit.addAction(act)
         m_edit.addSeparator()
 
-        self._command_palette_action = QAction("命令面板...", self)
+        self._command_palette_action = QAction(i18n.t('action.command_palette'), self)
         self._command_palette_action.setShortcut(QKeySequence("Ctrl+K"))
         self._command_palette_action.triggered.connect(
             self._open_command_palette)
@@ -709,17 +709,17 @@ class MainWindow(QMainWindow):
 
         # ---------- 视图（N1：现有动作不丢，快捷切主题/面板） ----------
         m_view = mb.addMenu(i18n.t('menu.view'))
-        a = QAction("显示/隐藏工具面板", self)
+        a = QAction(i18n.t('action.toggle_tools'), self)
         a.triggered.connect(self._toggle_right_dock)
         m_view.addAction(a)
-        a = QAction("刷新对象浏览器", self)
+        a = QAction(i18n.t('action.refresh_tree'), self)
         a.triggered.connect(self._refresh_tree)
         m_view.addAction(a)
-        a = QAction("显示/隐藏对象浏览器", self)
+        a = QAction(i18n.t('action.toggle_object_browser'), self)
         a.triggered.connect(
             lambda: self.tree_dock.setVisible(not self.tree_dock.isVisible()))
         m_view.addAction(a)
-        self._always_on_top_action = QAction("窗口置顶", self)
+        self._always_on_top_action = QAction(i18n.t('action.always_on_top'), self)
         self._always_on_top_action.setCheckable(True)
         self._always_on_top_action.setChecked(
             bool(getattr(self, '_always_on_top', False)))
@@ -739,36 +739,36 @@ class MainWindow(QMainWindow):
             m_theme.addAction(act)
 
         m_layout = m_view.addMenu("布局")
-        a = QAction("保存当前布局...", self)
+        a = QAction(i18n.t('action.save_layout'), self)
         a.triggered.connect(self._save_layout_preset)
         m_layout.addAction(a)
         self._layout_restore_menu = m_layout.addMenu("恢复布局")
         self._layout_restore_menu.aboutToShow.connect(
             lambda: self._fill_layout_menu(self._layout_restore_menu))
-        a = QAction("重置布局", self)
+        a = QAction(i18n.t('action.reset_layout'), self)
         a.triggered.connect(self._reset_layout)
         m_layout.addAction(a)
 
         # ---------- 查询 ----------
         m_query = mb.addMenu(i18n.t('menu.query'))
 
-        a = QAction("执行", self)
+        a = QAction(i18n.t('action.execute'), self)
         a.setShortcut(QKeySequence("F5"))
         a.triggered.connect(self._exec_current)
         m_query.addAction(a)
 
         a = QAction(i18n.t('action.execute_selection'), self)
-        a.setToolTip("执行编辑器中选中的 SQL（编辑器快捷键 Ctrl+Shift+Return）")
+        a.setToolTip(i18n.t('action.execute_selection_tip'))
         a.triggered.connect(self._exec_selection)
         m_query.addAction(a)
 
         a = QAction(i18n.t('action.execute_statement'), self)
-        a.setToolTip("按分号切分，执行光标所在语句（编辑器快捷键 Ctrl+Shift+E）")
+        a.setToolTip(i18n.t('action.execute_statement_tip'))
         a.triggered.connect(self._exec_statement)
         m_query.addAction(a)
 
         a = QAction(i18n.t('action.param_exec'), self)
-        a.setToolTip('用 ? 占位，参数每行一个，通过 pymysql 参数绑定执行')
+        a.setToolTip(i18n.t('action.param_exec_tip'))
         a.triggered.connect(self._open_parameterized_query)
         m_query.addAction(a)
 
@@ -777,24 +777,24 @@ class MainWindow(QMainWindow):
         a.triggered.connect(self._exec_explain)
         m_query.addAction(a)
 
-        a = QAction("📊 可视化 EXPLAIN...", self)
+        a = QAction(i18n.t('action.visual_explain'), self)
         a.triggered.connect(self._open_visual_explain)
         m_query.addAction(a)
 
-        self._cancel_action = QAction("取消当前查询", self)
-        self._cancel_action.setToolTip("取消正在执行的后台查询（KILL 连接）")
+        self._cancel_action = QAction(i18n.t('action.cancel_query'), self)
+        self._cancel_action.setToolTip(i18n.t('action.cancel_query_tip'))
         self._cancel_action.setShortcut(QKeySequence("Shift+F5"))
         self._cancel_action.setEnabled(False)
         self._cancel_action.triggered.connect(lambda: self.cancel_running_query())
         m_query.addAction(self._cancel_action)
 
-        a = QAction("性能分析", self)
+        a = QAction(i18n.t('action.profiler'), self)
         a.triggered.connect(self._open_profiler)
         m_query.addAction(a)
 
         m_query.addSeparator()
 
-        a = QAction("查询构建器...", self)
+        a = QAction(i18n.t('action.query_builder'), self)
         a.triggered.connect(self._open_query_builder)
         m_query.addAction(a)
 
@@ -811,21 +811,21 @@ class MainWindow(QMainWindow):
         self._recent_sql_menu.aboutToShow.connect(
             lambda: self._fill_recent_sql_menu(self._recent_sql_menu))
 
-        a = QAction("数据图表...", self)
+        a = QAction(i18n.t('action.chart'), self)
         a.setShortcut(QKeySequence("Ctrl+G"))
         a.triggered.connect(self._open_chart)
         m_query.addAction(a)
 
         m_query.addSeparator()
 
-        a = QAction("导出当前结果为 CSV...", self)
+        a = QAction(i18n.t('action.export_result_csv'), self)
         a.triggered.connect(self._export_current_result)
         m_query.addAction(a)
 
         # ---------- 表 ----------
         m_table = mb.addMenu(i18n.t('menu.table'))
 
-        a = QAction("新建表...", self)
+        a = QAction(i18n.t('action.new_table'), self)
         a.setShortcut(QKeySequence("Ctrl+T"))
         a.triggered.connect(self._new_table_designer)
         m_table.addAction(a)
@@ -833,7 +833,7 @@ class MainWindow(QMainWindow):
         a = QAction(i18n.t('action.design_table'), self)
         a.triggered.connect(self._design_current_table)
         m_table.addAction(a)
-        a = QAction("编辑当前表数据", self)
+        a = QAction(i18n.t('action.edit_data'), self)
         a.triggered.connect(self._edit_current_table)
         m_table.addAction(a)
         a = QAction(i18n.t('action.import_table'), self)
@@ -846,79 +846,79 @@ class MainWindow(QMainWindow):
         a.triggered.connect(self._delete_current_table)
         m_table.addAction(a)
 
-        a = QAction("数据库对比...", self)
+        a = QAction(i18n.t('action.db_compare'), self)
         a.triggered.connect(self._open_db_compare)
         m_table.addAction(a)
 
-        a = QAction("ER 图...", self)
+        a = QAction(i18n.t('action.er_diagram'), self)
         a.triggered.connect(self._open_er_diagram)
         m_table.addAction(a)
 
         # ---------- 工具 ----------
         m_tools = mb.addMenu(i18n.t('menu.tools'))
 
-        a = QAction("刷新对象浏览器", self)
+        a = QAction(i18n.t('action.refresh_tree'), self)
         a.setShortcut(QKeySequence("F9"))
         a.triggered.connect(self._refresh_tree)
         m_tools.addAction(a)
 
-        a = QAction("自定义工具栏…", self)
+        a = QAction(i18n.t('tools.customize_toolbar'), self)
         a.triggered.connect(self._customize_toolbar)
         m_tools.addAction(a)
 
-        a = QAction("显示/隐藏工具面板", self)
+        a = QAction(i18n.t('action.toggle_tools'), self)
         a.setShortcut(QKeySequence("Ctrl+Shift+H"))
         a.triggered.connect(self._toggle_right_dock)
         m_tools.addAction(a)
 
         m_tools.addSeparator()
 
-        a = QAction("📊 SQL 审查...", self)
+        a = QAction(i18n.t('action.review'), self)
         a.triggered.connect(self._open_review)
         m_tools.addAction(a)
 
-        a = QAction("📤 提交审查", self)
+        a = QAction(i18n.t('action.submit_review'), self)
         a.triggered.connect(self._submit_review)
         m_tools.addAction(a)
 
-        a = QAction("🔗 数据血缘...", self)
+        a = QAction(i18n.t('action.lineage'), self)
         a.triggered.connect(self._open_lineage)
         m_tools.addAction(a)
 
-        a = QAction("📸 快照 / 克隆...", self)
+        a = QAction(i18n.t('action.snapshot'), self)
         a.triggered.connect(self._open_snapshot)
         m_tools.addAction(a)
 
-        a = QAction("🩺 生产面板：复制 / 指标 / 二进制快照...", self)
-        a.setToolTip('读取真实复制状态、Prometheus 指标摘要、调用快照 CLI（恢复需确认）')
+        a = QAction(i18n.t('action.production'), self)
+        a.setToolTip(i18n.t('action.production_tip'))
         a.triggered.connect(self._open_production_panel)
         m_tools.addAction(a)
 
         a = QAction(i18n.t('action.create_default_backup_root'), self)
         a.setProperty('tool_group', '运维')
-        a.setToolTip('创建 ~/.lightdb_studio/backup_chains 并设为当前备份根目录')
+        a.setToolTip(i18n.t('action.create_default_backup_root_tip'))
         a.triggered.connect(self._create_default_backup_root)
         m_tools.addAction(a)
 
         a = QAction(i18n.t('action.set_backup_root'), self)
         a.setProperty('tool_group', '运维')
-        a.setToolTip('选择或创建增量备份链根目录；会记住选择并用于备份分类页')
+        a.setToolTip(i18n.t('action.set_backup_root_tip'))
         a.triggered.connect(self._choose_backup_root)
         m_tools.addAction(a)
 
         a = QAction(i18n.t('action.backup_center'), self)
         a.setProperty('tool_group', '运维')
-        a.setToolTip('增量备份链：基线/增量列表、创建、prune、恢复向导')
+        a.setToolTip(i18n.t('action.backup_center_tip'))
         a.triggered.connect(self._open_backup_center)
         m_tools.addAction(a)
 
-        a = QAction("🚚 数据库迁移...", self)
+        a = QAction(i18n.t('action.migration'), self)
         a.triggered.connect(self._open_migration)
         m_tools.addAction(a)
 
         m_tools.addSeparator()
 
-        a = QAction("🤖 AI 对话", self)
+        a = QAction(i18n.t('action.ai_chat'), self)
         a.setShortcut(QKeySequence("Ctrl+Shift+A"))
         # 传属性名而不是 `self.ai_chat`：后者会在 `_build_menu()` 里就把
         # 面板建出来，延迟构建就白做了。
@@ -926,9 +926,8 @@ class MainWindow(QMainWindow):
         m_tools.addAction(a)
 
         # task-43：AI SQL 助手（建表/存储过程生成）+ 离线示例库
-        a = QAction("🪄 AI SQL 助手...", self)
-        a.setToolTip('自然语言生成 CREATE TABLE/CREATE PROCEDURE，'
-                     '预览 + parser 校验 + 二次确认执行')
+        a = QAction(i18n.t('action.ai_sql'), self)
+        a.setToolTip(i18n.t('action.ai_sql_tip'))
         a.triggered.connect(self._open_ai_sql_dialog)
         m_tools.addAction(a)
 
@@ -944,69 +943,69 @@ class MainWindow(QMainWindow):
         except Exception:
             pass
 
-        a = QAction("💬 协作会话", self)
+        a = QAction(i18n.t('action.collab'), self)
         a.triggered.connect(lambda: self._show_right_tab('collab_panel'))
         m_tools.addAction(a)
 
-        a = QAction("📊 性能监控", self)
+        a = QAction(i18n.t('action.perf_monitor'), self)
         a.triggered.connect(self._open_perf_monitor)
         m_tools.addAction(a)
 
-        a = QAction("🔍 数据质量检查", self)
+        a = QAction(i18n.t('action.data_quality'), self)
         a.triggered.connect(self._open_data_quality)
         m_tools.addAction(a)
 
-        a = QAction("📈 数据质量 2.0", self)
+        a = QAction(i18n.t('action.quality_v2'), self)
         a.triggered.connect(self._open_quality_v2)
         m_tools.addAction(a)
 
-        a = QAction("💚 健康度检查", self)
+        a = QAction(i18n.t('action.health'), self)
         a.triggered.connect(self._open_health)
         m_tools.addAction(a)
 
-        a = QAction("🔔 智能告警", self)
+        a = QAction(i18n.t('action.alerts'), self)
         a.triggered.connect(self._open_alerts)
         m_tools.addAction(a)
 
-        a = QAction("⏰ 任务调度", self)
+        a = QAction(i18n.t('action.scheduler'), self)
         a.triggered.connect(self._open_scheduler)
         m_tools.addAction(a)
 
-        a = QAction("📊 数据资产", self)
+        a = QAction(i18n.t('action.assets'), self)
         a.triggered.connect(self._open_assets)
         m_tools.addAction(a)
 
-        a = QAction("🗺 数据地图", self)
+        a = QAction(i18n.t('action.data_map'), self)
         a.triggered.connect(self._open_data_map)
         m_tools.addAction(a)
 
-        a = QAction("📋 报表管理", self)
+        a = QAction(i18n.t('action.reports'), self)
         a.triggered.connect(self._open_reports)
         m_tools.addAction(a)
 
-        a = QAction("🔒 脱敏规则", self)
+        a = QAction(i18n.t('action.masking'), self)
         a.triggered.connect(self._open_masking)
         m_tools.addAction(a)
 
-        a = QAction("👥 团队配置", self)
+        a = QAction(i18n.t('action.team_config'), self)
         a.triggered.connect(self._open_team_config)
         m_tools.addAction(a)
 
-        a = QAction("☁️ 云同步", self)
+        a = QAction(i18n.t('action.cloud_sync'), self)
         a.triggered.connect(self._open_cloud_sync)
         m_tools.addAction(a)
 
-        a = QAction("🧩 插件管理", self)
+        a = QAction(i18n.t('action.plugins'), self)
         a.triggered.connect(self._open_plugins)
         m_tools.addAction(a)
 
-        a = QAction("📜 审计日志", self)
+        a = QAction(i18n.t('action.audit'), self)
         a.triggered.connect(self._open_audit)
         m_tools.addAction(a)
 
         m_tools.addSeparator()
 
-        a = QAction("⚙️ 设置...", self)
+        a = QAction(i18n.t('action.settings'), self)
         a.setShortcut(QKeySequence("Ctrl+,"))
         a.triggered.connect(self._open_settings)
         m_tools.addAction(a)
@@ -2032,10 +2031,11 @@ class MainWindow(QMainWindow):
         if conn and conn.is_connected():
             info = conn.config
             self.conn_label.setText(
-                f"已连接: {info.name} @ {info.host}:{info.port}")
+                i18n.t('status.connected_full').format(
+                    name=info.name, host=info.host, port=info.port))
             self._update_window_title(info.name)
         else:
-            self.conn_label.setText("未连接")
+            self.conn_label.setText(i18n.t('status.unconnected'))
             self._update_window_title()
         if (getattr(self, '_table_list_widget', None) is not None
                 and self.tabs.currentWidget() is self._table_list_widget):
@@ -2231,7 +2231,7 @@ class MainWindow(QMainWindow):
             self.config.last_connection = info.name
             self.config.save()
             self.status_label.setText(
-                f"已保存连接: {info.name}（未自动连接）")
+                i18n.t('status.saved_connection').format(name=info.name))
             return
         try:
             conn = DBConnection(info)
@@ -2246,7 +2246,8 @@ class MainWindow(QMainWindow):
 
         self.object_tree.add_connection(info, conn)
         self.object_tree.select_connection(info.name)
-        self.status_label.setText(f"已连接: {info.name}")
+        self.status_label.setText(
+            i18n.t('status.connected').format(name=info.name))
         self._on_tab_changed(self.tabs.currentIndex())
         # P1-3：连接建立后后台刷新 schema 缓存（首次补全前就有候选）
         self._refresh_schema_cache_async(conn)
@@ -2274,8 +2275,9 @@ class MainWindow(QMainWindow):
             conns, path, include_passwords=(include == QMessageBox.Yes))
         if result.get('ok'):
             self.status_label.setText(
-                f"已导出 {result['count']} 个连接"
-                f"（含密码={result['passwords_included']}）")
+                i18n.t('status.exported_connections').format(
+                    n=result['count'],
+                    passwords=result['passwords_included']))
         else:
             QMessageBox.warning(self, '导出连接失败', result.get('error', ''))
         return result
@@ -2296,8 +2298,9 @@ class MainWindow(QMainWindow):
                                     result.get('error', ''))
             return result
         self.status_label.setText(
-            f"已导入 {result.get('imported', 0)} 个连接配置"
-            f"（需重新连接；自动重命名 {len(result.get('renamed') or [])}）")
+            i18n.t('status.imported_connections').format(
+                n=result.get('imported', 0),
+                renamed=len(result.get('renamed') or [])))
         return result
 
     def _export_current_result_as(self, fmt):
@@ -2420,7 +2423,8 @@ class MainWindow(QMainWindow):
         except Exception:
             pass
         self._remember_recent_connection(name)
-        self.status_label.setText(f'已连接: {name}')
+        self.status_label.setText(
+            i18n.t('status.connected').format(name=name))
         self._on_tab_changed(self.tabs.currentIndex())
         self._refresh_schema_cache_async(conn)
 
@@ -2445,7 +2449,8 @@ class MainWindow(QMainWindow):
             conn.connect()
             self.object_tree.add_connection(info, conn)
             self.object_tree.select_connection(info.name)
-            self.status_label.setText(f"已连接: {info.name}")
+            self.status_label.setText(
+            i18n.t('status.connected').format(name=info.name))
             self._refresh_schema_cache_async(conn)
         except Exception as exc:                      # noqa: BLE001
             self._report_connection_failure(info, exc)
@@ -2466,7 +2471,8 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, '复制连接失败', result.get('error', ''))
             return result
         self.status_label.setText(
-            f"已复制连接配置: {result['name']}（未自动连接）")
+            i18n.t('status.copied_connection').format(
+                name=result['name']))
         return result
 
     def _delete_current_connection(self):
@@ -2483,7 +2489,8 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, '删除连接失败', result.get('error', ''))
             return result
         self.object_tree.remove_connection(name)
-        self.status_label.setText(f"已删除连接: {name}")
+        self.status_label.setText(
+            i18n.t('status.deleted_connection').format(name=name))
         return result
 
     # ==================== G1：对象树设计/导入/导出接线 ====================
@@ -2732,7 +2739,7 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "提示", "请先选择一个连接")
             return
 
-        self.status_label.setText("执行中...")
+        self.status_label.setText(i18n.t('status.executing'))
         statements = self._split_statements(sql)
         if not statements:
             return
@@ -3259,7 +3266,8 @@ class MainWindow(QMainWindow):
             if ribbon is not None:
                 ribbon.refresh_icons()
             self._update_ribbon_state()
-            self.status_label.setText(f'主题已切换: {theme_name}')
+            self.status_label.setText(
+            i18n.t('status.theme_switched').format(name=theme_name))
             return True
         except Exception as exc:                      # noqa: BLE001
             QMessageBox.warning(self, '主题切换失败', str(exc))
@@ -3421,7 +3429,8 @@ class MainWindow(QMainWindow):
         w = self.tabs.widget(idx)
         w.widget(0).set_sql(content)
         self.tabs.setTabText(idx, os.path.basename(path))
-        self.status_label.setText(f"已打开: {path}")
+        self.status_label.setText(
+            i18n.t('status.opened').format(path=path))
 
     def _save_sql_file(self):
         editor, _ = self._current_widgets()
@@ -3434,7 +3443,8 @@ class MainWindow(QMainWindow):
             return
         with open(path, 'w', encoding='utf-8') as f:
             f.write(editor.toPlainText())
-        self.status_label.setText(f"已保存: {path}")
+        self.status_label.setText(
+            i18n.t('status.saved').format(path=path))
 
     # ==================== 环境 ====================
 
@@ -3448,7 +3458,9 @@ class MainWindow(QMainWindow):
                     conn.switch_database(env.database)
                 except Exception:
                     pass
-        self.status_label.setText(f"当前环境: {env.icon} {env.label}")
+        self.status_label.setText(
+            i18n.t('status.current_environment').format(
+                name=f'{env.icon} {env.label}'))
 
     # ==================== 右键 Tab 切换 ====================
 
@@ -3490,7 +3502,7 @@ class MainWindow(QMainWindow):
 
     def _open_review(self):
         dlg = QDialog(self)
-        dlg.setWindowTitle("SQL 审查")
+        dlg.setWindowTitle(i18n.t('dialog.review'))
         dlg.resize(960, 680)
         layout = QVBoxLayout(dlg)
         panel = ReviewPanel(
@@ -3594,7 +3606,7 @@ class MainWindow(QMainWindow):
 
     def _open_perf_monitor(self):
         dlg = QDialog(self)
-        dlg.setWindowTitle("性能监控")
+        dlg.setWindowTitle(i18n.t('dialog.perf_monitor'))
         dlg.resize(900, 660)
         layout = QVBoxLayout(dlg)
         panel = PerfMonitorPanel(
@@ -3703,7 +3715,7 @@ class MainWindow(QMainWindow):
 
     def _open_data_map(self):
         dlg = QDialog(self)
-        dlg.setWindowTitle("数据地图")
+        dlg.setWindowTitle(i18n.t('dialog.data_map'))
         dlg.resize(1100, 720)
         layout = QVBoxLayout(dlg)
         view = DataMapView(self.catalog, self.lineage_store)
@@ -3946,7 +3958,7 @@ class MainWindow(QMainWindow):
                 w for w in getattr(self, '_extra_windows', [])
                 if w is not None and self._qt_alive(w)]
             self._extra_windows.append(win)
-            self.status_label.setText('已打开新窗口')
+            self.status_label.setText(i18n.t('status.new_window_opened'))
             return win
         except Exception as exc:                      # noqa: BLE001
             QMessageBox.warning(self, '新建窗口失败', str(exc))
@@ -4003,7 +4015,9 @@ class MainWindow(QMainWindow):
         if not example:
             return False
         self._insert_sql_to_editor(example['sql'])
-        self.status_label.setText(f"已插入示例：{example['title']}")
+        self.status_label.setText(
+            i18n.t('status.inserted_example').format(
+                title=example['title']))
         return True
 
     def _open_settings(self):
@@ -4017,7 +4031,7 @@ class MainWindow(QMainWindow):
 
     def _open_profiler(self):
         dlg = QDialog(self)
-        dlg.setWindowTitle("SQL 性能分析")
+        dlg.setWindowTitle(i18n.t('dialog.profiler'))
         dlg.resize(900, 660)
         layout = QVBoxLayout(dlg)
         view = ProfilerView(self._get_current_conn)
@@ -4107,7 +4121,7 @@ class MainWindow(QMainWindow):
         try:
             formatted = self.sql_formatter.format(sql)
             editor.set_sql(formatted)
-            self.status_label.setText("已格式化 SQL")
+            self.status_label.setText(i18n.t('status.formatted_sql'))
         except Exception as e:
             QMessageBox.critical(self, "格式化失败", str(e))
 
@@ -4860,7 +4874,7 @@ class UserManagementDialog(QDialog):
         self.users_error = ''
         self.users = []
         self.last_result = None
-        self.setWindowTitle('用户管理')
+        self.setWindowTitle(i18n.t('user_admin.title'))
         self.resize(640, 520)
         self._build_ui()
         self.load_users()
@@ -4877,41 +4891,43 @@ class UserManagementDialog(QDialog):
         self.user_list = QPlainTextEdit()
         self.user_list.setReadOnly(True)
         self.user_list.setMaximumHeight(120)
-        layout.addWidget(QLabel('已有用户（真实查询结果；不支持时为空并显示原因）:'))
+        layout.addWidget(QLabel(i18n.t('user_admin.existing')))
         layout.addWidget(self.user_list)
 
         form = QFormLayout()
         self.name_edit = QLineEdit('app_user')
-        form.addRow('用户名:', self.name_edit)
+        form.addRow(i18n.t('user_admin.username'), self.name_edit)
         self.host_edit = QLineEdit('localhost')
         form.addRow('Host:', self.host_edit)
         self.pwd_edit = QLineEdit()
         self.pwd_edit.setEchoMode(QLineEdit.Password)
-        self.pwd_edit.setPlaceholderText('至少 6 位（引擎密码策略）')
-        form.addRow('密码:', self.pwd_edit)
+        self.pwd_edit.setPlaceholderText(
+            i18n.t('user_admin.password_placeholder'))
+        form.addRow(i18n.t('user_admin.password'), self.pwd_edit)
         self.db_edit = QLineEdit()
-        self.db_edit.setPlaceholderText('留空 = 全局（ON *）')
-        form.addRow('授权库:', self.db_edit)
+        self.db_edit.setPlaceholderText(
+            i18n.t('user_admin.database_placeholder'))
+        form.addRow(i18n.t('user_admin.database'), self.db_edit)
         self.priv_combo = QComboBox()
         self.priv_combo.addItems(['SELECT', 'INSERT', 'UPDATE', 'DELETE',
                                   'SELECT, INSERT, UPDATE, DELETE', 'ALL'])
-        form.addRow('权限:', self.priv_combo)
+        form.addRow(i18n.t('user_admin.privileges'), self.priv_combo)
         layout.addLayout(form)
         self.sql_preview = QTextEdit()
         self.sql_preview.setReadOnly(True)
         self.sql_preview.setMaximumHeight(110)
-        layout.addWidget(QLabel('将执行的 SQL（预演）:'))
+        layout.addWidget(QLabel(i18n.t('user_admin.preview')))
         layout.addWidget(self.sql_preview)
 
         row = QHBoxLayout()
-        gen = QPushButton('生成 SQL')
+        gen = QPushButton(i18n.t('user_admin.generate'))
         gen.clicked.connect(self.generate_sql)
         row.addWidget(gen)
-        exec_btn = QPushButton('执行（显式结果）')
+        exec_btn = QPushButton(i18n.t('user_admin.execute'))
         exec_btn.clicked.connect(self.execute)
         row.addWidget(exec_btn)
         row.addStretch()
-        close = QPushButton('关闭')
+        close = QPushButton(i18n.t('user_admin.close'))
         close.clicked.connect(self.accept)
         row.addWidget(close)
         layout.addLayout(row)
@@ -4927,15 +4943,16 @@ class UserManagementDialog(QDialog):
             _cols, rows = self.conn.query('SELECT user, host FROM mysql.user')
             self.users = [tuple(r) for r in (rows or [])]
             self.user_list.setPlainText('\n'.join(
-                f'{r[0]}@{r[1]}' for r in self.users) or '（无用户）')
+                f'{r[0]}@{r[1]}' for r in self.users)
+                or i18n.t('user_admin.no_users'))
             self.engine_status.setText(
-                f'引擎返回 {len(self.users)} 个用户（真实数据）')
+                i18n.t('user_admin.result').format(n=len(self.users)))
             self.engine_status.setStyleSheet('color: #89d185;')
         except Exception as exc:                      # noqa: BLE001
             self.users_error = str(exc)
             self.user_list.setPlainText('')
             self.engine_status.setText(
-                '引擎暂不支持列出用户（显式提示，不造假数据）: ' + str(exc))
+                i18n.t('user_admin.unsupported').format(error=exc))
             self.engine_status.setStyleSheet('color: #f48771;')
         return self.users
 
@@ -4948,19 +4965,18 @@ class UserManagementDialog(QDialog):
         priv = self.priv_combo.currentText()
         if not re.fullmatch(r'[A-Za-z0-9_.$@-]{1,64}', name) or \
                 not re.fullmatch(r'[A-Za-z0-9_.$@%:-]{1,128}', host):
-            self.result_label.setText('用户名/Host 含非法字符（已拒绝生成 SQL）')
+            self.result_label.setText(i18n.t('user_admin.invalid_username'))
             self.result_label.setStyleSheet('color: #f48771;')
             if hasattr(self, 'sql_preview'):
                 self.sql_preview.setPlainText('')
             return ''
         if re.search(r'[`\x00]', db or ''):
-            self.result_label.setText('授权库名非法（已拒绝生成 SQL）')
+            self.result_label.setText(i18n.t('user_admin.invalid_db'))
             self.result_label.setStyleSheet('color: #f48771;')
             return ''
         pwd_sql = pwd.replace('\\', '\\\\').replace("'", "\\'")
         if len(pwd) < 6:
-            self.result_label.setText(
-                '密码至少 6 位（引擎密码策略），未生成 SQL')
+            self.result_label.setText(i18n.t('user_admin.weak_password'))
             self.result_label.setStyleSheet('color: #f48771;')
             if hasattr(self, 'sql_preview'):
                 self.sql_preview.setPlainText('')
