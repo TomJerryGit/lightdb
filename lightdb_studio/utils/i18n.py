@@ -523,7 +523,7 @@ _EN = {
     'ribbon.cat.plan': 'Schedule',
     'ribbon.cat.model': 'Model',
     'ribbon.cat.tools': 'Tools',
-    'tree.filter_placeholder': 'Filter tables...',
+    'tree.filter_placeholder': 'Filter...',
     'table.list_tip': 'Tables in the current database (double-click to open)',
     'migration.select_source': 'Select Source',
     'migration.subtitle': 'Migrate from MySQL or SQLite to LightDB',
