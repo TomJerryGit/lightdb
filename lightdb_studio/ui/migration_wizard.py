@@ -9,6 +9,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont, QColor
 
 from ..core.migration import MySQLMigrator, SQLiteMigrator, TypeMapper
+from ..utils.i18n import i18n
 
 
 class MigrationWizard(QWizard):
@@ -27,8 +28,8 @@ class MigrationWizard(QWizard):
     def _build_pages(self):
         # 页1：选择源
         p1 = QWizardPage()
-        p1.setTitle("选择数据源")
-        p1.setSubTitle("从 MySQL 或 SQLite 迁移到 LightDB")
+        p1.setTitle(i18n.t('migration.select_source'))
+        p1.setSubTitle(i18n.t('migration.subtitle'))
 
         l1 = QVBoxLayout(p1)
 
