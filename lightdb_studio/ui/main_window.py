@@ -137,6 +137,18 @@ class _CategoryLoadSignals(QObject):
     finished = Signal(str, int, object, object, str)
 
 
+class _I18nStatusLineEdit(QLineEdit):
+    """状态栏单行框：所有运行时状态在英文模式下统一走模板翻译。"""
+
+    def setText(self, text):                # noqa: N802 (Qt API)
+        try:
+            from ..utils.ui_i18n import translate_text
+            text = translate_text(text)
+        except Exception:
+            pass
+        super().setText(text)
+
+
 class MainWindow(QMainWindow):
     """LightDB Studio 主窗口"""
 
@@ -1757,7 +1769,7 @@ class MainWindow(QMainWindow):
         # 用只读 QLineEdit 而不是 QLabel：完整错误文本可以在状态栏里
         # 直接选中复制（以前是 `any_error[:80]` 静默截断，后面的诊断信息
         # 用户永远看不到）。用 QLineEdit 仍然保持单行高度与横向滚动。
-        self.status_label = QLineEdit(i18n.t('status.ready'))
+        self.status_label = _I18nStatusLineEdit(i18n.t('status.ready'))
         self.status_label.setReadOnly(True)
         self.status_label.setFrame(False)
         self.status_label.setStyleSheet(
