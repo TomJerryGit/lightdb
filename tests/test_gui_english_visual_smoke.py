@@ -66,6 +66,20 @@ def _make_dialogs():
     ]
 
 
+def test_connection_type_combo_shows_type_not_hint(qapp):
+    app = _app()
+    from lightdb_studio.ui.connection_dialog import ConnectionDialog
+    dialog = ConnectionDialog()
+    try:
+        dialog.show()
+        app.processEvents()
+        translate_widget_tree(dialog)
+        assert dialog.type_combo.currentText() == 'LightDB (local)'
+    finally:
+        dialog.close()
+        i18n.set_lang('zh_CN')
+
+
 @pytest.mark.parametrize(
     'name,dialog_factory', [
         ('connection', 'ConnectionDialog'),

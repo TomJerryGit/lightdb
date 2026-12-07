@@ -350,6 +350,9 @@
 - **最后 79 条清零**：health 13、sql_editor 11、perf 9、settings 9、
   toolbar 9、explain 7、profiler 7、shortcut 6、object_tree 4、
   command_palette 3、query_history 1；UI 中文 ratchet 基线正式降到 **0**。
+- **英文 PNG 截图基线**：新增 `scripts/capture_english_screens.py`，
+  offscreen 生成主窗口 + 10 个关键对话框截图；修复连接类型下拉被
+  过宽 `LightDB（本机）` 模板误替换成长提示的问题。
 - **动态页面 i18n 收尾**：分类页内容/表头/提示在渲染后自动翻译；分组
   下拉刷新后不再回到“全部分组”；表列表表头/状态、设置快捷键功能名、
   刷新状态接入 i18n；修复连接对话框重复“颜色”行。

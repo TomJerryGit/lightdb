@@ -226,11 +226,7 @@ _PATTERNS = (
     (re.compile(r'^检测到本机 (.+) 有服务，已自动填入端口；可直接点「测试连接」$'),
      lambda m: f'Detected a service at {m.group(1)}; port filled. '
                'Click "Test Connection".'),
-    (re.compile(r'^LightDB（本机）当前将连接 (.+)$'),
-     lambda m: 'LightDB (local) will connect to the configured host/port. '
-               'If the local server is not running, start it with '
-               'python -m lightdb.main --mode single.'),
-    (re.compile(r'^LightDB（本机）.*$', re.S),
+    (re.compile(r'^LightDB（本机）当前将连接.*$', re.S),
      lambda m: 'LightDB (local) will connect to the configured host/port. '
                'If the local server is not running, start it with '
                'python -m lightdb.main --mode single.'),
@@ -333,7 +329,13 @@ ZH_EN = {
     '创建表': 'Create Table',
     '新建表 - 表设计器': 'New Table - Table Designer',
     'LightDB (本机)': 'LightDB (local)',
+    'LightDB（本机）': 'LightDB (local)',
     '其它 MySQL 兼容': 'Other MySQL-compatible',
+    '其它 MySQL 兼容（PolarDB/TiDB 等）':
+        'Other MySQL-compatible (PolarDB/TiDB, etc.)',
+    'PostgreSQL（暂不支持）': 'PostgreSQL (not supported)',
+    'Oracle（暂不支持）': 'Oracle (not supported)',
+    'SQLite（暂不支持）': 'SQLite (not supported)',
     'MariaDB': 'MariaDB',
     'PostgreSQL': 'PostgreSQL',
     'Oracle': 'Oracle',
