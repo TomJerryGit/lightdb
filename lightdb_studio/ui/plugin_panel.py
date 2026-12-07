@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont
+from ..utils.i18n import i18n
 
 from ..core.plugin_manager import PluginManager
 
@@ -28,7 +29,7 @@ class PluginPanel(QDialog):
         super().__init__(parent)
         self.mgr = plugin_mgr
         self.last_result = None
-        self.setWindowTitle("插件管理")
+        self.setWindowTitle(i18n.t('plugin.title'))
         self.resize(980, 620)
         self._build_ui()
         self.refresh()
@@ -36,10 +37,8 @@ class PluginPanel(QDialog):
     def _build_ui(self):
         layout = QVBoxLayout(self)
 
-        info = QLabel(
-            f"插件目录: <code>{self.mgr.dir}</code><br>"
-            "将 .py 插件放入该目录；启用/禁用状态会保存到 "
-            f"<code>{self.mgr.state_path}</code>。")
+        info = QLabel(i18n.t('plugin.dir_info').format(
+            dir=self.mgr.dir, state=self.mgr.state_path))
         info.setTextFormat(Qt.RichText)
         info.setAlignment(Qt.AlignLeft)
         info.setStyleSheet("color: #969696; padding: 4px;")
@@ -47,8 +46,10 @@ class PluginPanel(QDialog):
 
         self.table = QTableWidget()
         self.table.setColumnCount(5)
-        self.table.setHorizontalHeaderLabels(
-            ['插件名', '版本', '状态', '文件', '错误'])
+        self.table.setHorizontalHeaderLabels([
+            i18n.t('plugin.col_name'), i18n.t('plugin.col_version'),
+            i18n.t('plugin.col_status'), i18n.t('plugin.col_file'),
+            i18n.t('plugin.col_error')])
         self.table.setColumnWidth(0, 180)
         self.table.setColumnWidth(1, 80)
         self.table.setColumnWidth(2, 110)
@@ -57,7 +58,7 @@ class PluginPanel(QDialog):
         self.table.itemSelectionChanged.connect(self._on_select)
         layout.addWidget(self.table)
 
-        layout.addWidget(QLabel("详情:"))
+        layout.addWidget(QLabel(i18n.t('plugin.detail')))
         self.detail = QTextEdit()
         self.detail.setReadOnly(True)
         self.detail.setFont(QFont("Consolas", 9))
@@ -65,26 +66,26 @@ class PluginPanel(QDialog):
         layout.addWidget(self.detail)
 
         row = QHBoxLayout()
-        self.enable_btn = QPushButton("✅ 启用")
+        self.enable_btn = QPushButton(f"✅ {i18n.t('plugin.enable')}")
         self.enable_btn.clicked.connect(self._on_enable)
         row.addWidget(self.enable_btn)
-        self.disable_btn = QPushButton("⏸ 禁用")
+        self.disable_btn = QPushButton(f"⏸ {i18n.t('plugin.disable')}")
         self.disable_btn.clicked.connect(self._on_disable)
         row.addWidget(self.disable_btn)
-        self.reload_btn = QPushButton("🔄 重载")
+        self.reload_btn = QPushButton(f"🔄 {i18n.t('plugin.reload')}")
         self.reload_btn.clicked.connect(self._on_reload)
         row.addWidget(self.reload_btn)
-        self.refresh_btn = QPushButton("🔁 刷新")
+        self.refresh_btn = QPushButton(f"🔁 {i18n.t('plugin.refresh')}")
         self.refresh_btn.clicked.connect(self._on_refresh)
         row.addWidget(self.refresh_btn)
-        self.open_dir_btn = QPushButton("📁 打开目录")
+        self.open_dir_btn = QPushButton(f"📁 {i18n.t('plugin.open_dir')}")
         self.open_dir_btn.clicked.connect(self._open_dir)
         row.addWidget(self.open_dir_btn)
-        self.install_btn = QPushButton("📥 安装插件")
+        self.install_btn = QPushButton(f"📥 {i18n.t('plugin.install')}")
         self.install_btn.clicked.connect(self._install)
         row.addWidget(self.install_btn)
         row.addStretch()
-        close_btn = QPushButton("关闭")
+        close_btn = QPushButton(i18n.t('plugin.close'))
         close_btn.clicked.connect(self.accept)
         row.addWidget(close_btn)
         layout.addLayout(row)

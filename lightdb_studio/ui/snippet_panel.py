@@ -9,6 +9,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QFont
 
 from ..core.snippets import SnippetManager, Snippet
+from ..utils.i18n import i18n
 
 
 class SnippetEditorDialog(QDialog):
@@ -26,31 +27,38 @@ class SnippetEditorDialog(QDialog):
 
         form = QFormLayout()
         self.name_edit = QLineEdit()
-        form.addRow("名称:", self.name_edit)
+        form.addRow(i18n.t('snippet.name'), self.name_edit)
 
         self.category_combo = QComboBox()
         self.category_combo.setEditable(True)
-        self.category_combo.addItems(['查询', 'DML', 'DDL', '高级', '事务', '通用'])
-        form.addRow("分类:", self.category_combo)
+        self.category_combo.addItems([
+            i18n.t('snippet.category_query'), 'DML', 'DDL',
+            i18n.t('snippet.category_advanced'),
+            i18n.t('snippet.category_transaction'),
+            i18n.t('snippet.category_general')])
+        form.addRow(i18n.t('snippet.category'), self.category_combo)
 
         self.desc_edit = QLineEdit()
-        form.addRow("描述:", self.desc_edit)
+        form.addRow(i18n.t('snippet.desc'), self.desc_edit)
 
         self.tags_edit = QLineEdit()
-        self.tags_edit.setPlaceholderText("逗号分隔，如: select,where")
-        form.addRow("标签:", self.tags_edit)
+        self.tags_edit.setPlaceholderText(
+            i18n.t('snippet.tags_placeholder'))
+        form.addRow(i18n.t('snippet.tags'), self.tags_edit)
 
         layout.addLayout(form)
 
-        layout.addWidget(QLabel("SQL 内容:"))
+        layout.addWidget(QLabel(i18n.t('snippet.sql')))
         self.sql_edit = QTextEdit()
         self.sql_edit.setFont(QFont("Consolas", 10))
         layout.addWidget(self.sql_edit)
 
         buttons = QDialogButtonBox(
             QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        buttons.button(QDialogButtonBox.Ok).setText("保存")
-        buttons.button(QDialogButtonBox.Cancel).setText("取消")
+        buttons.button(QDialogButtonBox.Ok).setText(
+            i18n.t('snippet.save'))
+        buttons.button(QDialogButtonBox.Cancel).setText(
+            i18n.t('snippet.cancel'))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -67,7 +75,8 @@ class SnippetEditorDialog(QDialog):
         return Snippet(
             name=self.name_edit.text().strip(),
             sql=self.sql_edit.toPlainText().strip(),
-            category=self.category_combo.currentText().strip() or '通用',
+            category=self.category_combo.currentText().strip()
+            or i18n.t('snippet.category_general'),
             description=self.desc_edit.text().strip(),
             tags=tags,
         )
@@ -92,25 +101,26 @@ class SnippetPanel(QWidget):
         # 搜索 + 新建
         row = QHBoxLayout()
         self.search_edit = QLineEdit()
-        self.search_edit.setPlaceholderText("搜索片段...")
+        self.search_edit.setPlaceholderText(
+            i18n.t('snippet.search_placeholder'))
         self.search_edit.textChanged.connect(self._on_search)
         row.addWidget(self.search_edit)
 
         new_btn = QPushButton("➕")
         new_btn.setFixedWidth(32)
-        new_btn.setToolTip("新建片段")
+        new_btn.setToolTip(i18n.t('snippet.new'))
         new_btn.clicked.connect(self._new_snippet)
         row.addWidget(new_btn)
 
         import_btn = QPushButton("📥")
         import_btn.setFixedWidth(32)
-        import_btn.setToolTip("导入片段")
+        import_btn.setToolTip(i18n.t('snippet.import'))
         import_btn.clicked.connect(self._import_snippets)
         row.addWidget(import_btn)
 
         export_btn = QPushButton("📤")
         export_btn.setFixedWidth(32)
-        export_btn.setToolTip("导出片段")
+        export_btn.setToolTip(i18n.t('snippet.export'))
         export_btn.clicked.connect(self._export_snippets)
         row.addWidget(export_btn)
 

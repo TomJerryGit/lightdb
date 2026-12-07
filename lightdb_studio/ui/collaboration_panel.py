@@ -10,12 +10,13 @@ from PySide6.QtGui import QColor, QFont, QAction
 from datetime import datetime
 
 from ..core.collaboration import CollaborationStore
+from ..utils.i18n import i18n
 
 
 class ShareSessionDialog(QDialog):
     def __init__(self, conn_name='', db='', sql='', parent=None):
         super().__init__(parent)
-        self.setWindowTitle("共享会话")
+        self.setWindowTitle(i18n.t('collab.title'))
         self.resize(560, 400)
         self._build_ui(conn_name, db, sql)
 
@@ -24,24 +25,25 @@ class ShareSessionDialog(QDialog):
         form = QFormLayout()
 
         self.name_edit = QLineEdit()
-        self.name_edit.setPlaceholderText("如：2025 Q1 数据修复")
-        form.addRow("会话名称:", self.name_edit)
+        self.name_edit.setPlaceholderText(
+            i18n.t('collab.name_placeholder'))
+        form.addRow(i18n.t('collab.name'), self.name_edit)
 
         self.conn_edit = QLineEdit(conn)
-        form.addRow("连接:", self.conn_edit)
+        form.addRow(i18n.t('collab.conn'), self.conn_edit)
 
         self.db_edit = QLineEdit(db)
-        form.addRow("数据库:", self.db_edit)
+        form.addRow(i18n.t('collab.db'), self.db_edit)
 
         self.owner_edit = QLineEdit("me")
-        form.addRow("拥有者:", self.owner_edit)
+        form.addRow(i18n.t('collab.owner'), self.owner_edit)
 
-        self.readonly_check = QCheckBox("只读（协作者无法修改 SQL）")
+        self.readonly_check = QCheckBox(i18n.t('collab.readonly'))
         form.addRow("", self.readonly_check)
 
         layout.addLayout(form)
 
-        layout.addWidget(QLabel("初始 SQL:"))
+        layout.addWidget(QLabel(i18n.t('collab.sql')))
         self.sql_edit = QTextEdit()
         self.sql_edit.setFont(QFont("Consolas", 10))
         self.sql_edit.setPlainText(sql)
@@ -50,8 +52,10 @@ class ShareSessionDialog(QDialog):
 
         buttons = QDialogButtonBox(
             QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        buttons.button(QDialogButtonBox.Ok).setText("创建")
-        buttons.button(QDialogButtonBox.Cancel).setText("取消")
+        buttons.button(QDialogButtonBox.Ok).setText(
+            i18n.t('collab.create'))
+        buttons.button(QDialogButtonBox.Cancel).setText(
+            i18n.t('collab.cancel'))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -83,11 +87,11 @@ class CollaborationPanel(QWidget):
         # 顶部操作
         top = QHBoxLayout()
 
-        new_btn = QPushButton("➕ 新建共享")
+        new_btn = QPushButton(f"➕ {i18n.t('collab.new')}")
         new_btn.clicked.connect(self._new_session)
         top.addWidget(new_btn)
 
-        import_btn = QPushButton("📥 导入")
+        import_btn = QPushButton(f"📥 {i18n.t('collab.import')}")
         import_btn.clicked.connect(self._import_session)
         top.addWidget(import_btn)
 
@@ -120,16 +124,17 @@ class CollaborationPanel(QWidget):
         dl.addWidget(self.sql_view)
 
         # 评论列表
-        dl.addWidget(QLabel("评论:"))
+        dl.addWidget(QLabel(i18n.t('collab.comments')))
         self.comment_list = QListWidget()
         dl.addWidget(self.comment_list)
 
         # 评论输入
         comment_row = QHBoxLayout()
         self.comment_edit = QLineEdit()
-        self.comment_edit.setPlaceholderText("添加评论... @提及用 @name")
+        self.comment_edit.setPlaceholderText(
+            i18n.t('collab.comment_placeholder'))
         comment_row.addWidget(self.comment_edit)
-        add_comment_btn = QPushButton("发送")
+        add_comment_btn = QPushButton(i18n.t('collab.send'))
         add_comment_btn.clicked.connect(self._add_comment)
         comment_row.addWidget(add_comment_btn)
         dl.addLayout(comment_row)
@@ -147,9 +152,9 @@ class CollaborationPanel(QWidget):
             item = QListWidgetItem(text)
             item.setData(Qt.UserRole, s.id)
             item.setToolTip(
-                f"连接: {s.connection}\n"
-                f"数据库: {s.database}\n"
-                f"拥有者: {s.owner}")
+                i18n.t('collab.tooltip_conn').format(conn=s.connection)
+                + i18n.t('collab.tooltip_db').format(db=s.database)
+                + i18n.t('collab.tooltip_owner').format(owner=s.owner))
             self.session_list.addItem(item)
 
     def _on_select(self):

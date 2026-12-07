@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt
 
 from ..core.team_config import TeamConfigManager
+from ..utils.i18n import i18n
 
 
 class TeamConfigDialog(QDialog):
@@ -14,7 +15,7 @@ class TeamConfigDialog(QDialog):
         super().__init__(parent)
         self.connections = connections
         self.mgr = TeamConfigManager()
-        self.setWindowTitle("团队配置")
+        self.setWindowTitle(i18n.t('team.title'))
         self.resize(680, 500)
         self._build_ui()
         self._refresh_profiles()
@@ -28,7 +29,7 @@ class TeamConfigDialog(QDialog):
         io_layout = QVBoxLayout(io_widget)
 
         # 导出
-        exp_group = QGroupBox("导出连接配置")
+        exp_group = QGroupBox(i18n.t('team.export_group'))
         exp_form = QFormLayout(exp_group)
 
         self.exp_path = QLineEdit()
@@ -38,24 +39,24 @@ class TeamConfigDialog(QDialog):
         b.setMaximumWidth(40)
         b.clicked.connect(self._browse_export)
         row.addWidget(b)
-        exp_form.addRow("文件:", row)
+        exp_form.addRow(i18n.t('team.file'), row)
 
-        self.exp_inc_pwd = QCheckBox("包含密码（需填密钥）")
+        self.exp_inc_pwd = QCheckBox(i18n.t('team.include_pwd'))
         exp_form.addRow("", self.exp_inc_pwd)
 
         self.exp_key = QLineEdit()
         self.exp_key.setEchoMode(QLineEdit.Password)
-        self.exp_key.setPlaceholderText("加密密钥")
-        exp_form.addRow("密钥:", self.exp_key)
+        self.exp_key.setPlaceholderText(i18n.t('team.key_placeholder'))
+        exp_form.addRow(i18n.t('team.key'), self.exp_key)
 
-        exp_btn = QPushButton("📤 导出全部连接")
+        exp_btn = QPushButton(f"📤 {i18n.t('team.export_all')}")
         exp_btn.clicked.connect(self._do_export)
         exp_form.addRow("", exp_btn)
 
         io_layout.addWidget(exp_group)
 
         # 导入
-        imp_group = QGroupBox("导入连接配置")
+        imp_group = QGroupBox(i18n.t('team.import_group'))
         imp_form = QFormLayout(imp_group)
 
         self.imp_path = QLineEdit()
@@ -65,47 +66,46 @@ class TeamConfigDialog(QDialog):
         b2.setMaximumWidth(40)
         b2.clicked.connect(self._browse_import)
         row2.addWidget(b2)
-        imp_form.addRow("文件:", row2)
+        imp_form.addRow(i18n.t('team.file'), row2)
 
         self.imp_key = QLineEdit()
         self.imp_key.setEchoMode(QLineEdit.Password)
-        imp_form.addRow("密钥:", self.imp_key)
+        imp_form.addRow(i18n.t('team.key'), self.imp_key)
 
-        imp_btn = QPushButton("📥 导入")
+        imp_btn = QPushButton(f"📥 {i18n.t('team.import')}")
         imp_btn.clicked.connect(self._do_import)
         imp_form.addRow("", imp_btn)
 
         io_layout.addWidget(imp_group)
         io_layout.addStretch()
-        tabs.addTab(io_widget, "导入 / 导出")
+        tabs.addTab(io_widget, i18n.t('team.io_tab'))
 
         # Tab2: 团队配置库
         profile_widget = QWidget()
         profile_layout = QVBoxLayout(profile_widget)
 
-        profile_layout.addWidget(QLabel(
-            "保存到共享目录（团队每个人都能看到）:"))
+        profile_layout.addWidget(QLabel(i18n.t('team.shared_dir')))
 
         self.profile_list = QListWidget()
         profile_layout.addWidget(self.profile_list)
 
         row3 = QHBoxLayout()
 
-        save_btn = QPushButton("💾 保存当前连接为配置")
+        save_btn = QPushButton(f"💾 {i18n.t('team.save_profile')}")
         save_btn.clicked.connect(self._save_profile)
         row3.addWidget(save_btn)
 
-        load_btn = QPushButton("📂 加载选中配置")
+        load_btn = QPushButton(f"📂 {i18n.t('team.load_profile')}")
         load_btn.clicked.connect(self._load_profile)
         row3.addWidget(load_btn)
         row3.addStretch()
         profile_layout.addLayout(row3)
 
-        tabs.addTab(profile_widget, "团队配置库")
+        tabs.addTab(profile_widget, i18n.t('team.profile_tab'))
 
         layout.addWidget(tabs)
 
-        close_btn = QPushButton("关闭")
+        close_btn = QPushButton(i18n.t('team.close'))
         close_btn.clicked.connect(self.accept)
         layout.addWidget(close_btn, alignment=Qt.AlignRight)
 

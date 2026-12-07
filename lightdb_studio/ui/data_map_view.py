@@ -13,6 +13,7 @@ from PySide6.QtGui import (
 )
 
 from ..core.data_map import DataMap
+from ..utils.i18n import i18n
 
 
 from .theme import theme_color
@@ -34,18 +35,19 @@ class DataMapView(QWidget):
         # 顶部工具栏
         top = QHBoxLayout()
 
-        top.addWidget(QLabel("视图:"))
+        top.addWidget(QLabel(i18n.t('datamap.view')))
         self.mode_combo = QComboBox()
-        self.mode_combo.addItems(
-            ['业务域地图', '表级流向', '热度热力图'])
+        self.mode_combo.addItems([
+            i18n.t('datamap.by_domain'), i18n.t('datamap.by_table'),
+            i18n.t('datamap.heatmap')])
         self.mode_combo.currentIndexChanged.connect(self._redraw)
         top.addWidget(self.mode_combo)
 
-        refresh_btn = QPushButton("🔄 刷新")
+        refresh_btn = QPushButton(f"🔄 {i18n.t('datamap.refresh')}")
         refresh_btn.clicked.connect(self.refresh)
         top.addWidget(refresh_btn)
 
-        export_btn = QPushButton("📤 导出 PNG")
+        export_btn = QPushButton(f"📤 {i18n.t('datamap.export')}")
         export_btn.clicked.connect(self._export_png)
         top.addWidget(export_btn)
         top.addStretch()
@@ -73,11 +75,11 @@ class DataMapView(QWidget):
         mode = self.mode_combo.currentText()
         self.scene.clear()
 
-        if mode == '业务域地图':
+        if mode == i18n.t('datamap.by_domain'):
             self._draw_domain_map()
-        elif mode == '表级流向':
+        elif mode == i18n.t('datamap.by_table'):
             self._draw_flow()
-        elif mode == '热度热力图':
+        elif mode == i18n.t('datamap.heatmap'):
             self._draw_heatmap()
 
     # ==================== 域地图 ====================
@@ -88,7 +90,7 @@ class DataMapView(QWidget):
         edges = data['edges']
 
         if not domains:
-            self.info_label.setText("无数据")
+            self.info_label.setText(i18n.t('datamap.no_data'))
             return
 
         # 环形布局
@@ -147,7 +149,8 @@ class DataMapView(QWidget):
             self.scene.addItem(stats_item)
 
         self.info_label.setText(
-            f"共 {len(domains)} 个业务域，{len(edges)} 条域间流向")
+            i18n.t('datamap.summary_domains').format(
+                domains=len(domains), edges=len(edges)))
 
     # ==================== 表级流向 ====================
 
@@ -157,7 +160,7 @@ class DataMapView(QWidget):
         edges = graph['edges']
 
         if not nodes:
-            self.info_label.setText("无血缘数据（先执行一些 SQL）")
+            self.info_label.setText(i18n.t('datamap.no_lineage'))
             return
 
         # 分层布局（拓扑排序简化版）
@@ -256,7 +259,8 @@ class DataMapView(QWidget):
                 self.scene.addItem(rows_text)
 
         self.info_label.setText(
-            f"共 {len(nodes)} 个节点，{len(edges)} 条血缘关系")
+            i18n.t('datamap.summary_nodes').format(
+                nodes=len(nodes), edges=len(edges)))
 
     # ==================== 热力图 ====================
 
@@ -266,7 +270,7 @@ class DataMapView(QWidget):
         max_value = data['max']
 
         if not items:
-            self.info_label.setText("无数据")
+            self.info_label.setText(i18n.t('datamap.no_data'))
             return
 
         # 网格布局
@@ -305,8 +309,8 @@ class DataMapView(QWidget):
             self.scene.addItem(value_text)
 
         self.info_label.setText(
-            f"热度图 Top {min(len(items), 100)}（按查询次数），"
-            f"最高 {max_value}")
+            i18n.t('datamap.summary_heat').format(
+                n=min(len(items), 100), max=max_value))
 
     def _fmt(self, n):
         if n >= 1_000_000_000:

@@ -344,6 +344,9 @@
 - **剩余大块 key 化**：review 31、assets 26、audit 23、import_export 26、
   db_compare 23、masking 21、migration 21、first_run 20 清零；
   ratchet 基线从 444 降到 253。
+- **收尾面板 key 化**：environment 19、impact 19、lineage 19、collab 18、
+  data_map 17、query_builder 17、team 17、cloud 16、plugin 16、snippet 16
+  清零；ratchet 基线从 253 降到 79。
 - **动态页面 i18n 收尾**：分类页内容/表头/提示在渲染后自动翻译；分组
   下拉刷新后不再回到“全部分组”；表列表表头/状态、设置快捷键功能名、
   刷新状态接入 i18n；修复连接对话框重复“颜色”行。

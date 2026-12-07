@@ -9,6 +9,7 @@ from PySide6.QtGui import QColor, QFont, QAction, QPixmap, QPainter
 
 
 from .ui_fit import FitToScreenMixin
+from ..utils.i18n import i18n
 from .theme import theme_color
 
 class EnvironmentBar(QWidget):
@@ -34,7 +35,7 @@ class EnvironmentBar(QWidget):
         layout.addWidget(self.current_label)
 
         # 环境切换按钮
-        self.switch_btn = QPushButton("▼ 切换环境")
+        self.switch_btn = QPushButton(f"▼ {i18n.t('env.switch')}")
         self.switch_btn.clicked.connect(self._show_menu)
         layout.addWidget(self.switch_btn)
 
@@ -54,7 +55,7 @@ class EnvironmentBar(QWidget):
     def _refresh(self):
         env = self.env_mgr.get_current()
         if env is None:
-            self.current_label.setText("● 未选择环境")
+            self.current_label.setText(f"● {i18n.t('env.none')}")
             self.current_label.setStyleSheet(
             "color: %s;" % theme_color('fg_dim'))
             self.info_label.setText("")
@@ -70,13 +71,14 @@ class EnvironmentBar(QWidget):
 
         info = []
         if env.connection:
-            info.append(f"连接: {env.connection}")
+            info.append(i18n.t('env.conn_info').format(
+                conn=env.connection))
         if env.database:
-            info.append(f"库: {env.database}")
+            info.append(i18n.t('env.db_info').format(db=env.database))
         if env.readonly:
-            info.append("🔒 只读")
+            info.append(i18n.t('env.readonly_badge'))
         elif env.dangerous:
-            info.append("⚠️ 危险")
+            info.append(i18n.t('env.danger_badge'))
         self.info_label.setText(' | '.join(info))
 
         # 根据危险程度改背景
@@ -104,7 +106,7 @@ class EnvironmentBar(QWidget):
                 action.setText(f"✓ {text}")
 
         menu.addSeparator()
-        action_manage = menu.addAction("⚙️ 管理环境...")
+        action_manage = menu.addAction(f"⚙️ {i18n.t('env.manage')}")
         action_manage.setData("__manage__")
 
         chosen = menu.exec(self.switch_btn.mapToGlobal(
@@ -133,7 +135,7 @@ class EnvironmentManageDialog(FitToScreenMixin, QDialog):
     def __init__(self, env_mgr, parent=None):
         super().__init__(parent)
         self.env_mgr = env_mgr
-        self.setWindowTitle("环境管理")
+        self.setWindowTitle(i18n.t('env.title'))
         self.resize(680, 520)
         self._build_ui()
         self._refresh_list()
@@ -148,16 +150,16 @@ class EnvironmentManageDialog(FitToScreenMixin, QDialog):
         left = QWidget()
         ll = QVBoxLayout(left)
         ll.setContentsMargins(0, 0, 0, 0)
-        ll.addWidget(QLabel("环境列表:"))
+        ll.addWidget(QLabel(i18n.t('env.list')))
         self.list_widget = QListWidget()
         self.list_widget.itemSelectionChanged.connect(self._on_select)
         ll.addWidget(self.list_widget)
 
         row = QHBoxLayout()
-        add_btn = QPushButton("➕ 新建")
+        add_btn = QPushButton(f"➕ {i18n.t('env.new')}")
         add_btn.clicked.connect(self._add)
         row.addWidget(add_btn)
-        del_btn = QPushButton("🗑 删除")
+        del_btn = QPushButton(f"🗑 {i18n.t('env.delete')}")
         del_btn.clicked.connect(self._delete)
         row.addWidget(del_btn)
         ll.addLayout(row)
@@ -171,43 +173,44 @@ class EnvironmentManageDialog(FitToScreenMixin, QDialog):
 
         form = QFormLayout()
         self.name_edit = QLineEdit()
-        form.addRow("名称:", self.name_edit)
+        form.addRow(i18n.t('env.name'), self.name_edit)
 
         self.label_edit = QLineEdit()
-        form.addRow("显示名:", self.label_edit)
+        form.addRow(i18n.t('env.label'), self.label_edit)
 
         self.conn_edit = QLineEdit()
-        form.addRow("连接:", self.conn_edit)
+        form.addRow(i18n.t('env.conn'), self.conn_edit)
 
         self.db_edit = QLineEdit()
-        form.addRow("数据库:", self.db_edit)
+        form.addRow(i18n.t('env.db'), self.db_edit)
 
         self.icon_edit = QLineEdit()
-        self.icon_edit.setPlaceholderText("如 🛠 🧪 ⚙️ 🚨")
-        form.addRow("图标:", self.icon_edit)
+        self.icon_edit.setPlaceholderText(
+            i18n.t('env.icon_placeholder'))
+        form.addRow(i18n.t('env.icon'), self.icon_edit)
 
         self.color_edit = QLineEdit()
         self.color_edit.setPlaceholderText("#89d185")
-        form.addRow("颜色:", self.color_edit)
+        form.addRow(i18n.t('env.color'), self.color_edit)
 
         self.preset_combo = QComboBox()
-        self.preset_combo.addItems(['(自定义)', 'dev', 'test',
-                                    'staging', 'prod', 'other'])
+        self.preset_combo.addItems([
+            i18n.t('env.custom'), 'dev', 'test', 'staging', 'prod', 'other'])
         self.preset_combo.currentTextChanged.connect(self._apply_preset)
-        form.addRow("预设:", self.preset_combo)
+        form.addRow(i18n.t('env.preset'), self.preset_combo)
 
-        self.dangerous_check = QCheckBox("危险环境（写操作二次确认）")
+        self.dangerous_check = QCheckBox(i18n.t('env.dangerous'))
         form.addRow("", self.dangerous_check)
 
-        self.readonly_check = QCheckBox("只读（禁止写操作）")
+        self.readonly_check = QCheckBox(i18n.t('env.readonly'))
         form.addRow("", self.readonly_check)
 
         self.desc_edit = QLineEdit()
-        form.addRow("描述:", self.desc_edit)
+        form.addRow(i18n.t('env.desc'), self.desc_edit)
 
         rl.addLayout(form)
 
-        save_btn = QPushButton("💾 保存修改")
+        save_btn = QPushButton(f"💾 {i18n.t('env.save')}")
         save_btn.clicked.connect(self._save_current)
         rl.addWidget(save_btn)
         rl.addStretch()

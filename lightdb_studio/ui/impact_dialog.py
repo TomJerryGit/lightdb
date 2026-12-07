@@ -8,6 +8,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont
 
 from ..core.lineage_enhanced import EnhancedLineageStore
+from ..utils.i18n import i18n
 
 
 class ImpactDialog(QDialog):
@@ -15,7 +16,7 @@ class ImpactDialog(QDialog):
                  table: str = '', column: str = '', parent=None):
         super().__init__(parent)
         self.lineage = lineage
-        self.setWindowTitle("影响分析")
+        self.setWindowTitle(i18n.t('impact.title'))
         self.resize(900, 640)
         self._build_ui()
         if table:
@@ -30,19 +31,21 @@ class ImpactDialog(QDialog):
 
         # 查询栏
         top = QHBoxLayout()
-        top.addWidget(QLabel("表:"))
+        top.addWidget(QLabel(i18n.t('impact.table')))
         self.table_edit = QLineEdit()
-        self.table_edit.setPlaceholderText("表名")
+        self.table_edit.setPlaceholderText(
+            i18n.t('impact.table_placeholder'))
         self.table_edit.returnPressed.connect(self._analyze)
         top.addWidget(self.table_edit)
 
-        top.addWidget(QLabel("列:"))
+        top.addWidget(QLabel(i18n.t('impact.column')))
         self.column_edit = QLineEdit()
-        self.column_edit.setPlaceholderText("列名（空=表级）")
+        self.column_edit.setPlaceholderText(
+            i18n.t('impact.column_placeholder'))
         self.column_edit.returnPressed.connect(self._analyze)
         top.addWidget(self.column_edit)
 
-        analyze_btn = QPushButton("🔍 分析")
+        analyze_btn = QPushButton(f"🔍 {i18n.t('impact.analyze')}")
         analyze_btn.clicked.connect(self._analyze)
         top.addWidget(analyze_btn)
         top.addStretch()
@@ -56,28 +59,30 @@ class ImpactDialog(QDialog):
         il = QVBoxLayout(impact_w)
 
         self.impact_tree = QTreeWidget()
-        self.impact_tree.setHeaderLabels(
-            ['表/列', '类型', '转换', 'SQL 预览'])
+        self.impact_tree.setHeaderLabels([
+            i18n.t('impact.col_target'), i18n.t('impact.col_type'),
+            i18n.t('impact.col_transform'), i18n.t('impact.col_sql')])
         self.impact_tree.setColumnWidth(0, 240)
         self.impact_tree.setColumnWidth(1, 80)
         self.impact_tree.setColumnWidth(2, 80)
         self.impact_tree.setColumnWidth(3, 300)
         il.addWidget(self.impact_tree)
 
-        self.tabs.addTab(impact_w, "下游影响")
+        self.tabs.addTab(impact_w, i18n.t('impact.downstream'))
 
         # 上游追溯
         upstream_w = QWidget()
         ul = QVBoxLayout(upstream_w)
         self.upstream_tree = QTreeWidget()
-        self.upstream_tree.setHeaderLabels(
-            ['表/列', '层级', '转换', 'SQL 预览'])
+        self.upstream_tree.setHeaderLabels([
+            i18n.t('impact.col_target'), i18n.t('impact.col_level'),
+            i18n.t('impact.col_transform'), i18n.t('impact.col_sql')])
         self.upstream_tree.setColumnWidth(0, 240)
         self.upstream_tree.setColumnWidth(1, 60)
         self.upstream_tree.setColumnWidth(2, 80)
         self.upstream_tree.setColumnWidth(3, 300)
         ul.addWidget(self.upstream_tree)
-        self.tabs.addTab(upstream_w, "上游来源")
+        self.tabs.addTab(upstream_w, i18n.t('impact.upstream'))
 
         # 报告
         report_w = QWidget()
@@ -86,7 +91,7 @@ class ImpactDialog(QDialog):
         self.report_view.setReadOnly(True)
         self.report_view.setFont(QFont("Microsoft YaHei", 10))
         rl.addWidget(self.report_view)
-        self.tabs.addTab(report_w, "报告")
+        self.tabs.addTab(report_w, i18n.t('impact.report'))
 
         layout.addWidget(self.tabs)
 
@@ -120,24 +125,27 @@ class ImpactDialog(QDialog):
         # 直接
         if impact['direct']:
             root = QTreeWidgetItem(self.impact_tree)
-            root.setText(0, f"⚠️ 直接影响 ({len(impact['direct'])} 个)")
+            root.setText(0, i18n.t('impact.direct').format(
+                n=len(impact['direct'])))
             root.setForeground(0, QColor('#f48771'))
             for d in impact['direct']:
                 item = QTreeWidgetItem(root)
                 item.setText(0, f"  {d['table']}.{d['column']}")
-                item.setText(1, "直接")
+                item.setText(1, i18n.t('impact.direct_label'))
                 item.setText(2, d.get('transform', ''))
                 item.setForeground(0, QColor('#ce9178'))
 
         # 间接
         if impact['indirect']:
             root = QTreeWidgetItem(self.impact_tree)
-            root.setText(0, f"🔗 间接影响 ({len(impact['indirect'])} 个)")
+            root.setText(0, i18n.t('impact.indirect').format(
+                n=len(impact['indirect'])))
             root.setForeground(0, QColor('#dcdcaa'))
             for d in impact['indirect']:
                 item = QTreeWidgetItem(root)
                 item.setText(0, f"  {d['table']}.{d['column']}")
-                item.setText(1, f"第 {d.get('level', '?')} 层")
+                item.setText(1, i18n.t('impact.level').format(
+                    n=d.get('level', '?')))
                 item.setText(2, d.get('transform', ''))
                 item.setForeground(0, QColor('#569cd6'))
 
@@ -147,7 +155,7 @@ class ImpactDialog(QDialog):
         self.upstream_tree.clear()
         if not upstream:
             item = QTreeWidgetItem(self.upstream_tree)
-            item.setText(0, "无上游记录")
+            item.setText(0, i18n.t('impact.no_upstream'))
             return
 
         by_level = {}
@@ -156,7 +164,8 @@ class ImpactDialog(QDialog):
 
         for level in sorted(by_level.keys()):
             root = QTreeWidgetItem(self.upstream_tree)
-            root.setText(0, f"第 {level} 层 ({len(by_level[level])})")
+            root.setText(0, i18n.t('impact.level_count').format(
+                n=level, count=len(by_level[level])))
             root.setForeground(0, QColor('#89d185'))
 
             for u in by_level[level]:

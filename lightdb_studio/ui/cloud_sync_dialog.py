@@ -9,6 +9,7 @@ from PySide6.QtCore import Qt
 from datetime import datetime
 
 from ..core.cloud_sync import CloudSync
+from ..utils.i18n import i18n
 
 
 from .ui_fit import FitToScreenMixin
@@ -16,7 +17,7 @@ class CloudSyncDialog(FitToScreenMixin, QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.sync = CloudSync()
-        self.setWindowTitle("云同步 / 备份")
+        self.setWindowTitle(i18n.t('cloud.title'))
         self.resize(680, 520)
         self._build_ui()
         self._refresh_backups()
@@ -31,7 +32,7 @@ class CloudSyncDialog(FitToScreenMixin, QDialog):
         io_layout = QVBoxLayout(io_widget)
 
         # 导出
-        exp_group = QGroupBox("导出配置")
+        exp_group = QGroupBox(i18n.t('cloud.export_group'))
         exp_form = QFormLayout(exp_group)
 
         self.exp_path = QLineEdit()
@@ -41,23 +42,23 @@ class CloudSyncDialog(FitToScreenMixin, QDialog):
         exp_browse.setMaximumWidth(40)
         exp_browse.clicked.connect(self._browse_export)
         exp_row.addWidget(exp_browse)
-        exp_form.addRow("保存到:", exp_row)
+        exp_form.addRow(i18n.t('cloud.save_to'), exp_row)
 
         self.exp_pwd = QLineEdit()
         self.exp_pwd.setEchoMode(QLineEdit.Password)
-        exp_form.addRow("加密密码:", self.exp_pwd)
+        exp_form.addRow(i18n.t('cloud.enc_pwd'), self.exp_pwd)
 
-        self.exp_inc_pwd = QCheckBox("包含连接密码（不推荐）")
+        self.exp_inc_pwd = QCheckBox(i18n.t('cloud.include_pwd'))
         exp_form.addRow("", self.exp_inc_pwd)
 
-        exp_btn = QPushButton("📤 立即导出")
+        exp_btn = QPushButton(f"📤 {i18n.t('cloud.export_now')}")
         exp_btn.clicked.connect(self._do_export)
         exp_form.addRow("", exp_btn)
 
         io_layout.addWidget(exp_group)
 
         # 导入
-        imp_group = QGroupBox("导入配置")
+        imp_group = QGroupBox(i18n.t('cloud.import_group'))
         imp_form = QFormLayout(imp_group)
 
         self.imp_path = QLineEdit()
@@ -67,46 +68,45 @@ class CloudSyncDialog(FitToScreenMixin, QDialog):
         imp_browse.setMaximumWidth(40)
         imp_browse.clicked.connect(self._browse_import)
         imp_row.addWidget(imp_browse)
-        imp_form.addRow("读取自:", imp_row)
+        imp_form.addRow(i18n.t('cloud.read_from'), imp_row)
 
         self.imp_pwd = QLineEdit()
         self.imp_pwd.setEchoMode(QLineEdit.Password)
-        imp_form.addRow("解密密码:", self.imp_pwd)
+        imp_form.addRow(i18n.t('cloud.dec_pwd'), self.imp_pwd)
 
-        self.imp_overwrite = QCheckBox("覆盖现有配置")
+        self.imp_overwrite = QCheckBox(i18n.t('cloud.overwrite'))
         imp_form.addRow("", self.imp_overwrite)
 
-        imp_btn = QPushButton("📥 立即导入")
+        imp_btn = QPushButton(f"📥 {i18n.t('cloud.import_now')}")
         imp_btn.clicked.connect(self._do_import)
         imp_form.addRow("", imp_btn)
 
         io_layout.addWidget(imp_group)
         io_layout.addStretch()
 
-        tabs.addTab(io_widget, "导出 / 导入")
+        tabs.addTab(io_widget, i18n.t('cloud.io_tab'))
 
         # Tab2: 备份历史
         bak_widget = QWidget()
         bak_layout = QVBoxLayout(bak_widget)
 
-        bak_layout.addWidget(QLabel(
-            "每次导入前会自动备份当前配置到以下目录："))
+        bak_layout.addWidget(QLabel(i18n.t('cloud.auto_backup')))
 
         self.bak_list = QListWidget()
         bak_layout.addWidget(self.bak_list)
 
         bak_row = QHBoxLayout()
-        restore_btn = QPushButton("↩️ 恢复到选中备份")
+        restore_btn = QPushButton(f"↩️ {i18n.t('cloud.restore_backup')}")
         restore_btn.clicked.connect(self._restore_backup)
         bak_row.addWidget(restore_btn)
 
-        refresh_btn = QPushButton("🔄 刷新")
+        refresh_btn = QPushButton(f"🔄 {i18n.t('cloud.refresh')}")
         refresh_btn.clicked.connect(self._refresh_backups)
         bak_row.addWidget(refresh_btn)
         bak_row.addStretch()
         bak_layout.addLayout(bak_row)
 
-        tabs.addTab(bak_widget, "备份历史")
+        tabs.addTab(bak_widget, i18n.t('cloud.history_tab'))
 
         layout.addWidget(tabs)
 

@@ -13,6 +13,7 @@ from PySide6.QtGui import (
 from .theme import theme_color
 
 from ..core.lineage import LineageStore
+from ..utils.i18n import i18n
 
 
 class LineageDialog(QDialog):
@@ -25,7 +26,7 @@ class LineageDialog(QDialog):
         self.current_table = ''
         self.upstream = []
         self.downstream = []
-        self.setWindowTitle("数据血缘")
+        self.setWindowTitle(i18n.t('lineage.title'))
         self.resize(1080, 720)
         self._build_ui()
         if initial_table:
@@ -39,30 +40,33 @@ class LineageDialog(QDialog):
 
         # 顶部工具条
         top = QHBoxLayout()
-        top.addWidget(QLabel("表名:"))
+        top.addWidget(QLabel(i18n.t('lineage.table')))
         self.table_edit = QLineEdit()
-        self.table_edit.setPlaceholderText("输入表名，如: users")
+        self.table_edit.setPlaceholderText(
+            i18n.t('lineage.table_placeholder'))
         self.table_edit.returnPressed.connect(self._analyze)
         top.addWidget(self.table_edit)
 
-        top.addWidget(QLabel("方向:"))
+        top.addWidget(QLabel(i18n.t('lineage.direction')))
         self.direction_combo = QComboBox()
-        self.direction_combo.addItems(['双向', '只看上游', '只看下游'])
+        self.direction_combo.addItems([
+            i18n.t('lineage.both'), i18n.t('lineage.upstream'),
+            i18n.t('lineage.downstream')])
         self.direction_combo.currentIndexChanged.connect(self._on_filter_changed)
         top.addWidget(self.direction_combo)
 
-        top.addWidget(QLabel("层级:"))
+        top.addWidget(QLabel(i18n.t('lineage.depth')))
         self.depth_combo = QComboBox()
         self.depth_combo.addItems(['1', '2', '3', '5'])
         self.depth_combo.setCurrentIndex(2)
         self.depth_combo.currentIndexChanged.connect(self._on_filter_changed)
         top.addWidget(self.depth_combo)
 
-        analyze_btn = QPushButton("🔍 分析")
+        analyze_btn = QPushButton(f"🔍 {i18n.t('lineage.analyze')}")
         analyze_btn.clicked.connect(self._analyze)
         top.addWidget(analyze_btn)
 
-        export_btn = QPushButton("📤 导出 PNG")
+        export_btn = QPushButton(f"📤 {i18n.t('lineage.export')}")
         export_btn.clicked.connect(self._export_png)
         top.addWidget(export_btn)
         top.addStretch()
@@ -81,7 +85,7 @@ class LineageDialog(QDialog):
         detail_w = QWidget()
         dl = QVBoxLayout(detail_w)
         dl.setContentsMargins(0, 0, 0, 0)
-        dl.addWidget(QLabel("相关表:"))
+        dl.addWidget(QLabel(i18n.t('lineage.related')))
         self.list_widget = QListWidget()
         self.list_widget.itemDoubleClicked.connect(self._on_double_click)
         dl.addWidget(self.list_widget)
@@ -267,13 +271,14 @@ class LineageGraphView(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
 
         top = QHBoxLayout()
-        top.addWidget(QLabel("表名:"))
+        top.addWidget(QLabel(i18n.t('lineage.table')))
         self.table_edit = QLineEdit()
-        self.table_edit.setPlaceholderText("输入表名...")
+        self.table_edit.setPlaceholderText(
+            i18n.t('lineage.table_placeholder_short'))
         self.table_edit.returnPressed.connect(self.analyze)
         top.addWidget(self.table_edit)
 
-        btn = QPushButton("🔍 分析")
+        btn = QPushButton(f"🔍 {i18n.t('lineage.analyze')}")
         btn.clicked.connect(self.analyze)
         top.addWidget(btn)
         top.addStretch()
@@ -301,7 +306,8 @@ class LineageGraphView(QWidget):
             up = self.store.upstream(table, 3)
             down = self.store.downstream(table, 3)
         except Exception as e:
-            self.info_label.setText(f"错误: {e}")
+            self.info_label.setText(
+                i18n.t('lineage.error').format(error=e))
             return
 
         cx, cy = 500, 300
@@ -367,4 +373,5 @@ class LineageGraphView(QWidget):
             Qt.KeepAspectRatio)
 
         self.info_label.setText(
-            f"上游 {len(up)} 个，下游 {len(down)} 个，共 {len(nodes)} 个节点")
+            i18n.t('lineage.summary').format(
+                up=len(up), down=len(down), nodes=len(nodes)))

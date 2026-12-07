@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
+from ..utils.i18n import i18n
 
 
 OP_OPTIONS = ['=', '!=', '>', '>=', '<', '<=', 'LIKE', 'IN', 'IS NULL', 'IS NOT NULL']
@@ -29,7 +30,8 @@ class QueryBuilderDialog(QDialog):
         self.table_name = table_name
         self.columns_meta = columns_meta
         self.column_names = [c['name'] for c in columns_meta]
-        self.setWindowTitle(f"查询构建器 - {table_name}")
+        self.setWindowTitle(i18n.t('qbuilder.title').format(
+            table=table_name))
         self.resize(900, 700)
         self._build_ui()
         self._rebuild_sql()
@@ -38,7 +40,7 @@ class QueryBuilderDialog(QDialog):
         layout = QVBoxLayout(self)
 
         # 列选择
-        cols_group = QGroupBox("选择列")
+        cols_group = QGroupBox(i18n.t('qbuilder.select_cols'))
         cg_layout = QHBoxLayout(cols_group)
 
         self.cols_list = QListWidget()
@@ -51,10 +53,10 @@ class QueryBuilderDialog(QDialog):
         cg_layout.addWidget(self.cols_list, 1)
 
         cg_btns = QVBoxLayout()
-        a = QPushButton("全选")
+        a = QPushButton(i18n.t('qbuilder.all'))
         a.clicked.connect(lambda: self._toggle_all(True))
         cg_btns.addWidget(a)
-        a = QPushButton("全不选")
+        a = QPushButton(i18n.t('qbuilder.none'))
         a.clicked.connect(lambda: self._toggle_all(False))
         cg_btns.addWidget(a)
         cg_btns.addStretch()
@@ -63,13 +65,15 @@ class QueryBuilderDialog(QDialog):
         layout.addWidget(cols_group)
 
         # WHERE 条件
-        where_group = QGroupBox("WHERE 条件（AND 连接）")
+        where_group = QGroupBox(i18n.t('qbuilder.where'))
         wg_layout = QVBoxLayout(where_group)
 
         self.cond_table = QTableWidget()
         self.cond_table.setColumnCount(5)
-        self.cond_table.setHorizontalHeaderLabels(
-            ['列', '操作', '值', 'AND/OR', ''])
+        self.cond_table.setHorizontalHeaderLabels([
+            i18n.t('qbuilder.col_column'),
+            i18n.t('qbuilder.col_operator'),
+            i18n.t('qbuilder.col_value'), 'AND/OR', ''])
         self.cond_table.setColumnWidth(0, 150)
         self.cond_table.setColumnWidth(1, 100)
         self.cond_table.setColumnWidth(2, 200)
@@ -79,10 +83,10 @@ class QueryBuilderDialog(QDialog):
         wg_layout.addWidget(self.cond_table)
 
         wbtn = QHBoxLayout()
-        a = QPushButton("➕ 添加条件")
+        a = QPushButton(f"➕ {i18n.t('qbuilder.add')}")
         a.clicked.connect(self._add_condition)
         wbtn.addWidget(a)
-        a = QPushButton("➖ 删除条件")
+        a = QPushButton(f"➖ {i18n.t('qbuilder.delete')}")
         a.clicked.connect(self._del_condition)
         wbtn.addWidget(a)
         wbtn.addStretch()
@@ -119,7 +123,7 @@ class QueryBuilderDialog(QDialog):
         layout.addLayout(bottom)
 
         # SQL 预览
-        layout.addWidget(QLabel("生成的 SQL:"))
+        layout.addWidget(QLabel(i18n.t('qbuilder.generated_sql')))
         self.sql_view = QTextEdit()
         self.sql_view.setFont(QFont("Consolas", 10))
         self.sql_view.setMaximumHeight(120)
@@ -129,10 +133,10 @@ class QueryBuilderDialog(QDialog):
 
         # 按钮
         buttons = QDialogButtonBox()
-        run_btn = QPushButton("▶ 执行查询")
+        run_btn = QPushButton(f"▶ {i18n.t('qbuilder.run')}")
         run_btn.clicked.connect(self._run)
         buttons.addButton(run_btn, QDialogButtonBox.AcceptRole)
-        close_btn = QPushButton("关闭")
+        close_btn = QPushButton(i18n.t('qbuilder.close'))
         close_btn.clicked.connect(self.reject)
         buttons.addButton(close_btn, QDialogButtonBox.RejectRole)
         layout.addWidget(buttons)
@@ -284,7 +288,7 @@ class QueryResultDialog(QDialog):
     """简单的结果查看对话框"""
     def __init__(self, columns, rows, sql, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("查询结果")
+        self.setWindowTitle(i18n.t('qbuilder.result_title'))
         self.resize(900, 500)
         from PySide6.QtWidgets import QTableWidget, QTableWidgetItem
         layout = QVBoxLayout(self)
@@ -301,10 +305,10 @@ class QueryResultDialog(QDialog):
         table.resizeColumnsToContents()
         layout.addWidget(table)
 
-        info = QLabel(f"返回 {len(rows)} 行")
+        info = QLabel(i18n.t('qbuilder.rows').format(n=len(rows)))
         info.setStyleSheet("color: #969696; padding: 4px;")
         layout.addWidget(info)
 
-        close_btn = QPushButton("关闭")
+        close_btn = QPushButton(i18n.t('qbuilder.close'))
         close_btn.clicked.connect(self.accept)
         layout.addWidget(close_btn, alignment=Qt.AlignRight)
