@@ -3447,6 +3447,11 @@ class MainWindow(QMainWindow):
         widget = self._ensure_right_tab(attr)
         self.right_dock.setVisible(True)
         self.right_tabs.setCurrentWidget(widget)
+        try:
+            from ..utils.ui_i18n import translate_widget_tree
+            translate_widget_tree(widget)
+        except Exception:
+            pass
 
     def _show_right_tab_by_widget(self, widget):
         """兼容旧调用点：按控件反查右侧标签（面板没建过就返回，不隐式构造）。"""
