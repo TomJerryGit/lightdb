@@ -37,7 +37,8 @@ except ImportError:                       # 直接 python tests/test_studio_auto
 SERVER_PORT = 8934
 HOME_PREFIX = 'lightdb_studio'
 CONN_KEYS = {'name', 'host', 'port', 'user', 'password', 'database',
-             'charset', 'ssl', 'ssl_options', 'ssh_options'}
+             'charset', 'ssl', 'ssl_options', 'ssh_options',
+             'group', 'color'}
 
 _APP = None
 
@@ -208,7 +209,7 @@ def server(tmp_path_factory):
 # ==================== 1. schema + 容错 ====================
 
 def test_connections_json_schema_and_tolerance(tmp_path):
-    """凭代码确认的 schema：顶层只有 connections / last_connection，每条 8 键。
+    """凭代码确认的 schema：顶层只有 connections / last_connection，每条 12 键。
 
     同时钉住容错行为：多写的键被忽略（不再让整份配置连坐丢掉），坏条目只
     跳过自己。

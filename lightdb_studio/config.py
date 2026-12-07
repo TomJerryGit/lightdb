@@ -27,6 +27,9 @@ class ConnectionInfo:
     # task-42：SSH 隧道参数（enabled/host/port/user/password/key_path/
     # remote_host/remote_port/...）。旧 JSON 无此字段 → 默认空 dict。
     ssh_options: dict = field(default_factory=dict)
+    # 连接分组/颜色标记（旧 JSON 无此字段 → 默认空值）
+    group: str = ""
+    color: str = ""
 
 
 # `connections.json` 里一条连接**恰好**是这些字段（`AppConfig.save()` 用

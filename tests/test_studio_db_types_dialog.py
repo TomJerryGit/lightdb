@@ -12,7 +12,7 @@
   4. LightDB 提示行 = `core.db_errors.server_start_command(host, port)`，
      端口联动（改成 8899/其它时该行跟着变）；
   5. 切换类型只覆盖「空着/仍是旧默认值」的字段 —— 用户手填的库名/密码保留；
-  6. 产出 `ConnectionInfo` 仍是 8 字段，且能 `config.save/load` 往返；
+  6. 产出 `ConnectionInfo` 是 12 字段，且能 `config.save/load` 往返；
   7. 类型不落盘：重开对话框按端口反推（8899→LightDB，3306→MySQL，其它→兼容）。
 
 环境：`QT_QPA_PLATFORM=offscreen`；对话框本身不碰主目录，只有 config 往返
@@ -41,7 +41,8 @@ _APP = None
 
 HOME_PREFIX = 'lightdb_studio'
 CONN_KEYS = {'name', 'host', 'port', 'user', 'password', 'database',
-             'charset', 'ssl', 'ssl_options', 'ssh_options'}
+             'charset', 'ssl', 'ssl_options', 'ssh_options',
+             'group', 'color'}
 
 
 # ==================== 环境 ====================
@@ -370,8 +371,8 @@ def test_unsupported_accept_guard_refuses_and_explains(kind, monkeypatch):
 
 
 # ==================== 4. ConnectionInfo：8 字段 + save/load 往返 ====================
-def test_dialog_output_is_8_fields_and_roundtrips_config(tmp_path):
-    """对话框产出的 `ConnectionInfo` 仍是 8 键，能原样 save/load（schema 不变）。"""
+def test_dialog_output_is_12_fields_and_roundtrips_config(tmp_path):
+    """对话框产出的 `ConnectionInfo` 是 12 键，能原样 save/load。"""
     tmp_home = tmp_path / 'home'
     tmp_home.mkdir()
     mp = _redirect_home(tmp_home)
@@ -388,7 +389,7 @@ def test_dialog_output_is_8_fields_and_roundtrips_config(tmp_path):
         keys = {f.name for f in fields(info)}
         print(f'\n【C-6】对话框产出：{asdict(info)}')
         assert keys == CONN_KEYS, sorted(keys)
-        assert len(asdict(info)) == 10
+        assert len(asdict(info)) == 12
         assert (info.host, info.port, info.user) == ('127.0.0.1', 8899, 'root')
         assert (info.password, info.database, info.charset, info.ssl) == \
             ('', '', 'utf8mb4', False)
@@ -446,5 +447,29 @@ def test_reopening_dialog_reverse_infers_type_from_port():
         assert dlg.port_spin.value() == 9999, '兼容引擎不该覆盖用户原有端口'
         assert dlg.host_edit.text() == '10.0.0.7', '不该覆盖用户原有主机'
         assert dlg.type_hint_label.text().strip()
+    finally:
+        dlg.close()
+
+
+def test_dialog_group_and_color_fields():
+    """连接分组/颜色会进入 ConnectionInfo，并支持重新打开回填。"""
+    from lightdb_studio.config import ConnectionInfo
+
+    dlg = _dialog()
+    try:
+        dlg.group_edit.setText('测试环境')
+        idx = dlg.color_combo.findData('#3fb950')
+        dlg.color_combo.setCurrentIndex(idx)
+        info = dlg._collect()
+        assert info.group == '测试环境'
+        assert info.color == '#3fb950'
+    finally:
+        dlg.close()
+
+    dlg = _dialog(ConnectionInfo(name='带分组', group='生产',
+                                 color='#f85149'))
+    try:
+        assert dlg.group_edit.text() == '生产'
+        assert dlg.color_combo.currentData() == '#f85149'
     finally:
         dlg.close()

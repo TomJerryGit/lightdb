@@ -5,7 +5,7 @@
 2. `AppConfig.save()` 落盘不含明文口令，`AppConfig.load()` 能还原；
 3. 旧版明文 connections.json 首次加载自动迁移为密文；
 4. 密文损坏/换用户：保留连接、口令置空、显式告警（不静默丢连接/不静默当空）；
-5. 空口令仍写空串、schema 仍是 8 键；
+5. 空口令仍写空串、schema 仍是 12 键；
 6. ConnectionDialog 密码显示/隐藏按钮（offscreen）。
 """
 import json
@@ -85,7 +85,8 @@ def test_save_hides_password_and_load_restores(tmp_path, monkeypatch):
     assert stored and 'P@ss-中文-123' not in stored
     assert set(raw['connections'][0]) == {
         'name', 'host', 'port', 'user', 'password', 'database',
-        'charset', 'ssl', 'ssl_options', 'ssh_options'}, 'connections.json schema（8+ssl_options）'
+        'charset', 'ssl', 'ssl_options', 'ssh_options',
+        'group', 'color'}, 'connections.json schema（12 键）'
 
     loaded = AppConfig()
     back = loaded.find('prod')

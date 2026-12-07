@@ -278,8 +278,19 @@ class ObjectTree(QWidget):
         self.connections[info.name] = conn
 
         root = QTreeWidgetItem(self.tree)
-        root.setText(0, info.name)
+        label = info.name
+        group = str(getattr(info, 'group', '') or '').strip()
+        if group:
+            label = f'{info.name}  ·  {group}'
+        root.setText(0, label)
         root.setIcon(0, mono_tree_icon(NODE_CONN))
+        color = str(getattr(info, 'color', '') or '').strip()
+        if color:
+            root.setForeground(0, QColor(color))
+        tip = f'{info.host}:{info.port} 用户 {info.user}'
+        if group:
+            tip += f'  分组: {group}'
+        root.setToolTip(0, tip)
         root.setData(0, Qt.UserRole, (NODE_CONN, info.name))
         root.setData(0, Qt.UserRole + 1, {'host': info.host,
                                           'port': info.port,

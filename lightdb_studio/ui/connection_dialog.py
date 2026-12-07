@@ -124,6 +124,21 @@ class ConnectionDialog(QDialog):
         self.name_edit.setPlaceholderText("例如: 本地开发库")
         form.addRow("连接名称:", self.name_edit)
 
+        self.group_edit = QLineEdit()
+        self.group_edit.setPlaceholderText("例如: 开发 / 测试 / 生产（可空）")
+        form.addRow("分组:", self.group_edit)
+
+        self.color_combo = QComboBox()
+        for label, value in (
+                ('无', ''),
+                ('蓝色', '#4e9cff'),
+                ('绿色', '#3fb950'),
+                ('橙色', '#d29922'),
+                ('红色', '#f85149'),
+                ('紫色', '#bc8cff')):
+            self.color_combo.addItem(label, value)
+        form.addRow("颜色:", self.color_combo)
+
         self.host_edit = QLineEdit()
         form.addRow("主机:", self.host_edit)
 
@@ -348,6 +363,12 @@ class ConnectionDialog(QDialog):
         self.user_edit.setText(self.info.user)
         self.pwd_edit.setText(self.info.password)
         self.db_edit.setText(self.info.database)
+        if hasattr(self, 'group_edit'):
+            self.group_edit.setText(getattr(self.info, 'group', '') or '')
+        if hasattr(self, 'color_combo'):
+            index = self.color_combo.findData(
+                getattr(self.info, 'color', '') or '')
+            self.color_combo.setCurrentIndex(index if index >= 0 else 0)
         idx = self.charset_combo.findText(self.info.charset or 'utf8mb4')
         if idx >= 0:
             self.charset_combo.setCurrentIndex(idx)
@@ -542,6 +563,10 @@ class ConnectionDialog(QDialog):
             ssl=self.ssl_check.isChecked(),
             ssl_options=self.build_ssl_params(silent=True),
             ssh_options=self.build_ssh_options(),
+            group=self.group_edit.text().strip() if hasattr(
+                self, 'group_edit') else '',
+            color=(self.color_combo.currentData() or '') if hasattr(
+                self, 'color_combo') else '',
         )
         return info
 
@@ -829,7 +854,9 @@ def duplicate_connection(config, source_name, new_name=None):
         user=source.user, password=source.password,
         database=source.database, charset=source.charset, ssl=source.ssl,
         ssl_options=dict(getattr(source, 'ssl_options', None) or {}),
-        ssh_options=dict(getattr(source, 'ssh_options', None) or {}))
+        ssh_options=dict(getattr(source, 'ssh_options', None) or {}),
+        group=getattr(source, 'group', '') or '',
+        color=getattr(source, 'color', '') or '')
     try:
         config.add_connection(info)
     except Exception as exc:                          # noqa: BLE001
