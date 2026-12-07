@@ -13,6 +13,84 @@ from .i18n import i18n
 _CJK_RE = re.compile(r'[\u4e00-\u9fff]')
 
 ZH_EN = {
+    # common dialog chrome
+    '确定': 'OK',
+    '取消': 'Cancel',
+    '保存': 'Save',
+    '应用': 'Apply',
+    '关闭': 'Close',
+    '提示': 'Notice',
+    '确认': 'Confirm',
+    '错误': 'Error',
+    '完成': 'Done',
+    '是': 'Yes',
+    '否': 'No',
+    '显示': 'Show',
+    '隐藏': 'Hide',
+    '浏览...': 'Browse...',
+    '刷新': 'Refresh',
+    '清空': 'Clear',
+    '未连接': 'Disconnected',
+    '就绪': 'Ready',
+    # connection dialog
+    '连接到 LightDB': 'Connect to LightDB',
+    '数据库类型:': 'Database Type:',
+    '连接名称:': 'Connection Name:',
+    '分组:': 'Group:',
+    '颜色:': 'Color:',
+    '主机:': 'Host:',
+    '端口:': 'Port:',
+    '用户名:': 'User:',
+    '密码:': 'Password:',
+    '默认库:': 'Default Database:',
+    '字符集:': 'Charset:',
+    '启用 SSL': 'Enable SSL',
+    '测试连接': 'Test Connection',
+    '保存后立即连接': 'Connect After Save',
+    '例如: 本地开发库': 'e.g. Local development',
+    '无': 'None',
+    '蓝色': 'Blue',
+    '绿色': 'Green',
+    '橙色': 'Orange',
+    '红色': 'Red',
+    '紫色': 'Purple',
+    # settings
+    '设置': 'Settings',
+    '外观': 'Appearance',
+    '编辑器': 'Editor',
+    '查询': 'Query',
+    '快捷键': 'Shortcuts',
+    '语言:': 'Language:',
+    '主题:': 'Theme:',
+    '字体:': 'Font:',
+    '字号:': 'Font size:',
+    'Tab 缩进:': 'Tab size:',
+    '启动时自动连接': 'Auto-connect on startup',
+    '恢复上次打开的标签': 'Restore tabs from last session',
+    '自动补全': 'Auto-complete',
+    '自动配对': 'Auto-pair brackets',
+    '高亮当前行': 'Highlight current line',
+    '清除缓存': 'Clear Cache',
+    '恢复默认': 'Reset Defaults',
+    # result table / data editor
+    '过滤:': 'Filter:',
+    '全部列': 'All columns',
+    '区分大小写': 'Case sensitive',
+    '加载更多': 'Load More',
+    '输入关键字过滤当前结果（不重新查库）':
+        'Filter loaded rows (no re-query)',
+    '提交': 'Commit',
+    '撤销': 'Revert',
+    '新增': 'Add',
+    '删除': 'Delete',
+    # table designer
+    '表名:': 'Table Name:',
+    'SQL 预览:': 'SQL Preview:',
+    '预览 SQL': 'Preview SQL',
+    # toolbox
+    '复制结果': 'Copy Result',
+    '输入': 'Input',
+    '结果': 'Result',
     # File / Edit
     '新建连接...': 'New Connection...',
     '编辑当前连接...': 'Edit Current Connection...',
@@ -194,4 +272,34 @@ def translate_widget_tree(root):
                     tabs.setTabText(index, translate_text(text))
         except Exception:
             pass
+
+
+def install_ui_translator(app):
+    """英文模式下自动翻译后弹出的对话框/菜单（幂等）。"""
+    if app is None:
+        return None
+    try:
+        from PySide6.QtCore import QEvent, QObject, QTimer
+        from PySide6.QtWidgets import QMenu, QWidget
+    except Exception:
+        return None
+    if getattr(app, '_dsh_ui_translator', None) is not None:
+        return app._dsh_ui_translator
+
+    class _Filter(QObject):
+        def eventFilter(self, obj, event):
+            try:
+                if i18n.lang != 'zh_CN' and event.type() == QEvent.Show:
+                    if isinstance(obj, (QWidget, QMenu)) and obj.isWindow():
+                        QTimer.singleShot(
+                            0, lambda w=obj: translate_widget_tree(w))
+            except Exception:
+                pass
+            return False
+
+    filt = _Filter(app)
+    app.installEventFilter(filt)
+    app._dsh_ui_translator = filt
+    return filt
+
 
