@@ -159,10 +159,12 @@ class SettingsDialog(FitToScreenMixin, QDialog):
         self._shortcut_defs = []
         self._shortcut_ids = []
         from .shortcuts import shortcuts_for_settings_page
+        from ..utils.ui_i18n import translate_text
         page = shortcuts_for_settings_page()
         self.shortcut_table.setRowCount(len(page))
         for i, (action_id, label, key, editor_only) in enumerate(page):
             self._shortcut_ids.append(action_id)
+            label = translate_text(label)
             self._shortcut_defs.append((label, key))
             self.shortcut_table.setItem(i, 0, QTableWidgetItem(label))
             self.shortcut_table.setItem(i, 1, QTableWidgetItem(key))

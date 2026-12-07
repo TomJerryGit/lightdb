@@ -159,7 +159,6 @@ class ConnectionDialog(QDialog):
                 ('conn.color.purple', '#bc8cff')):
             self.color_combo.addItem(i18n.t(key), value)
         form.addRow(i18n.t('conn.color'), self.color_combo)
-        form.addRow("颜色:", self.color_combo)
 
         self.host_edit = QLineEdit()
         form.addRow("主机:", self.host_edit)

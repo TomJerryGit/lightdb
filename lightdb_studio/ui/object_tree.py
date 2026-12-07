@@ -320,7 +320,7 @@ class ObjectTree(QWidget):
             if str(getattr(conn.config, 'group', '') or '').strip()})
         self.group_filter.blockSignals(True)
         self.group_filter.clear()
-        self.group_filter.addItem('全部分组', '')
+        self.group_filter.addItem(i18n.t('tree.all_groups'), '')
         self.group_filter.addItem(i18n.t('tree.ungrouped'), '__none__')
         for group in groups:
             self.group_filter.addItem(group, group)
@@ -519,11 +519,14 @@ class ObjectTree(QWidget):
         except Exception:
             pass
         if errors:
-            self.refresh_status_label.setText('刷新失败: ' + '; '.join(errors))
+            self.refresh_status_label.setText(
+                i18n.t('status.refresh_failed').format(
+                    error='; '.join(errors)))
             self.refresh_status_label.setStyleSheet('color: #f48771;')
         else:
             self.refresh_status_label.setText(
-                f'已刷新 {len(self.connections)} 个连接')
+                i18n.t('status.refreshed_connections').format(
+                    n=len(self.connections)))
             self.refresh_status_label.setStyleSheet('color: #89d185;')
         return errors
 

@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QMenu, QStyle, QApplication,
 )
 from .theme import theme_color
+from ..utils.i18n import i18n
 
 STATE_FILE = Path.home() / '.lightdb_studio' / 'table_list_state.json'
 
@@ -223,7 +224,12 @@ class TableListWidget(QWidget):
         self._apply_filter(self.filter_edit.text())
         self._restore_sort_and_selection()
         self.status_label.setText(
-            f'{len(self._tables)} 张表 · 双击打开数据')
+            i18n.t('table.list_hint').format(n=len(self._tables)))
+        try:
+            from ..utils.ui_i18n import translate_widget_tree
+            translate_widget_tree(self)
+        except Exception:
+            pass
 
     def _collect_rows(self, conn):
         try:

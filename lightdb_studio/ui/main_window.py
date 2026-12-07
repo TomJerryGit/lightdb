@@ -1427,6 +1427,11 @@ class MainWindow(QMainWindow):
             headers, rows, hint = self._category_rows(group)
             page.set_content(group, headers, rows, hint)
             page.loaded_at = time.monotonic()
+        try:
+            from ..utils.ui_i18n import translate_widget_tree
+            translate_widget_tree(page)
+        except Exception:
+            pass
         self.tabs.setCurrentIndex(index)
 
     @staticmethod
@@ -1513,6 +1518,8 @@ class MainWindow(QMainWindow):
         try:
             page.set_content(group, headers, rows, hint)
             page.loaded_at = time.monotonic()
+            from ..utils.ui_i18n import translate_widget_tree
+            translate_widget_tree(page)
         except RuntimeError:
             pages.pop(group, None)
 
@@ -2587,10 +2594,13 @@ class MainWindow(QMainWindow):
     def _refresh_tree(self):
         errors = self.object_tree.refresh_all()
         if errors:
-            self.status_label.setText('刷新失败: ' + '; '.join(errors))
+            self.status_label.setText(
+                i18n.t('status.refresh_failed').format(
+                    error='; '.join(errors)))
         else:
             self.status_label.setText(
-                f'已刷新对象树（{len(self.object_tree.connections)} 个连接）')
+                i18n.t('status.refreshed_connections').format(
+                    n=len(self.object_tree.connections)))
 
     # ==================== 查询执行 ====================
 
