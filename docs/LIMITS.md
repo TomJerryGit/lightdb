@@ -1,5 +1,10 @@
 # LightDB 限制声明（1.0）
 
+> 2026-12-07 验证补充：
+> - 可复跑的分档性能报告见 [LIMITS_VALIDATION_2026-12-07](LIMITS_VALIDATION_2026-12-07.md)；
+> - 关键写入的提交方式与掉电语义见 [WRITE_DURABILITY_GUIDE](WRITE_DURABILITY_GUIDE.md)；
+> - 报告只覆盖当次规模，不把 smoke/standard 外推成 20 GB 承诺。
+
 > 本文件回答"能不能用/能用到什么程度"。所有数字都是**承诺上限**，超过即不在支持范围。
 > 与 `docs/POSITIONING.md` 配套使用。
 

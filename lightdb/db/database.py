@@ -1161,7 +1161,25 @@ class Database:
             tbl.set_partition(partition)
         tbl.set_checks(checks)
         self.tables[name] = tbl
-        self.save_meta()
+        try:
+            self.save_meta()
+        except Exception:
+            # 元数据落盘失败时，必须把内存中的新表回滚掉；否则调用方
+            # 收到错误后正常 shutdown 会把这张"未成功创建"的表再次
+            # 持久化（磁盘满故障注入曾复现）。
+            self.tables.pop(name, None)
+            try:
+                tbl.close()
+            except Exception:
+                pass
+            for suffix in ('.dat', '.btroot', '.wal', '.free', '.autoinc'):
+                p = self.data_dir / f"{name}{suffix}"
+                try:
+                    if p.exists():
+                        p.unlink()
+                except OSError:
+                    pass
+            raise
         return tbl
 
     def drop_table(self, name: str):
@@ -1917,6 +1935,9 @@ class Database:
         * 重名 1061 / 未知列 1072 / 同索引重复列 1060 / 未知表 1146。
         """
         tbl = self._get_table_for_ddl(table)
+        old_unique = [dict(s) for s in tbl.unique_indexes()]
+        old_secondary = [dict(s) for s in tbl.secondary_indexes()]
+        old_cols = [dict(c) for c in tbl.cols]
         cols = [str(c) for c in (columns or [])]
         low_name = str(name or '').strip().lower()
         existing = (tbl.unique_indexes() + tbl.secondary_indexes())
@@ -1940,7 +1961,14 @@ class Database:
             self._ensure_unique_data(tbl, new_spec)
             with tbl._lock:
                 tbl.set_unique_indexes(resolved)
-            self.save_meta()
+            try:
+                self.save_meta()
+            except Exception:
+                with tbl._lock:
+                    tbl.cols = old_cols
+                    tbl.set_unique_indexes(old_unique)
+                    tbl.refresh_schema_meta()
+                raise
             return {'created': True, 'existed': False, 'name': name,
                     'columns': cols, 'unique': True}
         specs = tbl.secondary_indexes() + [
@@ -1950,13 +1978,21 @@ class Database:
             table, tbl.cols, specs, reserved_names=reserved)
         with tbl._lock:
             tbl.set_secondary_indexes(normalized)
-        self.save_meta()
+        try:
+            self.save_meta()
+        except Exception:
+            with tbl._lock:
+                tbl.set_secondary_indexes(old_secondary)
+            raise
         return {'created': True, 'existed': False, 'name': name,
                 'columns': cols, 'unique': False}
 
     def drop_index(self, table: str, name: str) -> dict:
         """`DROP INDEX name ON t` —— 删除真实存在的声明（不存在显式 1091）"""
         tbl = self._get_table_for_ddl(table)
+        old_unique = [dict(s) for s in tbl.unique_indexes()]
+        old_secondary = [dict(s) for s in tbl.secondary_indexes()]
+        old_cols = [dict(c) for c in tbl.cols]
         low = str(name or '').strip().lower()
         if low == 'primary':
             raise DdlError(
@@ -1983,7 +2019,14 @@ class Database:
                     tbl.set_unique_indexes(
                         [dict(s) for s in tbl.unique_indexes()
                          if str(s['name']).lower() != low])
-            self.save_meta()
+            try:
+                self.save_meta()
+            except Exception:
+                with tbl._lock:
+                    tbl.cols = old_cols
+                    tbl.set_unique_indexes(old_unique)
+                    tbl.refresh_schema_meta()
+                raise
             return {'dropped': spec['name'], 'unique': True}
         for spec in tbl.secondary_indexes():
             if str(spec['name']).lower() == low:
@@ -1991,7 +2034,12 @@ class Database:
                     tbl.set_secondary_indexes(
                         [x for x in tbl.secondary_indexes()
                          if str(x['name']).lower() != low])
-                self.save_meta()
+                try:
+                    self.save_meta()
+                except Exception:
+                    with tbl._lock:
+                        tbl.set_secondary_indexes(old_secondary)
+                    raise
                 return {'dropped': spec['name'], 'unique': False}
         raise DdlError(
             f"Can't DROP '{name}'; check that column/key exists",

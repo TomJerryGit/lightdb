@@ -49,6 +49,24 @@ skip；mysql CLI 5.0 按已知不兼容 skip；CI 上 sqlalchemy 未装时自动
   基础用法"，不要写"兼容 MySQL 客户端生态"。
 - 新客户端接入前先跑 `scripts/client_matrix.py` + §3 清单，把结果补进本表。
 
+### 4.1 可执行门禁（2026-12-07）
+
+```powershell
+# 必需客户端未通过则退出码 1；可选客户端缺失只记录
+python scripts/client_matrix.py --require pymysql,sqlalchemy,mysql-connector `
+  --json _analysis_tmp/client_matrix.json
+```
+
+JSON 中的 `summary` 明确区分：
+
+- `required` / `required_ok`：本次硬性要求；
+- `missing`：要求了但未安装/未跑通；
+- `failed`：真实失败（`known_incompatible` 不计入）；
+- `ok`：只有必选项全部通过且无真实失败才为 `true`。
+
+CI 可在安装对应客户端后加 `--require`；DBeaver/Navicat 仍按 §3 人工核对，
+不伪造自动化结果。
+
 ## 5. 更新（2026-11-30）：JDBC 与官方 MySQL 连接器已打通
 
 本轮把 **MySQL Connector/J 8.4.0（JDBC）** 与 **mysql-connector-python 26.10.0**

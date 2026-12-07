@@ -221,11 +221,45 @@ def detect_gui_clients() -> list[dict]:
     return found
 
 
+def summarize_matrix(results: list[dict], require=()) -> dict:
+    """把探针结果压成可判定的门禁摘要。
+
+    `require` 中的客户端若未通过/未安装，则 ok=False；其余客户端只记录。
+    mysql-cli 5.0 的已知不兼容由 known_incompatible 字段豁免。
+    """
+    require = tuple(require or ())
+    by_client = {}
+    missing = []
+    failed = []
+    for row in results:
+        client = str(row.get('client') or '')
+        # 探针函数名 -> 稳定客户端名
+        client = client.replace('probe_', '').replace('_', '-')
+        by_client[client] = row
+        ok = row.get('ok')
+        if ok is False and not row.get('known_incompatible'):
+            failed.append(client)
+        if client in require and ok is not True:
+            missing.append(client)
+    required_ok = all(
+        by_client.get(c, {}).get('ok') is True for c in require)
+    return {
+        'required': list(require),
+        'required_ok': required_ok,
+        'missing': sorted(set(missing)),
+        'failed': sorted(set(failed)),
+        'clients': sorted(by_client),
+        'ok': required_ok and not failed,
+    }
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description='LightDB 客户端兼容矩阵')
     ap.add_argument('--port', type=int, default=0)
     ap.add_argument('--data-dir', default='')
     ap.add_argument('--json', default='')
+    ap.add_argument('--require', default='',
+                    help='逗号分隔的必需客户端，如 pymysql,sqlalchemy')
     args = ap.parse_args(argv)
     tmp = None
     proc = None
@@ -253,19 +287,25 @@ def main(argv=None) -> int:
                 results.append({'client': fn.__name__, 'ok': False,
                                 'error': f'{type(exc).__name__}: {exc}'})
         gui = detect_gui_clients()
+        require = [x.strip() for x in args.require.split(',') if x.strip()]
+        summary = summarize_matrix(results, require=require)
         matrix = {
             'schema': 'lightdb-client-matrix/1',
             'at': time.strftime('%Y-%m-%dT%H:%M:%S'),
             'host': f'127.0.0.1:{port}',
             'automated': results,
             'gui_manual': gui,
-            'ok': all(r.get('ok') is not False or r.get('known_incompatible') for r in results),
+            'summary': summary,
+            'ok': summary['ok'],
         }
         text = json.dumps(matrix, ensure_ascii=False, indent=2)
         print(text)
         if args.json:
             Path(args.json).write_text(text, encoding='utf-8')
             print(f'[matrix] written: {args.json}', file=sys.stderr)
+        if not matrix['ok']:
+            print(f"[matrix] required/failed: {summary['missing']} / "
+                  f"{summary['failed']}", file=sys.stderr)
         return 0 if matrix['ok'] else 1
     finally:
         if proc is not None:
