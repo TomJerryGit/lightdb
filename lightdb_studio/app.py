@@ -98,8 +98,9 @@ def run(argv=None) -> int:
     _mark('QApplication 创建完成')
 
     try:
-        from .utils.ui_i18n import install_ui_translator
+        from .utils.ui_i18n import install_dynamic_translator, install_ui_translator
         install_ui_translator(app)
+        install_dynamic_translator(app)
         _mark('UI 翻译层安装完成')
     except Exception as exc:                          # noqa: BLE001
         print(f'[app] UI 翻译层安装失败（跳过）: {exc}', file=sys.stderr)

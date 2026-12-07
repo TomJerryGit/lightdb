@@ -94,6 +94,26 @@ _PATTERNS = (
     (re.compile(r'^未选中 SQL$'), lambda m: 'No SQL selected'),
     (re.compile(r'^读取表失败: (.+)$'),
      lambda m: f'Failed to read tables: {m.group(1)}'),
+    (re.compile(r'^加载更多失败: (.+)$'),
+     lambda m: f'Failed to load more: {m.group(1)}'),
+    (re.compile(r'^加载失败: (.+)$'),
+     lambda m: f'Load failed: {m.group(1)}'),
+    (re.compile(r'^保存失败: (.+)$'),
+     lambda m: f'Save failed: {m.group(1)}'),
+    (re.compile(r'^导入失败: (.+)$'),
+     lambda m: f'Import failed: {m.group(1)}'),
+    (re.compile(r'^打开失败: (.+)$'),
+     lambda m: f'Open failed: {m.group(1)}'),
+    (re.compile(r'^读取失败: (.+)$'),
+     lambda m: f'Read failed: {m.group(1)}'),
+    (re.compile(r'^连接失败: (.+)$'),
+     lambda m: f'Connection failed: {m.group(1)}'),
+    (re.compile(r'^执行失败: (.+)$'),
+     lambda m: f'Execution failed: {m.group(1)}'),
+    (re.compile(r'^错误: (.+)$'),
+     lambda m: f'Error: {m.group(1)}'),
+    (re.compile(r'^失败: (.+)$'),
+     lambda m: f'Failed: {m.group(1)}'),
     (re.compile(r'^已刷新 (\d+) 个连接$'),
      lambda m: f'Refreshed {m.group(1)} connections'),
     (re.compile(r'^(\d+) 张表；双击打开数据$'),
@@ -978,6 +998,11 @@ def translate_widget_tree(root):
                 return
             original = obj.property(prop)
             current = getter()
+            if original is not None and current != original \
+                    and _CJK_RE.search(str(current or '')):
+                # 动态文本更新：用最新的中文原文刷新缓存
+                original = current
+                obj.setProperty(prop, current)
             if original is None:
                 # 只接管硬编码中文；i18n 已产出的英文交给 _retranslate_ui
                 if not _CJK_RE.search(str(current or '')):
@@ -989,6 +1014,17 @@ def translate_widget_tree(root):
                 setter(translated)
         except Exception:
             pass
+
+    # 根控件本身也可能就是标签/按钮（例如独立的动态 QLabel）
+    if isinstance(root, QLabel):
+        apply(root, root.text, root.setText, '_zh_text')
+        apply(root, root.toolTip, root.setToolTip, '_zh_tip')
+    elif isinstance(root, QAbstractButton):
+        apply(root, root.text, root.setText, '_zh_text')
+        apply(root, root.toolTip, root.setToolTip, '_zh_tip')
+    elif isinstance(root, QLineEdit):
+        apply(root, root.placeholderText, root.setPlaceholderText,
+              '_zh_placeholder')
 
     for action in root.findChildren(QAction):
         apply(action, action.text, action.setText, '_zh_text')
@@ -1075,6 +1111,40 @@ def translate_widget_tree(root):
                     tabs.setTabText(index, translate_text(text))
         except Exception:
             pass
+
+
+def install_dynamic_translator(app, interval_ms=1200):
+    """英文模式下定时翻译可见窗口中运行时生成的状态/错误标签。
+
+    仅处理 QLabel/QLineEdit/按钮等静态控件与模板句子；不触碰表格单元格、
+    SQL 结果或用户数据。中文模式自动空转。
+    """
+    if app is None:
+        return None
+    try:
+        from PySide6.QtCore import QTimer
+    except Exception:
+        return None
+    if getattr(app, '_dsh_dynamic_translator', None) is not None:
+        return app._dsh_dynamic_translator
+
+    timer = QTimer(app)
+    timer.setInterval(max(500, int(interval_ms)))
+
+    def tick():
+        if i18n.lang == 'zh_CN':
+            return
+        try:
+            for widget in app.topLevelWidgets():
+                if widget.isVisible():
+                    translate_widget_tree(widget)
+        except Exception:
+            pass
+
+    timer.timeout.connect(tick)
+    timer.start()
+    app._dsh_dynamic_translator = timer
+    return timer
 
 
 def install_ui_translator(app):
