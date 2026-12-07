@@ -11,6 +11,7 @@ from PySide6.QtGui import QColor, QFont
 
 from ..core.catalog import (
     CatalogEngine, SENSITIVITY_LEVELS, TableMeta)
+from ..utils.i18n import i18n
 
 
 class TableMetaEditorDialog(QDialog):
@@ -19,7 +20,8 @@ class TableMetaEditorDialog(QDialog):
     def __init__(self, meta: TableMeta, parent=None):
         super().__init__(parent)
         self.meta = meta
-        self.setWindowTitle(f"编辑元数据 - {meta.name}")
+        self.setWindowTitle(i18n.t('catalog.edit_title').format(
+            name=meta.name))
         self.resize(560, 480)
         self._build_ui()
 
@@ -28,26 +30,35 @@ class TableMetaEditorDialog(QDialog):
 
         form = QFormLayout()
         self.name_edit = QLineEdit(self.meta.business_name)
-        self.name_edit.setPlaceholderText("业务名称，如：用户基本信息表")
-        form.addRow("业务名称:", self.name_edit)
+        self.name_edit.setPlaceholderText(
+            i18n.t('catalog.name_placeholder'))
+        form.addRow(i18n.t('catalog.name'), self.name_edit)
 
         self.desc_edit = QTextEdit(self.meta.comment)
         self.desc_edit.setMaximumHeight(80)
-        self.desc_edit.setPlaceholderText("表用途说明...")
-        form.addRow("描述:", self.desc_edit)
+        self.desc_edit.setPlaceholderText(
+            i18n.t('catalog.desc_placeholder'))
+        form.addRow(i18n.t('catalog.desc'), self.desc_edit)
 
         self.owner_edit = QLineEdit(self.meta.owner)
-        self.owner_edit.setPlaceholderText("数据负责人，如：张三")
-        form.addRow("负责人:", self.owner_edit)
+        self.owner_edit.setPlaceholderText(
+            i18n.t('catalog.owner_placeholder'))
+        form.addRow(i18n.t('catalog.owner'), self.owner_edit)
 
         self.domain_combo = QComboBox()
         self.domain_combo.setEditable(True)
         self.domain_combo.addItems([
-            '未分类', '用户中心', '交易中心', '商品中心',
-            '财务中心', '风控中心', '数据仓库', '系统配置',
+            i18n.t('catalog.domain.unclassified'),
+            i18n.t('catalog.domain.user'),
+            i18n.t('catalog.domain.trade'),
+            i18n.t('catalog.domain.product'),
+            i18n.t('catalog.domain.finance'),
+            i18n.t('catalog.domain.risk'),
+            i18n.t('catalog.domain.warehouse'),
+            i18n.t('catalog.domain.system'),
         ])
         self.domain_combo.setCurrentText(self.meta.domain)
-        form.addRow("业务域:", self.domain_combo)
+        form.addRow(i18n.t('catalog.domain'), self.domain_combo)
 
         self.sens_combo = QComboBox()
         for key, info in SENSITIVITY_LEVELS.items():
@@ -56,19 +67,22 @@ class TableMetaEditorDialog(QDialog):
         idx = list(SENSITIVITY_LEVELS.keys()).index(
             self.meta.sensitivity)
         self.sens_combo.setCurrentIndex(idx)
-        form.addRow("敏感度:", self.sens_combo)
+        form.addRow(i18n.t('catalog.sensitivity'), self.sens_combo)
 
         self.tags_edit = QLineEdit(', '.join(self.meta.tags))
-        self.tags_edit.setPlaceholderText("逗号分隔，如: 核心, 高频, 报表")
-        form.addRow("标签:", self.tags_edit)
+        self.tags_edit.setPlaceholderText(
+            i18n.t('catalog.tags_placeholder'))
+        form.addRow(i18n.t('catalog.tags'), self.tags_edit)
 
         layout.addLayout(form)
         layout.addStretch()
 
         buttons = QDialogButtonBox(
             QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        buttons.button(QDialogButtonBox.Ok).setText("保存")
-        buttons.button(QDialogButtonBox.Cancel).setText("取消")
+        buttons.button(QDialogButtonBox.Ok).setText(
+            i18n.t('catalog.save'))
+        buttons.button(QDialogButtonBox.Cancel).setText(
+            i18n.t('catalog.cancel'))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -78,7 +92,8 @@ class TableMetaEditorDialog(QDialog):
             'business_name': self.name_edit.text().strip(),
             'comment': self.desc_edit.toPlainText().strip(),
             'owner': self.owner_edit.text().strip(),
-            'domain': self.domain_combo.currentText().strip() or '未分类',
+            'domain': self.domain_combo.currentText().strip()
+            or i18n.t('catalog.domain.unclassified'),
             'sensitivity': self.sens_combo.currentData(),
             'tags': [t.strip() for t in self.tags_edit.text().split(',')
                      if t.strip()],
@@ -105,13 +120,13 @@ class CatalogPanel(QWidget):
 
         self.search_edit = QLineEdit()
         self.search_edit.setPlaceholderText(
-            "搜索表名、列名、描述、标签...")
+            i18n.t('catalog.search_placeholder'))
         self.search_edit.textChanged.connect(self._on_search)
         search_row.addWidget(self.search_edit, 1)
 
         self.refresh_btn = QPushButton("🔄")
         self.refresh_btn.setMaximumWidth(32)
-        self.refresh_btn.setToolTip("重新扫描元数据")
+        self.refresh_btn.setToolTip(i18n.t('catalog.rescan_tip'))
         self.refresh_btn.clicked.connect(self.rescan)
         search_row.addWidget(self.refresh_btn)
         layout.addLayout(search_row)
@@ -119,23 +134,23 @@ class CatalogPanel(QWidget):
         # 过滤栏
         filter_row = QHBoxLayout()
 
-        filter_row.addWidget(QLabel("敏感度:"))
+        filter_row.addWidget(QLabel(i18n.t('catalog.sensitivity')))
         self.sens_combo = QComboBox()
-        self.sens_combo.addItem('全部', '')
+        self.sens_combo.addItem(i18n.t('catalog.all'), '')
         for key, info in SENSITIVITY_LEVELS.items():
             self.sens_combo.addItem(info['label'], key)
         self.sens_combo.currentIndexChanged.connect(self._on_search)
         filter_row.addWidget(self.sens_combo)
 
-        filter_row.addWidget(QLabel("业务域:"))
+        filter_row.addWidget(QLabel(i18n.t('catalog.domain')))
         self.domain_combo = QComboBox()
-        self.domain_combo.addItem('全部', '')
+        self.domain_combo.addItem(i18n.t('catalog.all'), '')
         self.domain_combo.currentIndexChanged.connect(self._on_search)
         filter_row.addWidget(self.domain_combo)
 
-        filter_row.addWidget(QLabel("标签:"))
+        filter_row.addWidget(QLabel(i18n.t('catalog.tags')))
         self.tag_combo = QComboBox()
-        self.tag_combo.addItem('全部', '')
+        self.tag_combo.addItem(i18n.t('catalog.all'), '')
         self.tag_combo.currentIndexChanged.connect(self._on_search)
         filter_row.addWidget(self.tag_combo)
         filter_row.addStretch()
@@ -169,15 +184,21 @@ class CatalogPanel(QWidget):
         self.overview.setReadOnly(True)
         self.overview.setFont(QFont("Microsoft YaHei", 10))
         ol.addWidget(self.overview)
-        self.detail_tabs.addTab(overview_w, "概览")
+        self.detail_tabs.addTab(overview_w, i18n.t('catalog.overview'))
 
         # 列信息
         cols_w = QWidget()
         cl = QVBoxLayout(cols_w)
         self.cols_table = QTableWidget()
         self.cols_table.setColumnCount(6)
-        self.cols_table.setHorizontalHeaderLabels(
-            ['列名', '类型', '业务名', '敏感度', '标签', '描述'])
+        self.cols_table.setHorizontalHeaderLabels([
+            i18n.t('catalog.col_name'),
+            i18n.t('catalog.col_type'),
+            i18n.t('catalog.col_business'),
+            i18n.t('catalog.col_sensitivity'),
+            i18n.t('catalog.col_tags'),
+            i18n.t('catalog.col_desc'),
+        ])
         self.cols_table.horizontalHeader().setStretchLastSection(True)
         self.cols_table.setColumnWidth(0, 120)
         self.cols_table.setColumnWidth(1, 100)
@@ -185,7 +206,7 @@ class CatalogPanel(QWidget):
         self.cols_table.setColumnWidth(3, 80)
         self.cols_table.setColumnWidth(4, 120)
         cl.addWidget(self.cols_table)
-        self.detail_tabs.addTab(cols_w, "列信息")
+        self.detail_tabs.addTab(cols_w, i18n.t('catalog.columns_tab'))
 
         # Top 查询
         queries_w = QWidget()
@@ -193,22 +214,22 @@ class CatalogPanel(QWidget):
         self.queries_list = QListWidget()
         self.queries_list.setFont(QFont("Consolas", 9))
         ql.addWidget(self.queries_list)
-        self.detail_tabs.addTab(queries_w, "常用查询")
+        self.detail_tabs.addTab(queries_w, i18n.t('catalog.queries_tab'))
 
         rl.addWidget(self.detail_tabs)
 
         # 操作
         btn_row = QHBoxLayout()
 
-        edit_btn = QPushButton("✏ 编辑元数据")
+        edit_btn = QPushButton(f"✏ {i18n.t('catalog.edit_btn')}")
         edit_btn.clicked.connect(self._edit_meta)
         btn_row.addWidget(edit_btn)
 
-        jump_btn = QPushButton("↗ 跳转到表")
+        jump_btn = QPushButton(f"↗ {i18n.t('catalog.jump_btn')}")
         jump_btn.clicked.connect(self._jump_to_table)
         btn_row.addWidget(jump_btn)
 
-        impact_btn = QPushButton("📊 影响分析")
+        impact_btn = QPushButton(f"📊 {i18n.t('catalog.impact_btn')}")
         impact_btn.clicked.connect(self._show_impact)
         btn_row.addWidget(impact_btn)
         btn_row.addStretch()
@@ -232,7 +253,7 @@ class CatalogPanel(QWidget):
         current_domain = self.domain_combo.currentText()
         self.domain_combo.blockSignals(True)
         self.domain_combo.clear()
-        self.domain_combo.addItem('全部', '')
+        self.domain_combo.addItem(i18n.t('catalog.all'), '')
         for d in self.catalog.list_domains():
             self.domain_combo.addItem(d, d)
         idx = self.domain_combo.findText(current_domain)
@@ -244,7 +265,7 @@ class CatalogPanel(QWidget):
         current_tag = self.tag_combo.currentText()
         self.tag_combo.blockSignals(True)
         self.tag_combo.clear()
-        self.tag_combo.addItem('全部', '')
+        self.tag_combo.addItem(i18n.t('catalog.all'), '')
         for t in self.catalog.list_tags():
             self.tag_combo.addItem(t, t)
         idx = self.tag_combo.findText(current_tag)
@@ -278,8 +299,9 @@ class CatalogPanel(QWidget):
             item = QListWidgetItem(text)
             item.setData(Qt.UserRole, r['key'])
             item.setToolTip(
-                f"域: {t.domain} | 行数: {t.row_count:,} | "
-                f"查询: {t.query_count} 次\n{t.comment[:200]}")
+                i18n.t('catalog.summary').format(
+                    domain=t.domain, rows=f'{t.row_count:,}',
+                    queries=t.query_count, comment=t.comment[:200]))
 
             # 颜色
             if t.sensitivity == 'pii':

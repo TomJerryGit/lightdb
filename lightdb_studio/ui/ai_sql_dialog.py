@@ -19,6 +19,7 @@ from ..core.ai_sql_assistant import (
 )
 from . import ai_examples
 from .theme import theme_color
+from ..utils.i18n import i18n
 
 
 class AISQLDialog(QDialog):
@@ -31,7 +32,7 @@ class AISQLDialog(QDialog):
         self.schema_provider = schema_provider or (lambda: ([], {}))
         self.last_result = None
         self.last_error = ''
-        self.setWindowTitle('AI SQL 助手（建表 / 存储过程 / 示例库）')
+        self.setWindowTitle(i18n.t('ai_sql.title'))
         self.resize(980, 760)
         self._build_ui()
         self._refresh_context()
@@ -42,30 +43,29 @@ class AISQLDialog(QDialog):
         layout = QVBoxLayout(self)
         form = QFormLayout()
         self.kind_combo = QComboBox()
-        self.kind_combo.addItem('创建表（CREATE TABLE）', 'table')
-        self.kind_combo.addItem('创建存储过程（CREATE PROCEDURE）',
+        self.kind_combo.addItem(i18n.t('ai_sql.kind_table'), 'table')
+        self.kind_combo.addItem(i18n.t('ai_sql.kind_procedure'),
                                 'procedure')
-        self.kind_combo.setAccessibleName('生成类型')
+        self.kind_combo.setAccessibleName(i18n.t('ai_sql.generate_type'))
         self.kind_combo.currentIndexChanged.connect(self._on_kind_changed)
-        form.addRow('生成类型:', self.kind_combo)
+        form.addRow(i18n.t('ai_sql.generate_type_label'), self.kind_combo)
         self.context_label = QLabel('')
         self.context_label.setWordWrap(True)
         self.context_label.setStyleSheet(
             'color: %s;' % theme_color('fg_dim'))
-        form.addRow('当前库上下文:', self.context_label)
+        form.addRow(i18n.t('ai_sql.context'), self.context_label)
         layout.addLayout(form)
 
         self.description = QPlainTextEdit()
         self.description.setPlaceholderText(
-            '用自然语言描述，例如：创建用户表，id 主键自增，name 非空，'
-            'email 唯一，created 时间')
+            i18n.t('ai_sql.prompt_placeholder'))
         self.description.setMaximumHeight(90)
-        layout.addWidget(QLabel('需求描述:'))
+        layout.addWidget(QLabel(i18n.t('ai_sql.prompt_label')))
         layout.addWidget(self.description)
 
         row = QHBoxLayout()
-        self.generate_btn = QPushButton('🤖 生成 SQL')
-        self.generate_btn.setAccessibleName('生成 SQL')
+        self.generate_btn = QPushButton(f"🤖 {i18n.t('ai_sql.generate')}")
+        self.generate_btn.setAccessibleName(i18n.t('ai_sql.generate'))
         self.generate_btn.clicked.connect(self.generate)
         row.addWidget(self.generate_btn)
         self.example_combo = QComboBox()
@@ -73,9 +73,9 @@ class AISQLDialog(QDialog):
             self.example_combo.addItem(
                 f'[{ai_examples.CATEGORY_LABELS[example["category"]]}] '
                 f'{example["title"]}', example['id'])
-        self.example_combo.setAccessibleName('离线示例库')
+        self.example_combo.setAccessibleName(i18n.t('ai_sql.examples'))
         row.addWidget(self.example_combo, 1)
-        self.example_btn = QPushButton('📚 插入示例')
+        self.example_btn = QPushButton(f"📚 {i18n.t('ai_sql.insert_example')}")
         self.example_btn.clicked.connect(self.load_selected_example)
         row.addWidget(self.example_btn)
         row.addStretch()
@@ -88,16 +88,14 @@ class AISQLDialog(QDialog):
         except Exception:
             configured = False
         if configured:
-            self.ai_hint.setText('AI 已配置：可生成 SQL（网络请求失败会显式提示）。')
+            self.ai_hint.setText(i18n.t('ai_sql.ai_ready'))
             self.ai_hint.setStyleSheet('color: #89d185;')
         else:
-            self.ai_hint.setText(
-                'AI 未配置：生成不可用（不伪造输出）；离线示例库仍可用。'
-                '请在 AI 对话面板/设置中配置 provider 与 api_key。')
+            self.ai_hint.setText(i18n.t('ai_sql.ai_missing'))
             self.ai_hint.setStyleSheet('color: #d7ba7d;')
         layout.addWidget(self.ai_hint)
 
-        layout.addWidget(QLabel('预览 / 示例 SQL:'))
+        layout.addWidget(QLabel(i18n.t('ai_sql.preview')))
         self.preview = QPlainTextEdit()
         self.preview.setReadOnly(True)
         self.preview.setFont(QFont('Consolas', 10))
@@ -119,18 +117,19 @@ class AISQLDialog(QDialog):
         layout.addWidget(self.procedure_hint)
 
         bottom = QHBoxLayout()
-        self.fill_btn = QPushButton('插入到编辑器')
-        self.fill_btn.setAccessibleName('插入到编辑器')
+        self.fill_btn = QPushButton(i18n.t('ai_sql.insert_editor'))
+        self.fill_btn.setAccessibleName(i18n.t('ai_sql.insert_editor'))
         self.fill_btn.setEnabled(False)
         self.fill_btn.clicked.connect(self.fill_editor)
         bottom.addWidget(self.fill_btn)
-        self.execute_btn = QPushButton('执行（需二次确认）')
-        self.execute_btn.setAccessibleName('执行 SQL（二次确认）')
+        self.execute_btn = QPushButton(i18n.t('ai_sql.execute'))
+        self.execute_btn.setAccessibleName(
+            i18n.t('ai_sql.execute_accessible'))
         self.execute_btn.setEnabled(False)
         self.execute_btn.clicked.connect(self.confirm_and_execute)
         bottom.addWidget(self.execute_btn)
         bottom.addStretch()
-        close = QPushButton('关闭')
+        close = QPushButton(i18n.t('ai_sql.close'))
         close.clicked.connect(self.accept)
         bottom.addWidget(close)
         layout.addLayout(bottom)
@@ -138,9 +137,7 @@ class AISQLDialog(QDialog):
     def _on_kind_changed(self, *_args):
         kind = self.current_kind()
         if kind == 'procedure':
-            self.procedure_hint.setText(
-                '存储过程按本引擎能力生成：支持 CREATE PROCEDURE / IN·OUT 参数 / '
-                'DECLARE / SET / IF / WHILE / 嵌套 CALL；CALL 不返回结果集。')
+            self.procedure_hint.setText(i18n.t('ai_sql.procedure_hint'))
         else:
             self.procedure_hint.setText('')
 
@@ -154,20 +151,24 @@ class AISQLDialog(QDialog):
             tables, columns = [], {}
         self.context_tables = list(tables or [])
         self.context_columns = dict(columns or {})
-        self.context_label.setText(
-            f"当前连接库：{len(self.context_tables)} 张表"
-            + (('；参考: ' + ', '.join(map(str, self.context_tables[:8])))
-               if self.context_tables else '（未获取到表结构，仍可生成）'))
+        text = i18n.t('ai_sql.context_tables').format(
+            n=len(self.context_tables))
+        if self.context_tables:
+            text += i18n.t('ai_sql.context_ref').format(
+                names=', '.join(map(str, self.context_tables[:8])))
+        else:
+            text += i18n.t('ai_sql.context_unavailable')
+        self.context_label.setText(text)
 
     # ---------- 生成 / 示例 ----------
 
     def generate(self):
         description = self.description.toPlainText().strip()
         if not description:
-            self._show_error('请输入需求描述')
+            self._show_error(i18n.t('ai_sql.prompt_required'))
             return None
         self.generate_btn.setEnabled(False)
-        self.status.setText('生成中…')
+        self.status.setText(i18n.t('ai_sql.generating'))
         try:
             if self.current_kind() == 'procedure':
                 result = self.assistant.generate_procedure(
@@ -178,13 +179,15 @@ class AISQLDialog(QDialog):
             self.show_result(result)
             return result
         except AISQLUnavailableError as exc:
-            self._show_error(f'AI 不可用：{exc}')
+            self._show_error(i18n.t('ai_sql.unavailable').format(error=exc))
         except AISQLGenerationError as exc:
-            self._show_error(f'AI 生成失败：{exc}')
+            self._show_error(
+                i18n.t('ai_sql.generate_failed').format(error=exc))
         except AISQLParseError as exc:
-            self._show_error(f'AI 响应无法解析为 SQL：{exc}')
+            self._show_error(
+                i18n.t('ai_sql.parse_failed').format(error=exc))
         except Exception as exc:                      # noqa: BLE001
-            self._show_error(f'生成失败：{exc}')
+            self._show_error(i18n.t('ai_sql.failed').format(error=exc))
         finally:
             self.generate_btn.setEnabled(True)
         return None
@@ -193,16 +196,17 @@ class AISQLDialog(QDialog):
         example_id = self.example_combo.currentData()
         example = ai_examples.get_example(example_id)
         if example is None:
-            self._show_error('示例不存在')
+            self._show_error(i18n.t('ai_sql.example_missing'))
             return None
         self.last_result = None
         self.last_error = ''
         self.preview.setPlainText(example['sql'])
-        self.explanation.setText(
-            f"示例：{example['description']}\n注意：{example['warning']}")
+        self.explanation.setText(i18n.t('ai_sql.example_detail').format(
+            description=example['description'],
+            warning=example['warning']))
         validation = validate_sql(example['sql'])
         self._update_execute_state(validation)
-        self.status.setText('离线示例已载入（可插入编辑器或执行）。')
+        self.status.setText(i18n.t('ai_sql.offline_loaded'))
         self.status.setStyleSheet('color: #89d185;')
         return example
 
@@ -214,22 +218,23 @@ class AISQLDialog(QDialog):
         self.procedure_hint.setText('')
         if result.capability:
             notes = result.capability.get('notes') or []
-            self.procedure_hint.setText('引擎能力提示：\n'
-                                        + '\n'.join('• ' + n for n in notes))
+            self.procedure_hint.setText(
+                i18n.t('ai_sql.engine_notes').format(
+                    notes='\n'.join('• ' + n for n in notes)))
         self._update_execute_state({
             'ok': result.valid, 'error': result.error})
         if not result.valid:
-            self.status.setText('生成 SQL 未通过引擎 parser 校验（禁止执行）：'
-                                + result.error)
+            self.status.setText(i18n.t('ai_sql.parser_invalid').format(
+                error=result.error))
             self.status.setStyleSheet('color: #f48771;')
             return
         if result.engine_issues:
             self.status.setText(
-                'SQL 语法通过，但引擎不兼容（禁止执行）：'
-                + '；'.join(result.engine_issues))
+                i18n.t('ai_sql.engine_incompatible').format(
+                    issues='; '.join(result.engine_issues)))
             self.status.setStyleSheet('color: #f48771;')
             return
-        self.status.setText('生成 SQL 语法校验通过；请预览后决定插入/执行。')
+        self.status.setText(i18n.t('ai_sql.syntax_ok'))
         self.status.setStyleSheet('color: #89d185;')
 
     def _update_execute_state(self, validation):
@@ -257,7 +262,7 @@ class AISQLDialog(QDialog):
         if not sql:
             return False
         self.insert_requested.emit(sql)
-        self.status.setText('已发送到编辑器（未执行）。')
+        self.status.setText(i18n.t('ai_sql.sent_editor'))
         self.status.setStyleSheet('color: #89d185;')
         return True
 
@@ -267,22 +272,23 @@ class AISQLDialog(QDialog):
             return False
         validation = validate_sql(sql)
         if not validation['ok']:
-            self._show_error('语法校验失败，禁止执行：' + validation['error'])
+            self._show_error(i18n.t('ai_sql.syntax_failed').format(
+                error=validation['error']))
             return False
         if self.last_result is not None and not self.last_result.engine_compatible:
-            self._show_error('引擎不兼容，禁止执行：'
-                             + '；'.join(self.last_result.engine_issues))
+            self._show_error(
+                i18n.t('ai_sql.engine_incompatible_exec').format(
+                    issues='; '.join(self.last_result.engine_issues)))
             return False
         ret = QMessageBox.question(
-            self, '确认执行 DDL',
-            '即将执行生成的 SQL（可能修改数据库结构）。\n'
-            '请确认已预览/备份。是否继续？\n\n' + sql[:800],
+            self, i18n.t('ai_sql.confirm_title'),
+            i18n.t('ai_sql.confirm_body').format(sql=sql[:800]),
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         if ret != QMessageBox.Yes:
-            self.status.setText('用户取消执行（SQL 未执行）。')
+            self.status.setText(i18n.t('ai_sql.cancelled'))
             self.status.setStyleSheet('color: #d7ba7d;')
             return False
         self.execute_requested.emit(sql)
-        self.status.setText('已发送执行请求（由主窗口执行）。')
+        self.status.setText(i18n.t('ai_sql.sent_execute'))
         self.status.setStyleSheet('color: #89d185;')
         return True

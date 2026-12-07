@@ -12,6 +12,7 @@ from PySide6.QtGui import QColor, QFont
 
 from ..core.quality_v2 import (
     QualityEngineV2, PatternRule, BUILTIN_PATTERNS)
+from ..utils.i18n import i18n
 
 
 from .theme import theme_color
@@ -21,7 +22,7 @@ class RuleEditorDialog(QDialog):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("新建规则")
+        self.setWindowTitle(i18n.t('quality.new_rule_title'))
         self.resize(500, 360)
         self._build_ui()
 
@@ -30,30 +31,30 @@ class RuleEditorDialog(QDialog):
         form = QFormLayout()
 
         self.name_edit = QLineEdit()
-        form.addRow("规则名:", self.name_edit)
+        form.addRow(i18n.t('quality.rule_name'), self.name_edit)
 
         self.col_edit = QLineEdit()
-        self.col_edit.setPlaceholderText("如: *email* 或 phone")
-        form.addRow("列匹配:", self.col_edit)
+        self.col_edit.setPlaceholderText(i18n.t('quality.match_placeholder'))
+        form.addRow(i18n.t('quality.match'), self.col_edit)
 
         self.template_combo = QComboBox()
-        self.template_combo.addItem('(自定义)', None)
+        self.template_combo.addItem(i18n.t('quality.custom'), None)
         for p in BUILTIN_PATTERNS:
             self.template_combo.addItem(
                 f"{p['desc']}", p)
         self.template_combo.currentIndexChanged.connect(
             self._on_template_change)
-        form.addRow("模板:", self.template_combo)
+        form.addRow(i18n.t('quality.template'), self.template_combo)
 
         self.regex_edit = QLineEdit()
-        self.regex_edit.setPlaceholderText("正则表达式")
+        self.regex_edit.setPlaceholderText(i18n.t('quality.regex_placeholder'))
         self.regex_edit.setFont(QFont("Consolas", 10))
-        form.addRow("正则:", self.regex_edit)
+        form.addRow(i18n.t('quality.regex'), self.regex_edit)
 
         self.sev_combo = QComboBox()
         self.sev_combo.addItems(['error', 'warning', 'info'])
         self.sev_combo.setCurrentText('warning')
-        form.addRow("严重度:", self.sev_combo)
+        form.addRow(i18n.t('quality.severity'), self.sev_combo)
 
         layout.addLayout(form)
         layout.addStretch()
@@ -89,7 +90,7 @@ class QualityV2Dialog(QDialog):
         self.conn_getter = conn_getter
         self.engine = QualityEngineV2()
         self.summary = None
-        self.setWindowTitle("数据质量 2.0")
+        self.setWindowTitle(i18n.t('quality.title'))
         self.resize(1020, 720)
         self._build_ui()
 
@@ -98,31 +99,32 @@ class QualityV2Dialog(QDialog):
 
         # 顶部
         top = QHBoxLayout()
-        top.addWidget(QLabel("范围:"))
+        top.addWidget(QLabel(i18n.t('quality.scope')))
         self.scope_combo = QComboBox()
-        self.scope_combo.addItems(['整库', '当前表'])
+        self.scope_combo.addItems([
+            i18n.t('quality.whole_db'), i18n.t('quality.current_table')])
         top.addWidget(self.scope_combo)
 
-        run_btn = QPushButton("🔍 开始检查")
+        run_btn = QPushButton(f"🔍 {i18n.t('quality.start')}")
         run_btn.clicked.connect(self._run)
         top.addWidget(run_btn)
 
-        rules_btn = QPushButton("⚙ 规则")
+        rules_btn = QPushButton(f"⚙ {i18n.t('quality.rules')}")
         rules_btn.clicked.connect(self._edit_rules)
         top.addWidget(rules_btn)
 
-        dist_btn = QPushButton("📊 分布分析")
+        dist_btn = QPushButton(f"📊 {i18n.t('quality.distribution')}")
         dist_btn.clicked.connect(self._distribution)
         top.addWidget(dist_btn)
 
-        export_btn = QPushButton("📤 导出报告")
+        export_btn = QPushButton(f"📤 {i18n.t('quality.export')}")
         export_btn.clicked.connect(self._export)
         top.addWidget(export_btn)
         top.addStretch()
         layout.addLayout(top)
 
         # 统计
-        self.stats_label = QLabel("尚未检查")
+        self.stats_label = QLabel(i18n.t('quality.not_checked'))
         self.stats_label.setStyleSheet(
             "background: %s; color: #dcdcaa; padding: 8px; "
             "font-family: Consolas;" % theme_color('panel'))
@@ -136,12 +138,14 @@ class QualityV2Dialog(QDialog):
         tl = QVBoxLayout(tree_w)
         tl.setContentsMargins(0, 0, 0, 0)
         self.tree = QTreeWidget()
-        self.tree.setHeaderLabels(['对象', '级别', '问题', '建议'])
+        self.tree.setHeaderLabels([
+            i18n.t('quality.col_table'), i18n.t('quality.col_level'),
+            i18n.t('quality.col_issue'), i18n.t('quality.col_suggestion')])
         self.tree.setColumnWidth(0, 240)
         self.tree.setColumnWidth(1, 80)
         self.tree.setColumnWidth(2, 320)
         tl.addWidget(self.tree)
-        self.tabs.addTab(tree_w, "分类")
+        self.tabs.addTab(tree_w, i18n.t('quality.categories'))
 
         # 表格
         table_w = QWidget()
@@ -149,8 +153,14 @@ class QualityV2Dialog(QDialog):
         tbl.setContentsMargins(0, 0, 0, 0)
         self.table = QTableWidget()
         self.table.setColumnCount(6)
-        self.table.setHorizontalHeaderLabels(
-            ['级别', '分类', '表', '列', '问题', '建议'])
+        self.table.setHorizontalHeaderLabels([
+            i18n.t('quality.col_level'),
+            i18n.t('quality.col_category'),
+            i18n.t('quality.col_table'),
+            i18n.t('quality.col_column'),
+            i18n.t('quality.col_issue'),
+            i18n.t('quality.col_suggestion'),
+        ])
         self.table.setColumnWidth(0, 70)
         self.table.setColumnWidth(1, 100)
         self.table.setColumnWidth(2, 140)
@@ -158,7 +168,7 @@ class QualityV2Dialog(QDialog):
         self.table.setColumnWidth(4, 280)
         self.table.horizontalHeader().setStretchLastSection(True)
         tbl.addWidget(self.table)
-        self.tabs.addTab(table_w, "列表")
+        self.tabs.addTab(table_w, i18n.t('quality.list'))
 
         # 报告
         report_w = QWidget()
@@ -168,7 +178,7 @@ class QualityV2Dialog(QDialog):
         self.report_view.setReadOnly(True)
         self.report_view.setFont(QFont("Consolas", 9))
         rl.addWidget(self.report_view)
-        self.tabs.addTab(report_w, "报告")
+        self.tabs.addTab(report_w, i18n.t('quality.report'))
 
         # 分布
         dist_w = QWidget()
@@ -177,11 +187,11 @@ class QualityV2Dialog(QDialog):
         self.dist_view.setReadOnly(True)
         self.dist_view.setFont(QFont("Consolas", 9))
         dl.addWidget(self.dist_view)
-        self.tabs.addTab(dist_w, "分布")
+        self.tabs.addTab(dist_w, i18n.t('quality.distribution_tab'))
 
         layout.addWidget(self.tabs)
 
-        close_btn = QPushButton("关闭")
+        close_btn = QPushButton(i18n.t('quality.close'))
         close_btn.clicked.connect(self.accept)
         layout.addWidget(close_btn, alignment=Qt.AlignRight)
 
@@ -226,7 +236,8 @@ class QualityV2Dialog(QDialog):
             else:
                 def cb(i, total, tname):
                     progress.setValue(int(i / total * 100))
-                    progress.setLabelText(f"检查: {tname}")
+                    progress.setLabelText(
+                        i18n.t('quality.checking').format(table=tname))
                 self.summary = self.engine.check_database(cb)
 
             progress.close()
@@ -238,11 +249,10 @@ class QualityV2Dialog(QDialog):
     def _display(self):
         s = self.summary
         self.stats_label.setText(
-            f"表数 {s['total_tables']} | "
-            f"问题 {s['total_issues']} | "
-            f"🔴 {s['errors']} | "
-            f"🟡 {s['warnings']} | "
-            f"🔵 {s['infos']}")
+            i18n.t('quality.stats_full').format(
+                tables=s['total_tables'], issues=s['total_issues'],
+                errors=s['errors'], warnings=s['warnings'],
+                infos=s['infos']))
 
         # 树
         by_cat = {}
@@ -369,7 +379,7 @@ class RuleManagerDialog(QDialog):
     def __init__(self, engine: QualityEngineV2, parent=None):
         super().__init__(parent)
         self.engine = engine
-        self.setWindowTitle("质量规则")
+        self.setWindowTitle(i18n.t('quality.rules_title'))
         self.resize(720, 520)
         self._build_ui()
         self._refresh()
@@ -378,15 +388,15 @@ class RuleManagerDialog(QDialog):
         layout = QVBoxLayout(self)
 
         top = QHBoxLayout()
-        add_btn = QPushButton("➕ 新建规则")
+        add_btn = QPushButton(f"➕ {i18n.t('quality.new_rule')}")
         add_btn.clicked.connect(self._add)
         top.addWidget(add_btn)
 
-        auto_btn = QPushButton("🤖 自动配置")
+        auto_btn = QPushButton(f"🤖 {i18n.t('quality.auto_config')}")
         auto_btn.clicked.connect(self._auto)
         top.addWidget(auto_btn)
 
-        del_btn = QPushButton("🗑 删除选中")
+        del_btn = QPushButton(f"🗑 {i18n.t('quality.delete_selected')}")
         del_btn.clicked.connect(self._delete)
         top.addWidget(del_btn)
         top.addStretch()
@@ -394,8 +404,13 @@ class RuleManagerDialog(QDialog):
 
         self.table = QTableWidget()
         self.table.setColumnCount(5)
-        self.table.setHorizontalHeaderLabels(
-            ['名称', '列匹配', '正则', '严重度', '启用'])
+        self.table.setHorizontalHeaderLabels([
+            i18n.t('quality.rule_col_name'),
+            i18n.t('quality.rule_col_match'),
+            i18n.t('quality.rule_col_regex'),
+            i18n.t('quality.rule_col_severity'),
+            i18n.t('quality.rule_col_enabled'),
+        ])
         self.table.setColumnWidth(0, 160)
         self.table.setColumnWidth(1, 140)
         self.table.setColumnWidth(2, 260)

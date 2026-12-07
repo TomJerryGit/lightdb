@@ -310,8 +310,8 @@ def test_main_window_ai_menu_and_example_insert(home, tmp_path, monkeypatch):
     try:
         from PySide6.QtGui import QAction
         texts = [a.text() for a in win.findChildren(QAction)]
-        assert '🪄 AI SQL 助手...' in texts
-        assert '📚 SQL 示例库' in texts
+        assert 'AI SQL 助手...' in texts
+        assert 'SQL 示例库' in texts
         assert hasattr(win, '_open_ai_sql_dialog')
         assert win._insert_sql_example('create_users') is True
         editor = win.tabs.widget(0).widget(0)

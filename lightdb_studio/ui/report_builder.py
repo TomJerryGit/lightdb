@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
+from ..utils.i18n import i18n
 
 from ..core.reports import (
     ReportTemplate, ReportEngine, ReportParameterError,
@@ -48,7 +49,8 @@ class ParamInputDialog(QDialog):
         if self.req['style'] == 'named':
             for name in self.req['names']:
                 edit = QLineEdit()
-                edit.setPlaceholderText(f':{name} 的值')
+                edit.setPlaceholderText(
+                    i18n.t('report.param_value').format(name=name))
                 if name in self.defaults:
                     edit.setText(str(self.defaults[name]))
                 self.edits[name] = edit
@@ -56,11 +58,13 @@ class ParamInputDialog(QDialog):
         elif self.req['style'] == 'qmark':
             for i in range(self.req['qmark_count']):
                 edit = QLineEdit()
-                edit.setPlaceholderText(f'第 {i + 1} 个 ? 参数')
+                edit.setPlaceholderText(
+                    i18n.t('report.param_qmark').format(n=i + 1))
                 self.edits[i] = edit
-                form.addRow(f'参数 {i + 1}:', edit)
+                form.addRow(
+                    i18n.t('report.param_row').format(n=i + 1), edit)
         else:
-            form.addRow(QLabel('该 SQL 没有参数'))
+            form.addRow(QLabel(i18n.t('report.no_params_label')))
         layout.addLayout(form)
         layout.addStretch()
         buttons = QDialogButtonBox(
@@ -114,7 +118,7 @@ class ReportBuilder(QDialog):
         self._last_params = None
         self._chart_config = {}
         self._params_defaults = {}
-        self.setWindowTitle('报表管理')
+        self.setWindowTitle(i18n.t('report.builder_title'))
         self.resize(1060, 760)
         self._build_ui()
         self._refresh_list()
@@ -132,22 +136,22 @@ class ReportBuilder(QDialog):
         left = QWidget()
         ll = QVBoxLayout(left)
         ll.setContentsMargins(0, 0, 0, 0)
-        ll.addWidget(QLabel('📋 报表模板:'))
+        ll.addWidget(QLabel(i18n.t('report.templates')))
         self.list_widget = QListWidget()
         self.list_widget.itemSelectionChanged.connect(self._on_select)
         ll.addWidget(self.list_widget)
         row = QHBoxLayout()
-        new_btn = QPushButton('➕ 新建')
+        new_btn = QPushButton(f"➕ {i18n.t('report.new')}")
         new_btn.clicked.connect(self._new_template)
         row.addWidget(new_btn)
-        del_btn = QPushButton('🗑 删除')
+        del_btn = QPushButton(f"🗑 {i18n.t('report.delete')}")
         del_btn.clicked.connect(self._delete_template)
         row.addWidget(del_btn)
         ll.addLayout(row)
-        rename_btn = QPushButton('✏ 重命名')
+        rename_btn = QPushButton(f"✏ {i18n.t('report.rename')}")
         rename_btn.clicked.connect(self._rename_template)
         ll.addWidget(rename_btn)
-        copy_btn = QPushButton('📋 复制')
+        copy_btn = QPushButton(f"📋 {i18n.t('report.copy')}")
         copy_btn.clicked.connect(self._duplicate_template)
         ll.addWidget(copy_btn)
         splitter.addWidget(left)
@@ -158,15 +162,15 @@ class ReportBuilder(QDialog):
         rl.setContentsMargins(0, 0, 0, 0)
         form = QFormLayout()
         self.name_edit = QLineEdit()
-        form.addRow('报表名称:', self.name_edit)
+        form.addRow(i18n.t('report.name'), self.name_edit)
         self.desc_edit = QLineEdit()
-        form.addRow('描述:', self.desc_edit)
+        form.addRow(i18n.t('report.desc'), self.desc_edit)
         self.conn_edit = QLineEdit()
-        form.addRow('连接:', self.conn_edit)
+        form.addRow(i18n.t('report.conn'), self.conn_edit)
         self.db_edit = QLineEdit()
-        form.addRow('数据库:', self.db_edit)
+        form.addRow(i18n.t('report.db'), self.db_edit)
         rl.addLayout(form)
-        rl.addWidget(QLabel('SQL 查询（支持 :name 或 ? 参数占位符）:'))
+        rl.addWidget(QLabel(i18n.t('report.sql_label')))
         self.sql_edit = QTextEdit()
         self.sql_edit.setFont(QFont('Consolas', 10))
         self.sql_edit.setMinimumHeight(140)
@@ -177,16 +181,16 @@ class ReportBuilder(QDialog):
         rl.addWidget(self.param_label)
 
         btn_row = QHBoxLayout()
-        save_btn = QPushButton('💾 保存')
+        save_btn = QPushButton(f"💾 {i18n.t('report.save')}")
         save_btn.clicked.connect(self._save_current)
         btn_row.addWidget(save_btn)
-        preview_btn = QPushButton('👁 预览')
+        preview_btn = QPushButton(f"👁 {i18n.t('report.preview')}")
         preview_btn.clicked.connect(self._preview)
         btn_row.addWidget(preview_btn)
-        chart_btn = QPushButton('📈 图表配置...')
+        chart_btn = QPushButton(f"📈 {i18n.t('report.chart')}")
         chart_btn.clicked.connect(self._open_chart_config)
         btn_row.addWidget(chart_btn)
-        btn_row.addWidget(QLabel('预览行数:'))
+        btn_row.addWidget(QLabel(i18n.t('report.rows_label')))
         self.limit_combo = QComboBox()
         for n in PREVIEW_LIMITS:
             self.limit_combo.addItem(str(n), n)
@@ -196,14 +200,14 @@ class ReportBuilder(QDialog):
         btn_row.addStretch()
         rl.addLayout(btn_row)
 
-        self.chart_label = QLabel('图表: 未配置')
+        self.chart_label = QLabel(i18n.t('report.chart_unconfigured'))
         self.chart_label.setStyleSheet('color: #969696;')
         rl.addWidget(self.chart_label)
 
         # 预览表格（内嵌）
-        preview_group = QGroupBox('预览结果')
+        preview_group = QGroupBox(i18n.t('report.preview_group'))
         pg = QVBoxLayout(preview_group)
-        self.preview_info = QLabel('尚未预览')
+        self.preview_info = QLabel(i18n.t('report.not_previewed'))
         pg.addWidget(self.preview_info)
         self.preview_table = QTableWidget()
         self.preview_table.setAlternatingRowColors(True)
@@ -211,28 +215,28 @@ class ReportBuilder(QDialog):
         rl.addWidget(preview_group, 1)
 
         # 导出区
-        exp_group = QGroupBox('导出')
+        exp_group = QGroupBox(i18n.t('report.export_group'))
         eg = QHBoxLayout(exp_group)
-        eg.addWidget(QLabel('格式:'))
+        eg.addWidget(QLabel(i18n.t('report.format')))
         self.format_combo = QComboBox()
         self.format_combo.addItems(['CSV', 'Excel', 'HTML'])
         eg.addWidget(self.format_combo)
-        exp_btn = QPushButton('📤 立即导出')
+        exp_btn = QPushButton(f"📤 {i18n.t('report.export_now')}")
         exp_btn.clicked.connect(self._export)
         eg.addWidget(exp_btn)
         eg.addStretch()
         rl.addWidget(exp_group)
 
         # 历史输出
-        hist_group = QGroupBox('历史输出')
+        hist_group = QGroupBox(i18n.t('report.history_group'))
         hg = QVBoxLayout(hist_group)
         self.output_list = QListWidget()
         hg.addWidget(self.output_list)
         hg_row = QHBoxLayout()
-        refresh_out_btn = QPushButton('🔄 刷新')
+        refresh_out_btn = QPushButton(f"🔄 {i18n.t('report.refresh')}")
         refresh_out_btn.clicked.connect(self._refresh_outputs)
         hg_row.addWidget(refresh_out_btn)
-        open_btn = QPushButton('📂 打开目录')
+        open_btn = QPushButton(f"📂 {i18n.t('report.open_dir')}")
         open_btn.clicked.connect(self._open_output_dir)
         hg_row.addWidget(open_btn)
         hg_row.addStretch()
@@ -297,12 +301,13 @@ class ReportBuilder(QDialog):
     def _update_chart_label(self):
         if self._chart_config:
             self.chart_label.setText(
-                f"图表: {self._chart_config.get('type', 'bar')} | "
-                f"X={self._chart_config.get('x', '')} | "
-                f"Y={','.join(self._chart_config.get('y') or [])} | "
-                f"聚合={self._chart_config.get('agg', 'SUM')}")
+                i18n.t('report.chart_summary').format(
+                    type=self._chart_config.get('type', 'bar'),
+                    x=self._chart_config.get('x', ''),
+                    y=','.join(self._chart_config.get('y') or []),
+                    agg=self._chart_config.get('agg', 'SUM')))
         else:
-            self.chart_label.setText('图表: 未配置')
+            self.chart_label.setText(i18n.t('report.chart_unconfigured'))
 
     def _current_limit(self) -> int:
         try:
@@ -324,24 +329,26 @@ class ReportBuilder(QDialog):
         self._params_defaults = {}
         self.last_preview = None
         self.preview_table.clear()
-        self.preview_info.setText('尚未预览')
+        self.preview_info.setText(i18n.t('report.not_previewed'))
         self._update_param_hint()
 
     def _update_param_hint(self):
         sql = self.sql_edit.toPlainText()
         req = extract_sql_params(sql)
         if req['style'] == 'mixed':
-            self.param_label.setText('⚠ SQL 不能混用 :name 与 ? 占位符')
+            self.param_label.setText(i18n.t('report.mixed_params'))
             return
         if req['style'] == 'named':
-            self.param_label.setText(
-                '参数: ' + ', '.join(':' + n for n in req['names']))
+            self.param_label.setText(i18n.t('report.param_names').format(
+                names=', '.join(':' + n for n in req['names'])))
         elif req['style'] == 'qmark':
-            self.param_label.setText(f"参数: {req['qmark_count']} 个 ?")
+            self.param_label.setText(i18n.t('report.param_count').format(
+                n=req['qmark_count']))
         else:
-            self.param_label.setText('无参数')
+            self.param_label.setText(i18n.t('report.no_params'))
         self.param_label.setText(
-            self.param_label.text() + f' | 预览行数: {self._current_limit()}')
+            self.param_label.text() + i18n.t('report.preview_suffix').format(
+                n=self._current_limit()))
 
     # ==================== 参数输入 ====================
 
