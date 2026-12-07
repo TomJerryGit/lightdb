@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
 )
 
 from .theme import theme_color
+from ..utils.i18n import i18n
 
 
 @dataclass
@@ -40,7 +41,7 @@ def _score(query, text):
 class CommandPalette(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle('命令面板')
+        self.setWindowTitle(i18n.t('palette.title'))
         self.setModal(True)
         self.resize(660, 460)
         self._commands = []
@@ -48,7 +49,7 @@ class CommandPalette(QDialog):
         layout.setContentsMargins(10, 10, 10, 10)
         layout.setSpacing(6)
         self.search = QLineEdit()
-        self.search.setPlaceholderText('输入命令、表名或分类…')
+        self.search.setPlaceholderText(i18n.t('palette.placeholder'))
         self.search.textChanged.connect(self._refresh)
         self.search.installEventFilter(self)
         layout.addWidget(self.search)
@@ -57,7 +58,7 @@ class CommandPalette(QDialog):
         self.list.itemDoubleClicked.connect(
             lambda _item: self._execute_current())
         layout.addWidget(self.list, 1)
-        self.hint = QLabel('↑/↓ 选择，Enter 执行，Esc 关闭')
+        self.hint = QLabel(i18n.t('palette.hint'))
         self.hint.setStyleSheet(
             'color: %s; font-size: 11px;' % theme_color('fg_dim'))
         layout.addWidget(self.hint)

@@ -284,7 +284,7 @@ class NavicatCategoryBar(QToolBar):
         self._overflow_btn.setMenu(menu)
         self._overflow_action = self.addWidget(self._overflow_btn)
         self._overflow_action.setVisible(False)
-        self.setAccessibleName('Navicat 分类')
+        self.setAccessibleName(i18n.t('toolbar.navicat_a11y'))
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -394,10 +394,10 @@ class RibbonCustomizeDialog(QDialog):
         super().__init__(parent)
         self.specs = list(specs or [])
         hidden = set(hidden or [])
-        self.setWindowTitle('自定义工具栏')
+        self.setWindowTitle(i18n.t('toolbar.customize_title'))
         self.resize(560, 520)
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel('勾选要显示的动作；分组顺序可调整。'))
+        layout.addWidget(QLabel(i18n.t('toolbar.customize_hint')))
 
         self.tree = QTreeWidget()
         self.tree.setHeaderLabels(['动作'])
@@ -421,7 +421,7 @@ class RibbonCustomizeDialog(QDialog):
         layout.addWidget(self.tree, 1)
 
         order_row = QHBoxLayout()
-        order_row.addWidget(QLabel('分组顺序:'))
+        order_row.addWidget(QLabel(i18n.t('toolbar.group_order')))
         self.order_list = QListWidget()
         for group in groups:
             self.order_list.addItem(group)
@@ -439,8 +439,10 @@ class RibbonCustomizeDialog(QDialog):
 
         buttons = QDialogButtonBox(
             QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        buttons.button(QDialogButtonBox.Ok).setText('确定')
-        buttons.button(QDialogButtonBox.Cancel).setText('取消')
+        buttons.button(QDialogButtonBox.Ok).setText(
+            i18n.t('toolbar.ok'))
+        buttons.button(QDialogButtonBox.Cancel).setText(
+            i18n.t('toolbar.cancel'))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -494,7 +496,7 @@ class RibbonBar(QToolBar):
         self._overflow_guard = False
         self._overflow_btn = QToolButton(self)
         self._overflow_btn.setText('»')
-        self._overflow_btn.setToolTip('更多操作')
+        self._overflow_btn.setToolTip(i18n.t('toolbar.more_tip'))
         self._overflow_btn.setPopupMode(QToolButton.InstantPopup)
         self._overflow_btn.setAutoRaise(True)
         overflow_menu = QMenu(self._overflow_btn)
@@ -535,8 +537,8 @@ class RibbonBar(QToolBar):
             if spec.needs_connection:
                 self._connection_dependent.append(act)
             self._compat_actions.append(act)
-        self.setWindowTitle('主功能区')
-        self.setAccessibleName('主功能区 / Ribbon toolbar')
+        self.setWindowTitle(i18n.t('toolbar.ribbon_title'))
+        self.setAccessibleName(i18n.t('toolbar.ribbon_a11y'))
         self._overflow_action = self.addWidget(self._overflow_btn)
         self._overflow_action.setVisible(False)
 

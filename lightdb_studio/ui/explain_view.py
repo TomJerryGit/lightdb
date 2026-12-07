@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
+from ..utils.i18n import i18n
 
 KEY_COLUMNS = ('table', 'type', 'possible_keys', 'key', 'rows', 'Extra')
 
@@ -77,14 +78,15 @@ class ExplainViewDialog(QDialog):
         self.conn = conn
         self.sql = str(sql or '')
         self.result = None
-        self.setWindowTitle('可视化 EXPLAIN')
+        self.setWindowTitle(i18n.t('explain.title'))
         self.resize(900, 560)
         self._build_ui()
         self.run_explain()
 
     def _build_ui(self):
         layout = QVBoxLayout(self)
-        self.sql_label = QLabel(self.sql.strip() or '（空 SQL）')
+        self.sql_label = QLabel(
+            self.sql.strip() or i18n.t('explain.empty_sql'))
         self.sql_label.setWordWrap(True)
         self.sql_label.setFont(QFont('Consolas', 9))
         layout.addWidget(self.sql_label)
@@ -98,14 +100,14 @@ class ExplainViewDialog(QDialog):
         self.summary.setReadOnly(True)
         self.summary.setMaximumHeight(140)
         self.summary.setFont(QFont('Consolas', 9))
-        layout.addWidget(QLabel('关键列摘要（基于真实 EXPLAIN 结果，不伪造成本）：'))
+        layout.addWidget(QLabel(i18n.t('explain.summary_label')))
         layout.addWidget(self.summary)
         row = QHBoxLayout()
-        self.copy_btn = QPushButton('复制摘要')
+        self.copy_btn = QPushButton(i18n.t('explain.copy'))
         self.copy_btn.clicked.connect(self._copy_summary)
         row.addWidget(self.copy_btn)
         row.addStretch()
-        close = QPushButton('关闭')
+        close = QPushButton(i18n.t('explain.close'))
         close.clicked.connect(self.accept)
         row.addWidget(close)
         layout.addLayout(row)
@@ -118,7 +120,8 @@ class ExplainViewDialog(QDialog):
     def render_result(self):
         result = self.result or {}
         if not result.get('ok'):
-            self.status.setText(result.get('error', 'EXPLAIN 失败'))
+            self.status.setText(
+                result.get('error', i18n.t('explain.failed')))
             self.status.setStyleSheet('color: #f48771;')
             self.table.clear()
             self.table.setRowCount(0)
@@ -148,12 +151,13 @@ class ExplainViewDialog(QDialog):
                 parts.append('⚠ ' + '；'.join(item['flags']))
             lines.append(' | '.join(parts))
         if summary.get('missing_columns'):
-            lines.append('缺少关键列（引擎未返回）: '
-                         + ', '.join(summary['missing_columns']) + '（不编造）')
+            lines.append(i18n.t('explain.missing').format(
+                cols=', '.join(summary['missing_columns'])))
         if not rows:
-            lines.append('EXPLAIN 返回 0 行（没有可展示的计划）')
+            lines.append(i18n.t('explain.no_rows'))
         self.summary.setPlainText('\n'.join(lines))
-        self.status.setText(f'EXPLAIN 返回 {len(rows)} 行 / {len(columns)} 列')
+        self.status.setText(i18n.t('explain.result').format(
+            rows=len(rows), cols=len(columns)))
         self.status.setStyleSheet('color: #89d185;')
 
     def _copy_summary(self):

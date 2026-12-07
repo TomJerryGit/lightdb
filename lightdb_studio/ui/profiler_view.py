@@ -8,6 +8,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QFont, QColor
 
 from ..core.sql_profiler import SQLProfiler
+from ..utils.i18n import i18n
 
 
 class ProfilerView(QWidget):
@@ -25,7 +26,7 @@ class ProfilerView(QWidget):
         # 顶部
         top = QHBoxLayout()
         top.addWidget(QLabel("SQL:"))
-        analyze_btn = QPushButton("🔍 分析当前 SQL")
+        analyze_btn = QPushButton(f"🔍 {i18n.t('profiler.analyze')}")
         analyze_btn.clicked.connect(self._analyze_current)
         top.addStretch()
         top.addWidget(analyze_btn)
@@ -34,11 +35,12 @@ class ProfilerView(QWidget):
         self.sql_edit = QTextEdit()
         self.sql_edit.setFont(QFont("Consolas", 10))
         self.sql_edit.setMaximumHeight(100)
-        self.sql_edit.setPlaceholderText("粘贴或输入 SQL 进行分析...")
+        self.sql_edit.setPlaceholderText(
+            i18n.t('profiler.placeholder'))
         layout.addWidget(self.sql_edit)
 
         # 评分区
-        score_group = QGroupBox("性能评分")
+        score_group = QGroupBox(i18n.t('profiler.score'))
         sl = QHBoxLayout(score_group)
 
         self.score_bar = QProgressBar()
@@ -62,7 +64,7 @@ class ProfilerView(QWidget):
         self.overview.setReadOnly(True)
         self.overview.setFont(QFont("Consolas", 10))
         ol.addWidget(self.overview)
-        self.tabs.addTab(overview_w, "概览")
+        self.tabs.addTab(overview_w, i18n.t('profiler.overview'))
 
         # 执行计划
         plan_w = QWidget()
@@ -71,7 +73,7 @@ class ProfilerView(QWidget):
         self.plan_view.setReadOnly(True)
         self.plan_view.setFont(QFont("Consolas", 9))
         pl.addWidget(self.plan_view)
-        self.tabs.addTab(plan_w, "执行计划")
+        self.tabs.addTab(plan_w, i18n.t('profiler.plan'))
 
         # 建议
         sugg_w = QWidget()
@@ -80,13 +82,13 @@ class ProfilerView(QWidget):
         self.suggestions.setReadOnly(True)
         self.suggestions.setFont(QFont("Microsoft YaHei", 10))
         sug.addWidget(self.suggestions)
-        self.tabs.addTab(sugg_w, "优化建议")
+        self.tabs.addTab(sugg_w, i18n.t('profiler.recs'))
 
         layout.addWidget(self.tabs, 1)
 
         # 底部
         bottom = QHBoxLayout()
-        copy_btn = QPushButton("📋 复制建议")
+        copy_btn = QPushButton(f"📋 {i18n.t('profiler.copy')}")
         copy_btn.clicked.connect(self._copy_suggestions)
         bottom.addWidget(copy_btn)
         bottom.addStretch()

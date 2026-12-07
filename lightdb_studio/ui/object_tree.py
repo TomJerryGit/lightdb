@@ -227,7 +227,7 @@ class ObjectTree(QWidget):
         new_btn.setText("＋")
         new_btn.setFixedWidth(26)
         new_btn.setAutoRaise(True)
-        new_btn.setToolTip('新建连接')
+        new_btn.setToolTip(i18n.t('tree.new_tip'))
         new_btn.clicked.connect(
             lambda: self.new_connection_requested.emit())
         bar_layout.addWidget(new_btn)
@@ -237,7 +237,7 @@ class ObjectTree(QWidget):
         refresh_btn.setIconSize(QSize(14, 14))
         refresh_btn.setFixedWidth(28)
         refresh_btn.setAutoRaise(True)
-        refresh_btn.setToolTip('刷新对象树')
+        refresh_btn.setToolTip(i18n.t('tree.refresh_tip'))
         refresh_btn.clicked.connect(self.refresh_all)
         bar_layout.addWidget(refresh_btn)
         self.refresh_status_label = QLabel('')
@@ -248,10 +248,7 @@ class ObjectTree(QWidget):
         layout.addWidget(bar)
 
         # 未连接空态（2026-12-03）：不插入树节点，避免影响 topLevelItemCount
-        self.empty_hint = QLabel(
-            "<div style='font-size:15px; font-weight:600;'>未连接</div>"
-            "<div style='margin-top:6px;'>点击「新建连接」或「编辑连接」"
-            "建立连接</div>")
+        self.empty_hint = QLabel(i18n.t('tree.empty_html'))
         self.empty_hint.setTextFormat(Qt.RichText)
         self.empty_hint.setAlignment(Qt.AlignCenter)
         self.empty_hint.setWordWrap(True)
@@ -1329,7 +1326,8 @@ class ObjectTree(QWidget):
                             self._load_db_children(db_item)
             except Exception as exc:                  # noqa: BLE001
                 if hasattr(self, 'refresh_status_label'):
-                    self.refresh_status_label.setText(f'过滤加载失败: {exc}')
+                    self.refresh_status_label.setText(
+                i18n.t('tree.filter_failed').format(error=exc))
                     self.refresh_status_label.setStyleSheet(
                         'color: #f48771;')
         self._filter_node(self.tree.invisibleRootItem())

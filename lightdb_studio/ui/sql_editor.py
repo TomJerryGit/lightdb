@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QLabel, QHBoxLayout, QMessageBox, QTextEdit, QCompleter, QLineEdit,
     QCheckBox, QGridLayout, QInputDialog,
 )
+from ..utils.i18n import i18n
 from .theme import theme_color
 from PySide6.QtCore import (
     Qt, Signal, QRect, QSize, QTimer, QStringListModel, QRegularExpression,
@@ -559,24 +560,27 @@ class SQLEditor(QPlainTextEdit):
         lay.setContentsMargins(6, 4, 6, 4)
         lay.setSpacing(4)
         self.find_edit = QLineEdit()
-        self.find_edit.setPlaceholderText('查找...')
-        self.find_edit.setAccessibleName('查找内容')
+        self.find_edit.setPlaceholderText(
+            i18n.t('sql_editor.find_placeholder'))
+        self.find_edit.setAccessibleName(i18n.t('sql_editor.find_a11y'))
         self.find_edit.returnPressed.connect(self.find_next)
         lay.addWidget(self.find_edit, 0, 0, 1, 3)
         self.replace_edit = QLineEdit()
-        self.replace_edit.setPlaceholderText('替换为...')
-        self.replace_edit.setAccessibleName('替换内容')
+        self.replace_edit.setPlaceholderText(
+            i18n.t('sql_editor.replace_placeholder'))
+        self.replace_edit.setAccessibleName(
+            i18n.t('sql_editor.replace_a11y'))
         lay.addWidget(self.replace_edit, 1, 0, 1, 3)
-        self.find_case = QCheckBox('区分大小写')
-        self.find_whole = QCheckBox('全词')
-        self.find_regex = QCheckBox('正则')
+        self.find_case = QCheckBox(i18n.t('sql_editor.case'))
+        self.find_whole = QCheckBox(i18n.t('sql_editor.whole'))
+        self.find_regex = QCheckBox(i18n.t('sql_editor.regex'))
         for i, cb in enumerate((self.find_case, self.find_whole,
                                 self.find_regex)):
             lay.addWidget(cb, 2, i)
-        self.find_prev_btn = QPushButton('上一个')
-        self.find_next_btn = QPushButton('下一个')
-        self.replace_btn = QPushButton('替换')
-        self.replace_all_btn = QPushButton('全部替换')
+        self.find_prev_btn = QPushButton(i18n.t('sql_editor.prev'))
+        self.find_next_btn = QPushButton(i18n.t('sql_editor.next'))
+        self.replace_btn = QPushButton(i18n.t('sql_editor.replace'))
+        self.replace_all_btn = QPushButton(i18n.t('sql_editor.replace_all'))
         self.find_close_btn = QPushButton('✕')
         for i, b in enumerate((self.find_prev_btn, self.find_next_btn,
                                self.replace_btn, self.replace_all_btn,

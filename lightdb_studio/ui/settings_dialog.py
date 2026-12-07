@@ -68,18 +68,18 @@ class SettingsDialog(FitToScreenMixin, QDialog):
         form = QFormLayout(w)
 
         self.theme_combo = self._a11y(QComboBox(), '主题 / Theme')
-        self.theme_combo.addItems(['深色 (Dark)', '浅色 (Light)',
-                                   'Navicat 风格 (Light)',
-                                   '高对比度 (High Contrast)'])
-        self.theme_combo.setToolTip(
-            'N1 主题：深色/浅色 Navicat 风格；切换立即预览，Apply 后持久化')
+        self.theme_combo.addItems([
+            i18n.t('settings.theme_dark'),
+            i18n.t('settings.theme_light'),
+            i18n.t('settings.theme_navicat'),
+            i18n.t('settings.theme_contrast')])
+        self.theme_combo.setToolTip(i18n.t('settings.theme_tip'))
         self.theme_combo.currentIndexChanged.connect(self._preview_theme)
         form.addRow(i18n.t('settings.theme'), self.theme_combo)
 
         self.lang_combo = self._a11y(QComboBox(), '语言 / Language')
-        self.lang_combo.addItems(['简体中文', 'English'])
-        self.lang_combo.setToolTip(
-            '切换界面语言（zh_CN / en_US），立即生效')
+        self.lang_combo.addItems([i18n.t('settings.lang_zh'), 'English'])
+        self.lang_combo.setToolTip(i18n.t('settings.lang_tip'))
         form.addRow(i18n.t('settings.language'), self.lang_combo)
 
         self.page_size_spin = self._a11y(QSpinBox(), '默认每页行数 / Page size')
@@ -104,7 +104,8 @@ class SettingsDialog(FitToScreenMixin, QDialog):
         self.high_dpi_note = QLabel(i18n.t('settings.high_dpi_note'))
         self.high_dpi_note.setWordWrap(True)
         self.high_dpi_note.setStyleSheet('color: #969696;')
-        self.high_dpi_note.setAccessibleName('High DPI 说明 / High DPI note')
+        self.high_dpi_note.setAccessibleName(
+            i18n.t('settings.highdpi_a11y'))
         form.addRow('', self.high_dpi_note)
 
         self.tabs.addTab(w, i18n.t('settings.tab.general'))
@@ -148,7 +149,8 @@ class SettingsDialog(FitToScreenMixin, QDialog):
 
         layout.addWidget(QLabel(i18n.t('settings.shortcuts_hint')))
         self.shortcut_table = QTableWidget()
-        self.shortcut_table.setAccessibleName('快捷键表 / Shortcut table')
+        self.shortcut_table.setAccessibleName(
+            i18n.t('settings.shortcut_a11y'))
         self.shortcut_table.setColumnCount(2)
         self.shortcut_table.setHorizontalHeaderLabels(
             [i18n.t('settings.shortcut_feature'), i18n.t('settings.shortcut_key')])

@@ -8,6 +8,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont
 
 from ..core.health_score import HealthScorer
+from ..utils.i18n import i18n
 
 
 class HealthDashboard(QDialog):
@@ -15,7 +16,7 @@ class HealthDashboard(QDialog):
         super().__init__(parent)
         self.conn_getter = conn_getter
         self.report = None
-        self.setWindowTitle("数据库健康度")
+        self.setWindowTitle(i18n.t('health.title'))
         self.resize(940, 680)
         self._build_ui()
 
@@ -24,18 +25,18 @@ class HealthDashboard(QDialog):
 
         # 顶部
         top = QHBoxLayout()
-        run_btn = QPushButton("🔍 开始体检")
+        run_btn = QPushButton(f"🔍 {i18n.t('health.start')}")
         run_btn.clicked.connect(self._run)
         top.addWidget(run_btn)
 
-        export_btn = QPushButton("📤 导出报告")
+        export_btn = QPushButton(f"📤 {i18n.t('health.export')}")
         export_btn.clicked.connect(self._export)
         top.addWidget(export_btn)
         top.addStretch()
         layout.addLayout(top)
 
         # 总分
-        score_group = QGroupBox("综合得分")
+        score_group = QGroupBox(i18n.t('health.overall'))
         sg = QHBoxLayout(score_group)
 
         self.total_score_bar = QProgressBar()
@@ -50,7 +51,7 @@ class HealthDashboard(QDialog):
         layout.addWidget(score_group)
 
         # 分类得分
-        cat_group = QGroupBox("分类得分")
+        cat_group = QGroupBox(i18n.t('health.category'))
         cg = QHBoxLayout(cat_group)
         self.cat_labels = {}
         for key in ('design', 'index', 'data', 'size'):
@@ -59,8 +60,10 @@ class HealthDashboard(QDialog):
             wl.setContentsMargins(8, 2, 8, 2)
             wl.setSpacing(0)
             title = {
-                'design': '表设计', 'index': '索引',
-                'data': '数据', 'size': '规模'
+                'design': i18n.t('health.cat_design'),
+                'index': i18n.t('health.cat_index'),
+                'data': i18n.t('health.cat_data'),
+                'size': i18n.t('health.cat_size'),
             }[key]
             lbl = QLabel(title)
             lbl.setStyleSheet("color: #969696; font-size: 11px;")
@@ -83,15 +86,19 @@ class HealthDashboard(QDialog):
         il = QVBoxLayout(issues_w)
         self.issue_table = QTableWidget()
         self.issue_table.setColumnCount(5)
-        self.issue_table.setHorizontalHeaderLabels(
-            ['严重度', '分类', '表', '问题', '建议'])
+        self.issue_table.setHorizontalHeaderLabels([
+            i18n.t('health.col_severity'),
+            i18n.t('health.col_category'),
+            i18n.t('health.col_table'),
+            i18n.t('health.col_issue'),
+            i18n.t('health.col_suggestion')])
         self.issue_table.setColumnWidth(0, 70)
         self.issue_table.setColumnWidth(1, 80)
         self.issue_table.setColumnWidth(2, 130)
         self.issue_table.setColumnWidth(3, 300)
         self.issue_table.horizontalHeader().setStretchLastSection(True)
         il.addWidget(self.issue_table)
-        self.tabs.addTab(issues_w, "问题列表")
+        self.tabs.addTab(issues_w, i18n.t('health.issues_tab'))
 
         # Markdown 报告
         report_w = QWidget()
@@ -100,11 +107,11 @@ class HealthDashboard(QDialog):
         self.report_view.setReadOnly(True)
         self.report_view.setFont(QFont("Consolas", 9))
         rl.addWidget(self.report_view)
-        self.tabs.addTab(report_w, "报告")
+        self.tabs.addTab(report_w, i18n.t('health.report_tab'))
 
         layout.addWidget(self.tabs)
 
-        close_btn = QPushButton("关闭")
+        close_btn = QPushButton(i18n.t('health.close'))
         close_btn.clicked.connect(self.accept)
         layout.addWidget(close_btn, alignment=Qt.AlignRight)
 

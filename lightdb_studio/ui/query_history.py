@@ -50,7 +50,7 @@ class QueryHistoryPanel(QWidget):
         layout.addLayout(row)
 
         self.list_widget = QListWidget()
-        self.list_widget.setToolTip('双击执行 SQL；右键可插入/收藏/复制')
+        self.list_widget.setToolTip(i18n.t('history.tooltip'))
         self.list_widget.itemDoubleClicked.connect(self._on_double_click)
         self.list_widget.setContextMenuPolicy(Qt.CustomContextMenu)
         self.list_widget.customContextMenuRequested.connect(self._show_menu)

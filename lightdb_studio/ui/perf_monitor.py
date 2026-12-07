@@ -9,6 +9,7 @@ from PySide6.QtGui import QColor, QPainter, QPen, QFont, QBrush
 from collections import deque
 
 from ..core.performance_monitor import PerformanceMonitor
+from ..utils.i18n import i18n
 
 
 class SparkLine(QWidget):
@@ -84,13 +85,15 @@ class PerfMonitorPanel(QWidget):
         layout.setContentsMargins(6, 6, 6, 6)
 
         # 顶部指标
-        stats_group = QGroupBox("实时指标")
+        stats_group = QGroupBox(i18n.t('perf.live'))
         sl = QHBoxLayout(stats_group)
 
         self.qps_label = self._make_stat("QPS", "0")
-        self.conn_label = self._make_stat("连接", "0")
-        self.threads_label = self._make_stat("运行线程", "0")
-        self.alerts_label = self._make_stat("告警", "0")
+        self.conn_label = self._make_stat(i18n.t('perf.conn'), "0")
+        self.threads_label = self._make_stat(
+            i18n.t('perf.threads'), "0")
+        self.alerts_label = self._make_stat(
+            i18n.t('perf.alerts'), "0")
 
         for w in [self.qps_label, self.conn_label,
                   self.threads_label, self.alerts_label]:
@@ -99,7 +102,7 @@ class PerfMonitorPanel(QWidget):
         layout.addWidget(stats_group)
 
         # 曲线
-        chart_group = QGroupBox("QPS 趋势")
+        chart_group = QGroupBox(i18n.t('perf.qps'))
         cl = QVBoxLayout(chart_group)
         self.qps_chart = SparkLine()
         cl.addWidget(self.qps_chart)
@@ -113,36 +116,36 @@ class PerfMonitorPanel(QWidget):
         al = QVBoxLayout(alert_w)
         self.alert_list = QListWidget()
         al.addWidget(self.alert_list)
-        clear_alerts_btn = QPushButton("清空告警")
+        clear_alerts_btn = QPushButton(i18n.t('perf.clear_alerts'))
         clear_alerts_btn.clicked.connect(self._clear_alerts)
         al.addWidget(clear_alerts_btn)
-        self.tabs.addTab(alert_w, "告警")
+        self.tabs.addTab(alert_w, i18n.t('perf.alerts_tab'))
 
         # 进程列表
         proc_w = QWidget()
         pl = QVBoxLayout(proc_w)
         proc_row = QHBoxLayout()
-        refresh_btn = QPushButton("🔄 刷新")
+        refresh_btn = QPushButton(f"🔄 {i18n.t('perf.refresh')}")
         refresh_btn.clicked.connect(self._refresh_processes)
         proc_row.addWidget(refresh_btn)
-        kill_btn = QPushButton("⚡ 终止选中")
+        kill_btn = QPushButton(f"⚡ {i18n.t('perf.kill')}")
         kill_btn.clicked.connect(self._kill_selected)
         proc_row.addWidget(kill_btn)
         proc_row.addStretch()
         pl.addLayout(proc_row)
         self.proc_table = QTableWidget()
         pl.addWidget(self.proc_table)
-        self.tabs.addTab(proc_w, "进程")
+        self.tabs.addTab(proc_w, i18n.t('perf.processes_tab'))
 
         # 表统计
         stat_w = QWidget()
         stl = QVBoxLayout(stat_w)
-        load_btn = QPushButton("🔄 加载表统计")
+        load_btn = QPushButton(f"🔄 {i18n.t('perf.load_stats')}")
         load_btn.clicked.connect(self._load_stats)
         stl.addWidget(load_btn)
         self.stats_table = QTableWidget()
         stl.addWidget(self.stats_table)
-        self.tabs.addTab(stat_w, "表统计")
+        self.tabs.addTab(stat_w, i18n.t('perf.stats_tab'))
 
         layout.addWidget(self.tabs)
 

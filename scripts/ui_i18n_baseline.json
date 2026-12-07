@@ -1,17 +1,5 @@
 {
   "version": 1,
-  "total": 79,
-  "files": {
-    "lightdb_studio/ui/command_palette.py": 3,
-    "lightdb_studio/ui/explain_view.py": 7,
-    "lightdb_studio/ui/health_dashboard.py": 13,
-    "lightdb_studio/ui/object_tree.py": 4,
-    "lightdb_studio/ui/perf_monitor.py": 9,
-    "lightdb_studio/ui/profiler_view.py": 7,
-    "lightdb_studio/ui/query_history.py": 1,
-    "lightdb_studio/ui/settings_dialog.py": 9,
-    "lightdb_studio/ui/shortcut_help.py": 6,
-    "lightdb_studio/ui/sql_editor.py": 11,
-    "lightdb_studio/ui/toolbar.py": 9
-  }
+  "total": 0,
+  "files": {}
 }
