@@ -320,6 +320,9 @@
 - **UI 中文 ratchet 门禁**：新增 `scripts/check_ui_i18n.py` 与基线
   `scripts/ui_i18n_baseline.json`，按文件统计用户可见中文控件字面量；
   CI 只允许减少、不允许新增，并加入 pytest 回归。
+- **英文界面回归**：新增 `tests/test_gui_english_visual_smoke.py`，对连接/
+  表设计器/设置/快照/AI SQL/工具箱/查询构建器/图表/审计 9 个关键对话框
+  做 offscreen 静态中文扫描；CI 同步接入。
 - **动态页面 i18n 收尾**：分类页内容/表头/提示在渲染后自动翻译；分组
   下拉刷新后不再回到“全部分组”；表列表表头/状态、设置快捷键功能名、
   刷新状态接入 i18n；修复连接对话框重复“颜色”行。

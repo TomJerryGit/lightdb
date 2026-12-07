@@ -175,7 +175,21 @@ _PATTERNS = (
      lambda m: f'Showing {m.group(1)}/{m.group(2)} rows'),
     (re.compile(r'^无匹配行（共 (\d+) 行）$'),
      lambda m: f'No matching rows (total {m.group(1)})'),
-    (re.compile(r'^(\d+) 行$'), lambda m: f'{m.group(1)} rows'),
+    (re.compile(r'^(\d+) 条记录$'),
+     lambda m: f'{m.group(1)} records'),
+    (re.compile(r'^定时: (启用|关闭) \| 到期: (是|否) \| 上次: (.+) '
+                r'\| 间隔: (\d+) 分钟 \| 保留: (\d+) / (\d+) 天$'),
+     lambda m: (
+         f"Schedule: {'enabled' if m.group(1) == '启用' else 'disabled'}"
+         f" | Due: {'yes' if m.group(2) == '是' else 'no'}"
+         f" | Last: {'never' if m.group(3) == '从未' else m.group(3)}"
+         f' | Every {m.group(4)} min'
+         f' | Keep {m.group(5)} / {m.group(6)} days')),
+    (re.compile(r'^X=(.+) \| Y=(.+) \| 聚合=(.+) '
+                r'\| (\d+) 个分类 / (\d+) 个数据点$'),
+     lambda m: (f'X={m.group(1)} | Y={m.group(2)} | '
+                f'Aggregation={m.group(3)} | '
+                f'{m.group(4)} categories / {m.group(5)} points')),
     (re.compile(r'^已释放$'), lambda m: 'Released'),
     (re.compile(r'^已拉取 (\d+) 个样本（缺失指标显示 —）$'),
      lambda m: f'Fetched {m.group(1)} samples (missing metrics show —)'),
@@ -445,6 +459,13 @@ ZH_EN = {
     '目标库已存在的同名表先删除':
         'Drop existing target tables with the same name',
     '开始克隆': 'Start Clone',
+    '▶ 开始克隆': 'Start Clone',
+    '↩️ 恢复快照': 'Restore Snapshot',
+    '将源数据库直接克隆到另一个连接（表结构 + 数据）。':
+        'Clone the source database directly to another connection '
+        '(schema + data).',
+    '创建数据库快照（导出为 SQL 文件），用于备份或迁移。':
+        'Create a database snapshot (exported as SQL) for backup or migration.',
     '克隆': 'Clone',
     # database compare
     '数据库结构对比': 'Database Structure Compare',
@@ -911,6 +932,7 @@ ZH_EN = {
     '(无)': '(None)',
     '生成的 SQL:': 'Generated SQL:',
     '执行查询': 'Run Query',
+    '▶ 执行查询': 'Run Query',
     # explain / profiler / perf
     '可视化 EXPLAIN': 'Visual EXPLAIN',
     '（空 SQL）': '(empty SQL)',
@@ -996,6 +1018,17 @@ ZH_EN = {
     '解码': 'Decode',
     '格式化': 'Format',
     '压缩': 'Compress',
+    '哈希': 'Hash',
+    '时间戳': 'Timestamp',
+    'SQL 转义': 'SQL Escape',
+    '密码': 'Password',
+    '进制': 'Base',
+    '端口': 'Port',
+    'SQL 参数化': 'SQL Parameters',
+    'AI 未配置：生成不可用（不伪造输出）；离线示例库仍可用。请在 AI 对话面板/设置中配置 provider 与 api_key。':
+        'AI not configured: generation unavailable (no fabricated output); '
+        'offline examples remain available. Configure provider and api_key '
+        'in AI Chat/Settings.',
     # File / Edit
     '新建连接...': 'New Connection...',
     '编辑当前连接...': 'Edit Current Connection...',
