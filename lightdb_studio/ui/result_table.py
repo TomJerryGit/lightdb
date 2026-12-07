@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, Signal, QAbstractTableModel, QModelIndex
 from PySide6.QtGui import QColor, QFont, QAction, QKeySequence, QShortcut
 from .theme import theme_color
+from ..utils.i18n import i18n
 
 # 从 `format_db_error` 的文本里回捞字段（如 `错误码  : 1064` / `SQLSTATE: 42000`）。
 # 目的：错误以字符串形式到达界面时（DBConnection.execute 的返回值就是这种
@@ -1786,9 +1787,11 @@ class ResultTable(QWidget):
         else:
             value = str(raw)
         byte_len = len(value.encode('utf-8', 'replace'))
+        total = (self.virtual_row_count() if self._virtual_active
+                 else self.table.rowCount())
         return '\n'.join([
             f'列名: {self._column_name(col)}',
-            f'行号: {row + 1} / {self.table.rowCount()}',
+            f'行号: {row + 1} / {total}',
             '类型: 未知（查询结果未携带列类型信息）',
             f'长度: {len(value)} 字符',
             f'UTF-8: {byte_len} 字节',
@@ -1796,6 +1799,86 @@ class ResultTable(QWidget):
             '完整值:',
             value,
         ])
+
+    def row_detail_text(self, row):
+        """整行详情（完整值；NULL/bytes 显式表示）。"""
+        total = (self.virtual_row_count() if self._virtual_active
+                 else self.table.rowCount())
+        if not (0 <= row < total):
+            return ''
+        lines = [
+            i18n.t('row.row_info').format(n=row + 1, total=total),
+            i18n.t('row.columns').format(n=self.table.columnCount()),
+            '',
+        ]
+        for col in range(self.table.columnCount()):
+            raw = self._raw_value(row, col)
+            if raw is None:
+                value = 'NULL'
+            elif isinstance(raw, bytes):
+                value = '0x' + raw.hex()
+            else:
+                value = str(raw)
+            lines.append(f'{self._column_name(col)}: {value}')
+        return '\n'.join(lines)
+
+    def build_row_detail_dialog(self, row, parent=None):
+        dlg = QDialog(parent or self)
+        dlg.setWindowTitle(i18n.t('row.detail_title').format(n=row + 1))
+        dlg.resize(640, 380)
+        layout = QVBoxLayout(dlg)
+        text = QPlainTextEdit()
+        text.setReadOnly(True)
+        text.setPlainText(self.row_detail_text(row))
+        text.setFont(QFont('Consolas', 10))
+        layout.addWidget(text)
+        rowbar = QHBoxLayout()
+        copy_all = QPushButton(i18n.t('row.copy_all'))
+        copy_all.clicked.connect(
+            lambda: QApplication.clipboard().setText(text.toPlainText()))
+        rowbar.addWidget(copy_all)
+
+        def row_values():
+            return [self._raw_value(row, col)
+                    for col in range(self.table.columnCount())]
+
+        copy_json = QPushButton(i18n.t('row.copy_json'))
+        copy_json.clicked.connect(lambda: QApplication.clipboard().setText(
+            json.dumps(
+                {self._column_name(col): (
+                    '0x' + self._raw_value(row, col).hex()
+                    if isinstance(self._raw_value(row, col), bytes)
+                    else self._raw_value(row, col))
+                 for col in range(self.table.columnCount())},
+                ensure_ascii=False, indent=2, default=str)))
+        rowbar.addWidget(copy_json)
+
+        copy_sql = QPushButton(i18n.t('row.copy_sql'))
+        copy_sql.clicked.connect(lambda: QApplication.clipboard().setText(
+            ', '.join(self._sql_literal(v) for v in row_values())))
+        rowbar.addWidget(copy_sql)
+        rowbar.addStretch()
+        close_btn = QPushButton(i18n.t('row.close'))
+        close_btn.clicked.connect(dlg.accept)
+        rowbar.addWidget(close_btn)
+        layout.addLayout(rowbar)
+        dlg.value_text = text
+        self.last_row_detail_dialog = dlg
+        return dlg
+
+    def show_row_detail(self, row):
+        dlg = self.build_row_detail_dialog(row)
+        dlg.exec()
+        return dlg
+
+    def _show_current_row_detail(self):
+        cell = None
+        if self._virtual_active:
+            cell = self.virtual_view.currentIndex()
+        else:
+            cell = self.table.currentIndex()
+        if cell is not None and cell.isValid():
+            self.show_row_detail(cell.row())
 
     def build_cell_detail_dialog(self, row, col, parent=None):
         dlg = QDialog(parent or self)
@@ -2041,6 +2124,8 @@ class ResultTable(QWidget):
         menu.addSeparator()
         act = menu.addAction('值详情…')
         act.triggered.connect(self._show_current_cell_detail)
+        act = menu.addAction(i18n.t('action.row_detail'))
+        act.triggered.connect(self._show_current_row_detail)
         act = menu.addAction('导出选中行 CSV…')
         act.triggered.connect(lambda: self._export_selected_ui('csv'))
         act = menu.addAction('导出选中行 XLSX…')

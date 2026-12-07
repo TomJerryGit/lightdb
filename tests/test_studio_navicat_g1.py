@@ -208,6 +208,21 @@ def test_export_selected_json_and_sql(home, tmp_path):
     rt.close()
 
 
+def test_row_detail_dialog(home):
+    rt = make_result()
+    text = rt.row_detail_text(1)
+    assert '行号: 2' in text and 'amount' in text and '270.5' in text
+    dlg = rt.build_row_detail_dialog(1)
+    try:
+        assert dlg.value_text.toPlainText() == text
+        assert '行详情' in dlg.windowTitle()
+        menu_texts = [a.text() for a in rt.build_context_menu().actions()]
+        assert '行详情…' in menu_texts, menu_texts
+    finally:
+        dlg.close()
+    rt.close()
+
+
 def test_cell_detail_json_and_sql_buttons(home):
     from lightdb_studio.ui.result_table import ResultTable
     rt = ResultTable()
