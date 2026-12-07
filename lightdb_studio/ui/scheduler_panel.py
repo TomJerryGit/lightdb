@@ -84,6 +84,11 @@ class JobEditorDialog(FitToScreenMixin, QDialog):
         self.backup_action_combo.addItems(
             ['初始化新链', '追加增量到最新链'])
         bg.addRow("动作:", self.backup_action_combo)
+        self.backup_keep_spin = QSpinBox()
+        self.backup_keep_spin.setRange(1, 1000)
+        self.backup_keep_spin.setValue(7)
+        self.backup_keep_spin.setSuffix(" 段")
+        bg.addRow("保留增量:", self.backup_keep_spin)
         layout.addWidget(self.backup_group)
 
         # 触发
@@ -167,6 +172,7 @@ class JobEditorDialog(FitToScreenMixin, QDialog):
         self.backup_root_edit.setText(j.backup_root)
         self.backup_action_combo.setCurrentIndex(
             1 if j.backup_action == 'incr' else 0)
+        self.backup_keep_spin.setValue(int(j.backup_keep or 7))
 
         # 触发
         trigger_map = {'once': 0, 'interval': 1,
@@ -239,6 +245,7 @@ class JobEditorDialog(FitToScreenMixin, QDialog):
         j.backup_root = self.backup_root_edit.text().strip()
         j.backup_action = (
             'incr' if self.backup_action_combo.currentIndex() == 1 else 'init')
+        j.backup_keep = self.backup_keep_spin.value()
 
         trigger_map = ['once', 'interval', 'daily', 'weekly', 'monthly']
         j.trigger = trigger_map[self.trigger_combo.currentIndex()]

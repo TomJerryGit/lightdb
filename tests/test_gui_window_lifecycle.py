@@ -267,6 +267,31 @@ def test_generated_table_sql_is_database_qualified(window):
     assert got == ['SELECT * FROM `shop`.`orders` LIMIT 200']
 
 
+def test_scheduled_backup_incr_prunes_keep(window, tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from lightdb_studio.ui import backup_center as bc
+    data_dir = tmp_path / 'data'
+    data_dir.mkdir()
+    chain = tmp_path / 'chains' / 'chain_1'
+    chain.mkdir(parents=True)
+    monkeypatch.setattr(bc, 'load_backup_root', lambda: str(tmp_path / 'chains'))
+    monkeypatch.setattr(bc, 'list_chains', lambda root: {
+        'ok': True, 'chains': [{'name': 'chain_1', 'path': str(chain)}]})
+    calls = []
+
+    def fake_run(action, **kwargs):
+        calls.append(action)
+        return {'ok': True, 'stdout': action}
+
+    monkeypatch.setattr(bc, 'run_chain_cli', fake_run)
+    job = SimpleNamespace(
+        backup_data_dir=str(data_dir), backup_root='',
+        backup_action='incr', backup_keep=3)
+    result = window._run_scheduled_backup(job)
+    assert result['ok'] is True
+    assert calls == ['incr', 'prune']
+
+
 def test_shortcut_help_lists_shortcuts():
     _app()
     from lightdb_studio.ui.shortcut_help import ShortcutHelpDialog

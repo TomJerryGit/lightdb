@@ -30,6 +30,7 @@ class ScheduledJob:
     backup_data_dir: str = ""
     backup_root: str = ""
     backup_action: str = "init"    # init / incr
+    backup_keep: int = 7           # incr 后保留的增量段数
     export_format: str = "csv"     # csv / excel / html
     export_dir: str = ""
     # 触发: 'once' | 'interval' | 'daily' | 'weekly' | 'monthly'

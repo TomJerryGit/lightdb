@@ -53,11 +53,13 @@ def test_job_editor_backup_fields(qapp):
         dlg.backup_data_edit.setText(r'D:\data_demo')
         dlg.backup_root_edit.setText(r'D:\backups')
         dlg.backup_action_combo.setCurrentIndex(1)
+        dlg.backup_keep_spin.setValue(5)
         job = dlg.get_job()
         assert job.job_type == 'backup'
         assert job.backup_data_dir == r'D:\data_demo'
         assert job.backup_root == r'D:\backups'
         assert job.backup_action == 'incr'
+        assert job.backup_keep == 5
     finally:
         dlg.close()
 

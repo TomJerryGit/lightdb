@@ -3581,6 +3581,23 @@ class MainWindow(QMainWindow):
         output = '\n'.join(
             part for part in (result.get('stdout'),
                               result.get('stderr')) if part)
+        if result.get('ok') and action == 'incr':
+            keep = int(getattr(job, 'backup_keep', 0) or 0)
+            if keep > 0:
+                prune = run_chain_cli(
+                    'prune', chain_dir=str(chain_dir), keep=keep)
+                output += '\n' + '\n'.join(
+                    part for part in (prune.get('stdout'),
+                                      prune.get('stderr')) if part)
+                if not prune.get('ok'):
+                    return {
+                        'ok': False,
+                        'output': output[-4000:],
+                        'rows': 0,
+                        'error': '备份成功，但自动 prune 失败: '
+                                 + str(prune.get('error') or ''),
+                        'chain_dir': str(chain_dir),
+                    }
         return {
             'ok': bool(result.get('ok')),
             'output': output[-4000:],
