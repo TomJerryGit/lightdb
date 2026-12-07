@@ -21,6 +21,7 @@ from ..db.table_ops import (
     build_select, build_insert, build_update, build_delete,
 )
 from .theme import theme_color
+from ..utils.i18n import i18n
 
 # ==================== P1-5 类型识别 / 校验（纯函数，可单测） ====================
 
@@ -183,16 +184,19 @@ class TypedCellDelegate(QStyledItemDelegate):
             if kind == 'int':
                 editor = QLineEdit(parent)
                 editor.setValidator(QIntValidator(editor))
-                editor.setPlaceholderText('整数 或 NULL')
+                editor.setPlaceholderText(
+                    i18n.t('data_editor.int_placeholder'))
                 return editor
             if kind == 'float':
                 editor = QLineEdit(parent)
                 editor.setValidator(QDoubleValidator(editor))
-                editor.setPlaceholderText('数值 或 NULL')
+                editor.setPlaceholderText(
+                    i18n.t('data_editor.float_placeholder'))
                 return editor
             if kind == 'json':
                 editor = QLineEdit(parent)
-                editor.setPlaceholderText('JSON（如 {"a": 1}）或 NULL')
+                editor.setPlaceholderText(
+                    i18n.t('data_editor.json_placeholder'))
                 return editor
         except Exception:
             pass
@@ -295,34 +299,34 @@ class DataEditor(QWidget):
         tl.setContentsMargins(6, 4, 6, 4)
         tl.setSpacing(6)
 
-        self.save_btn = QPushButton("💾 提交")
+        self.save_btn = QPushButton(f"💾 {i18n.t('data_editor.commit')}")
         self.save_btn.clicked.connect(self._save)
         tl.addWidget(self.save_btn)
 
-        self.revert_btn = QPushButton("↩ 撤销")
+        self.revert_btn = QPushButton(f"↩ {i18n.t('data_editor.revert')}")
         self.revert_btn.clicked.connect(self._revert)
         tl.addWidget(self.revert_btn)
 
-        self.add_btn = QPushButton("➕ 新增")
+        self.add_btn = QPushButton(f"➕ {i18n.t('data_editor.add')}")
         self.add_btn.clicked.connect(self._add_row)
         tl.addWidget(self.add_btn)
 
-        self.del_btn = QPushButton("➖ 删除")
+        self.del_btn = QPushButton(f"➖ {i18n.t('data_editor.delete')}")
         self.del_btn.clicked.connect(self._delete_rows)
         tl.addWidget(self.del_btn)
 
-        self.refresh_btn = QPushButton("🔄 刷新")
+        self.refresh_btn = QPushButton(f"🔄 {i18n.t('data_editor.refresh')}")
         self.refresh_btn.clicked.connect(self.reload)
         tl.addWidget(self.refresh_btn)
 
-        self.gen_btn = QPushButton("🧪 生成测试数据...")
-        self.gen_btn.setToolTip("按列策略生成测试数据（预览确认后分批 INSERT）")
+        self.gen_btn = QPushButton(f"🧪 {i18n.t('data_editor.generate')}")
+        self.gen_btn.setToolTip(i18n.t('data_editor.generate_tip'))
         self.gen_btn.clicked.connect(self.open_data_generator)
         tl.addWidget(self.gen_btn)
 
         tl.addStretch()
 
-        tl.addWidget(QLabel("每页:"))
+        tl.addWidget(QLabel(i18n.t('data_editor.page_size_label')))
         self.page_spin = QSpinBox()
         self.page_spin.setRange(10, 5000)
         self.page_spin.setValue(200)
@@ -370,7 +374,7 @@ class DataEditor(QWidget):
             % (theme_color('panel'), theme_color('border')))
         il = QHBoxLayout(info_bar)
         il.setContentsMargins(8, 3, 8, 3)
-        self.info_label = QLabel("就绪")
+        self.info_label = QLabel(i18n.t('data_editor.ready'))
         self.info_label.setStyleSheet(
             "color: %s;" % theme_color('fg_dim'))
         il.addWidget(self.info_label)
@@ -401,7 +405,8 @@ class DataEditor(QWidget):
             cur_page = self.page_offset // self.page_size + 1
             self.page_label.setText(f"{cur_page}/{total_pages}")
             self.info_label.setText(
-                f"共 {self.total_count} 行，当前显示 {len(rows)} 行")
+                i18n.t('data_editor.rows_status').format(
+                    total=self.total_count, shown=len(rows)))
 
             self.modified.clear()
             self.new_rows.clear()
@@ -484,7 +489,8 @@ class DataEditor(QWidget):
         self.table.blockSignals(True)
         try:
             item.setForeground(QColor("#f48771"))
-            item.setToolTip(f'非法值: {error}')
+            item.setToolTip(i18n.t('data_editor.invalid').format(
+                error=error))
         finally:
             self.table.blockSignals(False)
 
@@ -899,7 +905,8 @@ class DataGeneratorDialog(QDialog):
         self._worker = None
         self._pool = QThreadPool(self)
         self._pool.setMaxThreadCount(1)
-        self.setWindowTitle(f'生成测试数据 → {table_name}')
+        self.setWindowTitle(i18n.t('data_editor.test_title').format(
+            table=table_name))
         self.resize(760, 620)
         self._build_ui()
         self.refresh_preview()
@@ -910,25 +917,29 @@ class DataGeneratorDialog(QDialog):
         self.count_spin = QSpinBox()
         self.count_spin.setRange(0, 1000000)
         self.count_spin.setValue(100)
-        form.addRow('行数:', self.count_spin)
+        form.addRow(i18n.t('data_editor.test_rows'), self.count_spin)
         self.null_ratio_spin = QDoubleSpinBox()
         self.null_ratio_spin.setRange(0.0, 1.0)
         self.null_ratio_spin.setSingleStep(0.05)
         self.null_ratio_spin.setDecimals(2)
-        form.addRow('NULL 比例:', self.null_ratio_spin)
+        form.addRow(i18n.t('data_editor.test_null_ratio'),
+                    self.null_ratio_spin)
         self.seed_spin = QSpinBox()
         self.seed_spin.setRange(0, 2 ** 31 - 1)
         self.seed_spin.setValue(42)
-        form.addRow('随机种子:', self.seed_spin)
+        form.addRow(i18n.t('data_editor.test_seed'), self.seed_spin)
         self.batch_spin = QSpinBox()
         self.batch_spin.setRange(1, 10000)
         self.batch_spin.setValue(100)
-        form.addRow('每批行数:', self.batch_spin)
+        form.addRow(i18n.t('data_editor.test_batch'), self.batch_spin)
         layout.addLayout(form)
-        layout.addWidget(QLabel('列策略（逐列选择；默认按类型推断）:'))
+        layout.addWidget(QLabel(i18n.t('data_editor.test_strategy_tip')))
         self.strategy_table = QTableWidget()
         self.strategy_table.setColumnCount(3)
-        self.strategy_table.setHorizontalHeaderLabels(['列', '类型', '策略'])
+        self.strategy_table.setHorizontalHeaderLabels([
+            i18n.t('data_editor.test_col'),
+            i18n.t('data_editor.test_type'),
+            i18n.t('data_editor.test_strategy')])
         self.strategy_table.setRowCount(len(self.columns_meta))
         for r, col in enumerate(self.columns_meta):
             self.strategy_table.setItem(r, 0, QTableWidgetItem(
@@ -943,18 +954,19 @@ class DataGeneratorDialog(QDialog):
             self.strategy_table.setCellWidget(r, 2, combo)
         self.strategy_table.resizeColumnsToContents()
         layout.addWidget(self.strategy_table)
-        layout.addWidget(QLabel('预览（前 20 行；确认后才写入数据库）:'))
+        layout.addWidget(QLabel(i18n.t('data_editor.test_preview_tip')))
         self.preview = QTableWidget()
         layout.addWidget(self.preview, 1)
         row = QHBoxLayout()
-        self.preview_btn = QPushButton('刷新预览')
+        self.preview_btn = QPushButton(i18n.t('data_editor.test_refresh'))
         self.preview_btn.clicked.connect(self.refresh_preview)
         row.addWidget(self.preview_btn)
-        self.generate_btn = QPushButton('生成并写入（需确认）')
+        self.generate_btn = QPushButton(
+            i18n.t('data_editor.test_generate'))
         self.generate_btn.clicked.connect(self.start_generate)
         row.addWidget(self.generate_btn)
         row.addStretch()
-        close = QPushButton('关闭')
+        close = QPushButton(i18n.t('data_editor.test_close'))
         close.clicked.connect(self.accept)
         row.addWidget(close)
         layout.addLayout(row)
@@ -1027,7 +1039,7 @@ class DataGeneratorDialog(QDialog):
             return
         rows = self.build_rows()
         if not rows:
-            self.status.setText('行数为 0，没有可生成的数据')
+            self.status.setText(i18n.t('data_editor.test_empty'))
             return
         ret = QMessageBox.question(
             self, '确认写入',
@@ -1060,7 +1072,8 @@ class DataGeneratorDialog(QDialog):
 
     def _on_failed(self, error):
         self._worker = None
-        self.status.setText(f'生成失败（不完整批次见错误）: {error}')
+        self.status.setText(i18n.t('data_editor.test_failed').format(
+            error=error))
         self.status.setStyleSheet('color: #f48771;')
         try:
             self._progress.close()

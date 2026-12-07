@@ -476,7 +476,7 @@ class ResultTable(QWidget):
                theme_color('border', '#3c3c3c')))
         info_layout = QHBoxLayout(info_bar)
         info_layout.setContentsMargins(8, 3, 8, 3)
-        self.info_label = QLabel("就绪")
+        self.info_label = QLabel(i18n.t('result.ready'))
         self.info_label.setStyleSheet("color: #969696;")
         self.info_label.setTextInteractionFlags(
             Qt.TextSelectableByMouse | Qt.TextSelectableByKeyboard)
@@ -490,7 +490,7 @@ class ResultTable(QWidget):
         for fmt, label in (('csv', 'CSV'), ('json', 'JSON'),
                            ('sql', 'SQL')):
             btn = QPushButton(label)
-            btn.setToolTip(f'导出当前全部结果为 {label}')
+            btn.setToolTip(i18n.t('result.export_tip').format(fmt=label))
             btn.setMaximumWidth(52)
             btn.setFlat(True)
             btn.setCursor(Qt.PointingHandCursor)
@@ -503,8 +503,8 @@ class ResultTable(QWidget):
             info_layout.addWidget(btn)
             self.quick_export_btns[fmt] = btn
         # P1-2：结果被截断时可见的「加载更多」按钮
-        self.load_more_btn = QPushButton("加载更多")
-        self.load_more_btn.setToolTip("继续取下一批结果（不重新执行完整查询）")
+        self.load_more_btn = QPushButton(i18n.t('result.load_more'))
+        self.load_more_btn.setToolTip(i18n.t('result.load_more_tip'))
         self.load_more_btn.clicked.connect(self._on_load_more_clicked)
         self.load_more_btn.setVisible(False)
         info_layout.addWidget(self.load_more_btn)
@@ -521,22 +521,23 @@ class ResultTable(QWidget):
         fl = QHBoxLayout(self.filter_bar)
         fl.setContentsMargins(8, 3, 8, 3)
         fl.setSpacing(6)
-        fl.addWidget(QLabel("过滤:"))
+        fl.addWidget(QLabel(i18n.t('result.filter')))
         self.filter_edit = QLineEdit()
-        self.filter_edit.setPlaceholderText("输入关键字过滤当前结果（不重新查库）")
+        self.filter_edit.setPlaceholderText(
+            i18n.t('result.filter_placeholder'))
         self.filter_edit.setClearButtonEnabled(True)
         self.filter_edit.textChanged.connect(self._on_filter_changed)
         fl.addWidget(self.filter_edit, 1)
         self.filter_col = QComboBox()
         self.filter_col.setMinimumWidth(110)
-        self.filter_col.addItem("全部列")
+        self.filter_col.addItem(i18n.t('result.all_columns'))
         self.filter_col.currentIndexChanged.connect(self._on_filter_changed)
         fl.addWidget(self.filter_col)
-        self.filter_case = QCheckBox("区分大小写")
+        self.filter_case = QCheckBox(i18n.t('result.case_sensitive'))
         self.filter_case.stateChanged.connect(self._on_filter_changed)
         fl.addWidget(self.filter_case)
-        self.filter_clear = QPushButton("清空")
-        self.filter_clear.setToolTip("清空过滤条件，恢复全部行")
+        self.filter_clear = QPushButton(i18n.t('result.clear'))
+        self.filter_clear.setToolTip(i18n.t('result.clear_tip'))
         self.filter_clear.clicked.connect(self.clear_filter)
         fl.addWidget(self.filter_clear)
         self.filter_count = QLabel("")
@@ -545,7 +546,7 @@ class ResultTable(QWidget):
         layout.addWidget(self.filter_bar)
 
         # 空态提示
-        self.empty_label = QLabel("无匹配行")
+        self.empty_label = QLabel(i18n.t('result.no_match'))
         self.empty_label.setAlignment(Qt.AlignCenter)
         self.empty_label.setStyleSheet(
             "color: %s; font-size: 14px; background: %s;"
@@ -556,7 +557,7 @@ class ResultTable(QWidget):
 
         # 表格
         self.table = QTableWidget()
-        self.table.setToolTip('双击单元格查看完整值；右键可复制/过滤/导出')
+        self.table.setToolTip(i18n.t('result.table_tip'))
         self.table.setAlternatingRowColors(True)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.ExtendedSelection)
@@ -602,7 +603,7 @@ class ResultTable(QWidget):
         # G3：完整虚拟化视图（≥VIRTUAL_THRESHOLD 行时替代 QTableWidget）
         self.virtual_model = ResultTableModel(self)
         self.virtual_view = QTableView()
-        self.virtual_view.setToolTip('双击单元格查看完整值；右键可复制/过滤/导出')
+        self.virtual_view.setToolTip(i18n.t('result.table_tip'))
         self.virtual_view.setModel(self.virtual_model)
         self.virtual_view.setAlternatingRowColors(True)
         self.virtual_view.setSelectionBehavior(QAbstractItemView.SelectRows)
@@ -646,12 +647,12 @@ class ResultTable(QWidget):
         ev.setSpacing(4)
 
         bar = QHBoxLayout()
-        self.error_label = QLabel("错误")
+        self.error_label = QLabel(i18n.t('result.error'))
         self.error_label.setStyleSheet("color: #f48771; font-weight: bold;")
         bar.addWidget(self.error_label)
         bar.addStretch()
-        self.copy_btn = QPushButton("复制错误")
-        self.copy_btn.setToolTip("把完整错误文本复制到剪贴板")
+        self.copy_btn = QPushButton(i18n.t('result.copy_error'))
+        self.copy_btn.setToolTip(i18n.t('result.copy_error_tip'))
         self.copy_btn.clicked.connect(self.copy_error)
         bar.addWidget(self.copy_btn)
         ev.addLayout(bar)
@@ -755,10 +756,13 @@ class ResultTable(QWidget):
             write_export_chunked(
                 path, list(self._columns), [list(r) for r in self._orig_rows],
                 fmt=fmt)
-            self.info_label.setText(f'已导出 {fmt.upper()}: {path}')
+            self.info_label.setText(
+                i18n.t('result.exported').format(
+                    fmt=fmt.upper(), path=path))
             return path
         except Exception as exc:                      # noqa: BLE001
-            self.info_label.setText(f'导出失败: {exc}')
+            self.info_label.setText(
+                i18n.t('result.export_failed').format(error=exc))
             return ''
 
     def export_all(self, filepath, fmt='csv'):
@@ -805,11 +809,11 @@ class ResultTable(QWidget):
         if self._truncated:
             limit = self.row_limit or self.rows_loaded
             self.info_label.setText(
-                f"已取 {self.rows_loaded} 行 / 限制 {limit} 行"
-                f"（已截断：显示前 {self.rows_loaded} 行，还有更多，"
-                f"可点『加载更多』）")
+                i18n.t('result.truncated').format(
+                    loaded=self.rows_loaded, limit=limit))
         else:
-            self.info_label.setText(f"返回 {self.rows_loaded} 行")
+            self.info_label.setText(
+                i18n.t('result.rows').format(n=self.rows_loaded))
         if elapsed_ms is not None:
             self.time_label.setText(f"{elapsed_ms:.2f} ms")
 
@@ -931,13 +935,17 @@ class ResultTable(QWidget):
     def show_load_more(self, visible: bool, loading: bool = False):
         self.load_more_btn.setVisible(bool(visible))
         self.load_more_btn.setEnabled(not loading)
-        self.load_more_btn.setText("加载中…" if loading else "加载更多")
+        self.load_more_btn.setText(
+            i18n.t('result.loading') if loading
+            else i18n.t('result.load_more'))
 
     def set_loading_more(self, loading: bool):
         if loading:
             self.load_more_btn.setVisible(True)
         self.load_more_btn.setEnabled(not loading)
-        self.load_more_btn.setText("加载中…" if loading else "加载更多")
+        self.load_more_btn.setText(
+            i18n.t('result.loading') if loading
+            else i18n.t('result.load_more'))
 
     def _on_load_more_clicked(self):
         if not self.load_more_btn.isEnabled():
@@ -951,7 +959,7 @@ class ResultTable(QWidget):
         self.rows_loaded = self.table.rowCount()
         self.load_more_btn.setVisible(False)
         self.load_more_btn.setEnabled(True)
-        self.load_more_btn.setText("加载更多")
+        self.load_more_btn.setText(i18n.t('result.load_more'))
 
     def show_message(self, message: str):
         # 修复已知缺陷：无结果集的语句（INSERT/UPDATE…）必须收起上一次错误视图，
@@ -1130,7 +1138,7 @@ class ResultTable(QWidget):
         try:
             self.filter_edit.setText("")
             self.filter_col.clear()
-            self.filter_col.addItem("全部列")
+            self.filter_col.addItem(i18n.t('result.all_columns'))
             for c in columns:
                 self.filter_col.addItem(str(c))
             self.filter_col.setCurrentIndex(0)
@@ -1143,14 +1151,16 @@ class ResultTable(QWidget):
             self.virtual_model.set_filter('', -1, False)
             self.virtual_model.set_value_filters({})
             n_rows = self.virtual_model.rowCount()
-            self.filter_count.setText(f"{n_rows} 行" if n_rows else "")
+            self.filter_count.setText(
+            i18n.t('result.rows_count').format(n=n_rows) if n_rows else "")
             self.filter_bar.setVisible(n_rows > 0)
             self.virtual_view.setVisible(True)
             return
         for r in range(self.table.rowCount()):
             self.table.setRowHidden(r, False)
         self.filter_count.setText(
-            f"{self.table.rowCount()} 行" if self.table.rowCount() else "")
+            i18n.t('result.rows_count').format(n=self.table.rowCount())
+            if self.table.rowCount() else "")
         self.filter_bar.setVisible(self.table.rowCount() > 0)
         self.table.setVisible(True)
 
@@ -1208,9 +1218,10 @@ class ResultTable(QWidget):
             self.filter_bar.setVisible(n_rows > 0)
             if n_rows:
                 self.filter_count.setText(
-                    f"显示 {visible}/{n_rows} 行"
+                    i18n.t('result.showing').format(
+                        visible=visible, total=n_rows)
                     if (text.strip() or self._value_filters)
-                    else f"{n_rows} 行")
+                    else i18n.t('result.rows_count').format(n=n_rows))
             else:
                 self.filter_count.setText("")
             return visible
@@ -1236,16 +1247,20 @@ class ResultTable(QWidget):
                 if match:
                     visible += 1
             if visible == 0:
-                self.empty_label.setText(f"无匹配行（共 {n_rows} 行）")
+                self.empty_label.setText(i18n.t('result.no_match_count').format(
+            n=n_rows))
         self.empty_label.setVisible(has_text and visible == 0 and n_rows > 0)
         no_match = not self.empty_label.isHidden()
         self.table.setVisible(not no_match)
         self.filter_bar.setVisible(n_rows > 0)
         if n_rows:
             if has_text or self._value_filters:
-                self.filter_count.setText(f"显示 {visible}/{n_rows} 行")
+                self.filter_count.setText(
+                i18n.t('result.showing').format(
+                    visible=visible, total=n_rows))
             else:
-                self.filter_count.setText(f"{n_rows} 行")
+                self.filter_count.setText(
+                i18n.t('result.rows_count').format(n=n_rows))
         else:
             self.filter_count.setText("")
         return visible
@@ -1341,16 +1356,26 @@ class ResultTable(QWidget):
         self.table.setVisible(False)
 
         # 表格区域被错误视图取代，状态栏给出「有完整诊断」的指引
-        summary = text.splitlines()[0] if text.strip() else '(无报文)'
-        self.info_label.setText(f"错误 [{header}] {summary}")
+        summary = text.splitlines()[0] if text.strip() \
+            else i18n.t('result.no_message')
+        self.info_label.setText(i18n.t('result.error_detail').format(
+            header=header, summary=summary))
         self.info_label.setToolTip(full)
         self.info_label.setStyleSheet("color: #f48771;")
         # task-88：从错误文本提取行号（没有就 None，不伪造）
         m = re.search(r'(?:at line|line|第)\s*(\d+)', text, re.IGNORECASE)
         self.error_line = int(m.group(1)) if m else None
-        loc = f" · 第 {self.error_line} 行" if self.error_line else ''
+        loc = i18n.t('result.error_line').format(
+            line=self.error_line) if self.error_line else ''
+        cat_label = i18n.t({
+            'query': 'result.err_query',
+            'connection': 'result.err_connection',
+            'permission': 'result.err_permission',
+        }.get(cat.get('key'), 'result.err_query'))
         self.error_label.setText(
-            f"{cat['category']}{loc}  （错误码 {code_str}，SQLSTATE {state_str}）")
+            i18n.t('result.error_category_line').format(
+                category=cat_label, loc=loc,
+                code=code_str, state=state_str))
         self.error_label.setStyleSheet(
             f"color: {cat['color']}; font-weight: bold;")
         self.time_label.setText("")
@@ -1391,7 +1416,7 @@ class ResultTable(QWidget):
         self._value_filters = {}
         self.rows_loaded = 0
         self._result_row_count = 0
-        self.info_label.setText('已释放')
+        self.info_label.setText(i18n.t('result.released'))
         self.time_label.setText('')
         self._hide_filter(True)
 
@@ -1407,7 +1432,7 @@ class ResultTable(QWidget):
         self.table.setColumnCount(0)
         self._result_row_count = 0
         self._reset_load_more()
-        self.info_label.setText("就绪")
+        self.info_label.setText(i18n.t('result.ready'))
         self.info_label.setToolTip("")
         self.info_label.setStyleSheet("color: #969696;")
         self.time_label.setText("")
@@ -1543,7 +1568,7 @@ class ResultTable(QWidget):
 
     def build_column_visibility_dialog(self, parent=None):
         dlg = QDialog(parent or self)
-        dlg.setWindowTitle('列可见性')
+        dlg.setWindowTitle(i18n.t('result.column_visibility'))
         dlg.resize(320, 360)
         layout = QVBoxLayout(dlg)
         listw = QListWidget()
@@ -1556,8 +1581,8 @@ class ResultTable(QWidget):
             listw.addItem(item)
         layout.addWidget(listw)
         row = QHBoxLayout()
-        show_all = QPushButton('显示全部')
-        default_btn = QPushButton('恢复默认')
+        show_all = QPushButton(i18n.t('result.show_all'))
+        default_btn = QPushButton(i18n.t('result.reset_defaults'))
         box = QDialogButtonBox(QDialogButtonBox.Ok |
                                QDialogButtonBox.Cancel)
         row.addWidget(show_all)
@@ -1882,7 +1907,8 @@ class ResultTable(QWidget):
 
     def build_cell_detail_dialog(self, row, col, parent=None):
         dlg = QDialog(parent or self)
-        dlg.setWindowTitle(f'值详情 - {self._column_name(col)}')
+        dlg.setWindowTitle(i18n.t('result.value_detail').format(
+            column=self._column_name(col)))
         dlg.resize(560, 320)
         layout = QVBoxLayout(dlg)
         text = QPlainTextEdit()
@@ -1891,22 +1917,22 @@ class ResultTable(QWidget):
         text.setFont(QFont('Consolas', 10))
         layout.addWidget(text)
         rowbar = QHBoxLayout()
-        copy_btn = QPushButton('复制值')
+        copy_btn = QPushButton(i18n.t('result.copy_value'))
         value = self._raw_value(row, col)
         value_text = 'NULL' if value is None else str(value)
         copy_btn.clicked.connect(
             lambda: QApplication.clipboard().setText(value_text))
         rowbar.addWidget(copy_btn)
 
-        sql_btn = QPushButton('复制 SQL 常量')
-        sql_btn.setToolTip('按当前结果表规则生成 SQL 字面量')
+        sql_btn = QPushButton(i18n.t('result.copy_sql'))
+        sql_btn.setToolTip(i18n.t('result.sql_tip'))
         sql_btn.clicked.connect(
             lambda: QApplication.clipboard().setText(
                 self._sql_literal(value)))
         rowbar.addWidget(sql_btn)
 
-        json_btn = QPushButton('美化 JSON')
-        json_btn.setToolTip('仅当值是合法 JSON 时可用')
+        json_btn = QPushButton(i18n.t('result.pretty_json'))
+        json_btn.setToolTip(i18n.t('result.json_tip'))
         pretty = None
         if isinstance(value, str):
             try:
@@ -1923,7 +1949,7 @@ class ResultTable(QWidget):
         json_btn.clicked.connect(show_pretty)
         rowbar.addWidget(json_btn)
         rowbar.addStretch()
-        close_btn = QPushButton('关闭')
+        close_btn = QPushButton(i18n.t('result.close'))
         close_btn.clicked.connect(dlg.accept)
         rowbar.addWidget(close_btn)
         layout.addLayout(rowbar)
@@ -2008,7 +2034,8 @@ class ResultTable(QWidget):
         names = [self._column_name(c) for c in cols]
         text = ', '.join(names)
         QApplication.clipboard().setText(text)
-        self.info_label.setText(f'已复制 {len(names)} 个列名')
+        self.info_label.setText(
+            i18n.t('result.copied_columns').format(n=len(names)))
         return text
 
     def copy_as_sql_literals(self):
@@ -2019,7 +2046,8 @@ class ResultTable(QWidget):
         values = [value for row in matrix for value in row]
         text = ', '.join(self._sql_literal(value) for value in values)
         QApplication.clipboard().setText(text)
-        self.info_label.setText(f'已复制 {len(values)} 个 SQL 常量')
+        self.info_label.setText(
+            i18n.t('result.copied_sql_literals').format(n=len(values)))
         return text
 
     def copy_as_where_in(self):
@@ -2036,7 +2064,8 @@ class ResultTable(QWidget):
         values = [self._sql_literal(row[index]) for row in matrix]
         text = f"{name} IN ({', '.join(values)})"
         QApplication.clipboard().setText(text)
-        self.info_label.setText(f'已复制 WHERE IN 条件（{len(values)} 个值）')
+        self.info_label.setText(
+            i18n.t('result.copied_where_in').format(n=len(values)))
         return text
 
     def copy_as_update_set(self):
@@ -2050,7 +2079,8 @@ class ResultTable(QWidget):
                  for i in range(len(cols))]
         text = ', '.join(parts)
         QApplication.clipboard().setText(text)
-        self.info_label.setText(f'已复制 UPDATE SET 片段（{len(parts)} 列）')
+        self.info_label.setText(
+            i18n.t('result.copied_update').format(n=len(parts)))
         return text
 
     @staticmethod

@@ -43,6 +43,7 @@ def is_integer_type(ctype):
 
 
 from .theme import theme_color
+from ..utils.i18n import i18n
 
 class TableDesigner(QDialog):
     """新建/编辑表设计器（AUTO_INCREMENT 复选框仅合法时可用）。"""
@@ -60,7 +61,9 @@ class TableDesigner(QDialog):
         self.last_execution_results = []
         self.last_failure_index = None
         self.setWindowTitle(
-            f"编辑表 - {self.edit_table}" if self.is_edit else "新建表 - 表设计器")
+            i18n.t('table_designer.title_edit').format(
+                table=self.edit_table)
+            if self.is_edit else i18n.t('table_designer.title_new'))
         self.resize(1000, 780)
         self._build_ui()
         if self.is_edit:
@@ -73,17 +76,17 @@ class TableDesigner(QDialog):
     def _build_ui(self):
         layout = QVBoxLayout(self)
         top = QHBoxLayout()
-        top.addWidget(QLabel("表名:"))
+        top.addWidget(QLabel(i18n.t('table_designer.table_name')))
         self.name_edit = QLineEdit()
-        self.name_edit.setPlaceholderText("例如: users")
+        self.name_edit.setPlaceholderText(
+            i18n.t('table_designer.name_placeholder'))
         top.addWidget(self.name_edit)
         layout.addLayout(top)
 
         self.table = QTableWidget()
         self.table.setColumnCount(9)
-        self.table.setHorizontalHeaderLabels([
-            '列名', '类型', '长度', '主键', '非空', '唯一', '自增', '默认值',
-            '位置'])
+        self.table.setHorizontalHeaderLabels(
+            i18n.t('table_designer.headers').split('|'))
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         widths = [150, 110, 70, 55, 55, 55, 55, 140, 130]
@@ -93,21 +96,24 @@ class TableDesigner(QDialog):
 
         btn_row = QHBoxLayout()
         for text, slot in [
-            ("➕ 添加列", self._add_column),
-            ("➖ 删除列", self._del_column),
-            ("⬆ 上移", lambda: self._move_column(-1)),
-            ("⬇ 下移", lambda: self._move_column(1)),
+            (f"➕ {i18n.t('table_designer.add_column')}", self._add_column),
+            (f"➖ {i18n.t('table_designer.del_column')}", self._del_column),
+            (f"⬆ {i18n.t('table_designer.move_up')}",
+             lambda: self._move_column(-1)),
+            (f"⬇ {i18n.t('table_designer.move_down')}",
+             lambda: self._move_column(1)),
         ]:
             btn = QPushButton(text)
             btn.clicked.connect(slot)
             btn_row.addWidget(btn)
         btn_row.addStretch()
-        self.preview_btn = QPushButton("👁 预览 SQL")
+        self.preview_btn = QPushButton(
+            f"👁 {i18n.t('table_designer.preview')}")
         self.preview_btn.clicked.connect(self._preview_sql)
         btn_row.addWidget(self.preview_btn)
         layout.addLayout(btn_row)
 
-        layout.addWidget(QLabel("SQL 预览:"))
+        layout.addWidget(QLabel(i18n.t('table_designer.preview_label')))
         self.sql_preview = QTextEdit()
         self.sql_preview.setReadOnly(True)
         self.sql_preview.setFont(QFont("Consolas", 10))
@@ -125,12 +131,12 @@ class TableDesigner(QDialog):
         self.auto_start_bar = QWidget()
         auto_start_layout = QHBoxLayout(self.auto_start_bar)
         auto_start_layout.setContentsMargins(0, 0, 0, 0)
-        auto_start_layout.addWidget(QLabel('AUTO_INCREMENT 起始值:'))
+        auto_start_layout.addWidget(
+            QLabel(i18n.t('table_designer.auto_start')))
         self.auto_start_spin = QSpinBox()
         self.auto_start_spin.setRange(1, 2147483647)
         self.auto_start_spin.setValue(1)
-        self.auto_start_spin.setToolTip(
-            '仅在编辑已有表时可用；修改后生成 ALTER TABLE ... AUTO_INCREMENT=n')
+        self.auto_start_spin.setToolTip(i18n.t('table_designer.auto_tip'))
         auto_start_layout.addWidget(self.auto_start_spin)
         auto_start_layout.addStretch()
         self.auto_start_bar.setVisible(False)
@@ -147,8 +153,10 @@ class TableDesigner(QDialog):
             QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         self.save_btn = buttons.button(QDialogButtonBox.Ok)
         self.save_btn.setText(
-            "创建表" if not self.is_edit else "💾 保存修改（ALTER）")
-        buttons.button(QDialogButtonBox.Cancel).setText("取消")
+            i18n.t('table_designer.create') if not self.is_edit
+            else f"💾 {i18n.t('table_designer.save_edit')}")
+        buttons.button(QDialogButtonBox.Cancel).setText(
+            i18n.t('table_designer.cancel'))
         buttons.accepted.connect(self._on_accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -189,8 +197,8 @@ class TableDesigner(QDialog):
             self.table.setCellWidget(r, col, w)
         self.table.setItem(r, COL_DEFAULT, QTableWidgetItem(""))
         pos = QComboBox()
-        pos.addItems(['末尾', 'FIRST'])
-        pos.setToolTip('新增列位置：末尾 / FIRST / AFTER 已有列')
+        pos.addItems([i18n.t('table_designer.end'), 'FIRST'])
+        pos.setToolTip(i18n.t('table_designer.pos_tip'))
         self.table.setCellWidget(r, COL_POSITION, pos)
         self._refresh_auto_states()
         self.table.setColumnHidden(COL_POSITION, not self.is_edit)
@@ -247,7 +255,7 @@ class TableDesigner(QDialog):
                 combo.addItem('—')
                 combo.setEnabled(False)
             else:
-                combo.addItem('末尾')
+                combo.addItem(i18n.t('table_designer.end'))
                 combo.addItem('FIRST')
                 for other in name_set:
                     if other != name:
@@ -425,7 +433,7 @@ class TableDesigner(QDialog):
                 self.info_label.setStyleSheet('color: #f48771;')
             else:
                 self.sql_preview.setPlainText('\n'.join(statements))
-                self.info_label.setText('待执行 ALTER（保存前会二次确认）')
+                self.info_label.setText(i18n.t('table_designer.pending'))
                 self.info_label.setStyleSheet('color: #d7ba7d;')
             return
         sql = self._generate_sql()
