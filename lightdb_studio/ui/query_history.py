@@ -7,6 +7,8 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, Signal
 from datetime import datetime
 
+from ..utils.i18n import i18n
+
 
 class QueryHistoryPanel(QWidget):
 
@@ -26,21 +28,22 @@ class QueryHistoryPanel(QWidget):
 
         row = QHBoxLayout()
         self.search_edit = QLineEdit()
-        self.search_edit.setPlaceholderText("搜索历史...")
+        self.search_edit.setPlaceholderText(
+            i18n.t('history.search_placeholder'))
         self.search_edit.textChanged.connect(self._on_search)
         row.addWidget(self.search_edit)
 
-        self.fail_only = QCheckBox("只看失败")
-        self.fail_only.setToolTip("仅显示执行失败的历史")
+        self.fail_only = QCheckBox(i18n.t('history.fail_only'))
+        self.fail_only.setToolTip(i18n.t('history.fail_only_tip'))
         self.fail_only.toggled.connect(self._on_search)
         row.addWidget(self.fail_only)
 
         self.conn_combo = QComboBox()
-        self.conn_combo.setToolTip("按连接过滤历史")
+        self.conn_combo.setToolTip(i18n.t('history.conn_filter_tip'))
         self.conn_combo.currentIndexChanged.connect(self._on_search)
         row.addWidget(self.conn_combo)
 
-        clear_btn = QPushButton("清空")
+        clear_btn = QPushButton(i18n.t('history.clear'))
         clear_btn.setMaximumWidth(60)
         clear_btn.clicked.connect(self._clear)
         row.addWidget(clear_btn)
@@ -66,7 +69,7 @@ class QueryHistoryPanel(QWidget):
         })
         self.conn_combo.blockSignals(True)
         self.conn_combo.clear()
-        self.conn_combo.addItem('全部连接', '')
+        self.conn_combo.addItem(i18n.t('history.all_connections'), '')
         for conn in conns:
             self.conn_combo.addItem(conn, conn)
         index = self.conn_combo.findData(current) if current else 0
@@ -130,7 +133,9 @@ class QueryHistoryPanel(QWidget):
             QApplication.clipboard().setText(sql)
 
     def _clear(self):
-        ret = QMessageBox.question(self, "确认", "清空所有历史？")
+        ret = QMessageBox.question(
+            self, i18n.t('sched.msg.confirm'),
+            i18n.t('history.clear_confirm'))
         if ret == QMessageBox.Yes:
             self.history.clear()
             self.refresh()

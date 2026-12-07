@@ -843,7 +843,7 @@ class MainWindow(QMainWindow):
         m_table.addAction(a)
 
         # ---------- 工具 ----------
-        m_tools = mb.addMenu("工具(&O)")
+        m_tools = mb.addMenu(i18n.t('menu.tools'))
 
         a = QAction("刷新对象浏览器", self)
         a.setShortcut(QKeySequence("F9"))
@@ -1019,7 +1019,7 @@ class MainWindow(QMainWindow):
             lambda: self._fill_window_list_menu(self._window_list_menu))
 
         # ---------- 帮助 ----------
-        m_help = mb.addMenu("帮助(&H)")
+        m_help = mb.addMenu(i18n.t('menu.help'))
 
         a = QAction(i18n.t('action.check_updates'), self)
         a.triggered.connect(self._check_updates)
@@ -1126,43 +1126,53 @@ class MainWindow(QMainWindow):
         from .toolbar import (NavicatCategoryBar, RibbonActionSpec, RibbonBar)
         specs = [
             RibbonActionSpec(
-                'new_connection', i18n.t('action.new_connection'), '新建连接',
+                'new_connection', i18n.t('action.new_connection'),
+                i18n.t('action.new_connection'),
                 self._new_connection, 'mdi.plug', 'connect', '连接',
                 local_icon='new_connection'),
             RibbonActionSpec(
-                'edit_connection', '编辑连接', '编辑连接',
+                'edit_connection', i18n.t('ribbon.edit_connection'),
+                i18n.t('ribbon.edit_connection'),
                 self._edit_current_connection, 'mdi.connection', 'edit',
                 '连接', needs_connection=True, local_icon='edit_connection'),
             RibbonActionSpec(
-                'refresh_tree', i18n.t('toolbar.refresh'), '刷新对象树',
+                'refresh_tree', i18n.t('toolbar.refresh'),
+                strip_emoji(i18n.t('toolbar.refresh')),
                 self._refresh_tree, 'mdi.refresh', 'refresh', '连接',
                 local_icon='refresh'),
             RibbonActionSpec(
-                'new_table', i18n.t('toolbar.new_table'), '新建表',
+                'new_table', i18n.t('toolbar.new_table'),
+                strip_emoji(i18n.t('toolbar.new_table')),
                 self._new_table_designer, 'mdi.table-plus', 'table', '表',
                 local_icon='new_table'),
             RibbonActionSpec(
-                'edit_data', i18n.t('toolbar.edit_data'), '编辑数据',
+                'edit_data', i18n.t('toolbar.edit_data'),
+                strip_emoji(i18n.t('toolbar.edit_data')),
                 self._edit_current_table, 'mdi.table-edit', 'edit', '表',
                 needs_connection=True, local_icon='edit_data'),
             RibbonActionSpec(
-                'design_table', '设计表', '设计表',
+                'design_table', i18n.t('ribbon.design_table'),
+                i18n.t('ribbon.design_table'),
                 self._design_current_table, 'mdi.table-cog', 'design', '表',
                 needs_connection=True, local_icon='design_table'),
             RibbonActionSpec(
-                'import_data', i18n.t('toolbar.import'), '导入数据',
+                'import_data', i18n.t('toolbar.import'),
+                strip_emoji(i18n.t('toolbar.import')),
                 self._import_current_table, 'mdi.import', 'import', '表',
                 needs_connection=True, local_icon='import'),
             RibbonActionSpec(
-                'export_data', i18n.t('toolbar.export'), '导出结果',
+                'export_data', i18n.t('toolbar.export'),
+                strip_emoji(i18n.t('toolbar.export')),
                 self._export_current_result, 'mdi.export', 'export', '表',
                 needs_connection=True, local_icon='export'),
             RibbonActionSpec(
-                'backup', '备份/快照', '备份',
+                'backup', i18n.t('ribbon.backup_snapshot'),
+                i18n.t('ribbon.backup_snapshot'),
                 self._open_snapshot, 'mdi.backup-restore', 'backup', '表',
                 needs_connection=True, local_icon='backup'),
             RibbonActionSpec(
-                'toggle_panels', '显示/隐藏工具面板', '面板',
+                'toggle_panels', i18n.t('ribbon.toggle_panels'),
+                i18n.t('ribbon.toggle_panels'),
                 self._toggle_right_dock, 'mdi.view-dashboard', 'view', '视图',
                 local_icon='panel'),
             RibbonActionSpec(
@@ -1178,31 +1188,38 @@ class MainWindow(QMainWindow):
                 self._exec_explain, 'mdi.chart-timeline', 'explain', '查询',
                 needs_connection=True, local_icon='explain'),
             RibbonActionSpec(
-                'ai_assistant', 'AI SQL 助手', 'AI 助手',
+                'ai_assistant', i18n.t('ribbon.ai_assistant'),
+                i18n.t('ribbon.ai_assistant'),
                 self._open_ai_sql_dialog, 'mdi.robot', 'ai', '工具',
                 local_icon='ai'),
             RibbonActionSpec(
-                'settings', '设置', '设置',
+                'settings', i18n.t('ribbon.settings'),
+                i18n.t('ribbon.settings'),
                 self._open_settings, 'mdi.cog', 'tool', '工具',
                 local_icon='settings'),
             RibbonActionSpec(
-                'user_management', '用户管理', '用户管理',
+                'user_management', i18n.t('ribbon.user_management'),
+                i18n.t('ribbon.user_management'),
                 self._open_user_management, 'mdi.account', 'settings',
                 '用户', needs_connection=True, local_icon='settings'),
             RibbonActionSpec(
-                'reports', '报表', '报表',
+                'reports', i18n.t('ribbon.reports'),
+                i18n.t('ribbon.reports'),
                 self._open_reports, 'mdi.file-chart', 'view',
                 '报表', needs_connection=True, local_icon='view'),
             RibbonActionSpec(
-                'backup_center', '备份中心', '备份中心',
+                'backup_center', i18n.t('ribbon.backup_center'),
+                i18n.t('ribbon.backup_center'),
                 self._open_backup_center, 'mdi.backup-restore', 'backup',
                 '备份', local_icon='backup'),
             RibbonActionSpec(
-                'scheduler', '计划任务', '计划任务',
+                'scheduler', i18n.t('ribbon.scheduler'),
+                i18n.t('ribbon.scheduler'),
                 self._open_scheduler, 'mdi.clock-outline', 'new_query',
                 '计划', needs_connection=True, local_icon='new_query'),
             RibbonActionSpec(
-                'er_model', 'ER 模型', 'ER 模型',
+                'er_model', i18n.t('ribbon.er_model'),
+                i18n.t('ribbon.er_model'),
                 self._open_er_diagram, 'mdi.sitemap', 'view',
                 '模型', needs_connection=True, local_icon='view'),
         ]
@@ -1217,16 +1234,16 @@ class MainWindow(QMainWindow):
             specs.sort(key=lambda spec: rank.get(spec.group, len(rank)))
         tb = RibbonBar(specs, self)
         categories = [
-            ('连接', '连接', 'new_connection'),
-            ('用户', '用户', 'cat_user'),
-            ('表', '表', 'new_table'),
-            ('视图', '视图', 'view'),
-            ('查询', '查询', 'new_query'),
-            ('报表', '报表', 'cat_report'),
-            ('备份', '备份', 'cat_backup'),
-            ('计划', '计划', 'cat_schedule'),
-            ('模型', '模型', 'cat_model'),
-            ('工具', '工具', 'settings'),
+            ('连接', i18n.t('ribbon.cat.connect'), 'new_connection'),
+            ('用户', i18n.t('ribbon.cat.user'), 'cat_user'),
+            ('表', i18n.t('ribbon.cat.table'), 'new_table'),
+            ('视图', i18n.t('ribbon.cat.view'), 'view'),
+            ('查询', i18n.t('ribbon.cat.query'), 'new_query'),
+            ('报表', i18n.t('ribbon.cat.report'), 'cat_report'),
+            ('备份', i18n.t('ribbon.cat.backup'), 'cat_backup'),
+            ('计划', i18n.t('ribbon.cat.plan'), 'cat_schedule'),
+            ('模型', i18n.t('ribbon.cat.model'), 'cat_model'),
+            ('工具', i18n.t('ribbon.cat.tools'), 'settings'),
         ]
         category_bar = NavicatCategoryBar(categories, self)
         category_bar.category_selected.connect(self._select_navicat_category)
@@ -1238,9 +1255,9 @@ class MainWindow(QMainWindow):
         if getattr(self, 'env_bar', None) is not None:
             self._env_action = tb.addWidget(self.env_bar)
         menu_btn = QToolButton(self)
-        menu_btn.setText('菜单')
+        menu_btn.setText(i18n.t('toolbar.menu_button'))
         menu_btn.setToolButtonStyle(Qt.ToolButtonTextOnly)
-        menu_btn.setToolTip('备用主菜单（菜单栏点不到时使用）')
+        menu_btn.setToolTip(i18n.t('toolbar.menu_tip'))
         menu_btn.setPopupMode(QToolButton.InstantPopup)
         menu = QMenu(menu_btn)
         menu.aboutToShow.connect(
@@ -1361,8 +1378,10 @@ class MainWindow(QMainWindow):
             pages.pop(group, None)
             return self._show_category_page(group)
         if index < 0:
-            index = self.tabs.addTab(page, group)
-            self.tabs.setTabToolTip(index, f'{group}分类内容页')
+            from .category_pages import category_display
+            index = self.tabs.addTab(page, category_display(group))
+            self.tabs.setTabToolTip(
+                index, f'{category_display(group)}')
         if group in ('用户', '模型'):
             if not self._category_cache_valid(page):
                 if group == '模型':

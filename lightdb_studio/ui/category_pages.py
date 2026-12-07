@@ -10,6 +10,24 @@ from PySide6.QtWidgets import (
 )
 from ..utils.i18n import i18n
 
+_CATEGORY_KEYS = {
+    '连接': 'ribbon.cat.connect',
+    '用户': 'ribbon.cat.user',
+    '表': 'ribbon.cat.table',
+    '视图': 'ribbon.cat.view',
+    '查询': 'ribbon.cat.query',
+    '报表': 'ribbon.cat.report',
+    '备份': 'ribbon.cat.backup',
+    '计划': 'ribbon.cat.plan',
+    '模型': 'ribbon.cat.model',
+    '工具': 'ribbon.cat.tools',
+}
+
+
+def category_display(category):
+    key = _CATEGORY_KEYS.get(str(category))
+    return i18n.t(key) if key else str(category)
+
 
 class CategoryListPage(QWidget):
     activated = Signal(str)
@@ -22,15 +40,16 @@ class CategoryListPage(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(14, 12, 14, 12)
         layout.setSpacing(8)
-        self.title_label = QLabel(category)
+        self.title_label = QLabel(category_display(category))
         self.title_label.setStyleSheet('font-size: 16px; font-weight: 600;')
         self.header = QHBoxLayout()
         self.header.addWidget(self.title_label)
         self.header.addStretch()
         self.manage_btn = QPushButton(i18n.t('category.manage'))
-        self.manage_btn.setToolTip(f'直接打开{category}管理对话框')
+        self.manage_btn.setToolTip(
+            f'{i18n.t("category.manage")} {category_display(category)}')
         self.manage_btn.setAccessibleName(
-            f'{i18n.t("category.manage")} {category}')
+            f'{i18n.t("category.manage")} {category_display(category)}')
         self.manage_btn.clicked.connect(self.manage_requested.emit)
         self.header.addWidget(self.manage_btn)
         layout.addLayout(self.header)
@@ -48,9 +67,9 @@ class CategoryListPage(QWidget):
         self.table.cellDoubleClicked.connect(self._on_double_click)
         layout.addWidget(self.table, 1)
 
-    def set_loading(self, message='加载中…'):
+    def set_loading(self, message=None):
         self.table.setRowCount(0)
-        self.hint_label.setText(message)
+        self.hint_label.setText(message or i18n.t('common.loading'))
 
     def add_action_button(self, label, callback, tooltip=''):
         if label in self._action_buttons:
@@ -65,6 +84,8 @@ class CategoryListPage(QWidget):
         return button
 
     def set_content(self, title, headers, rows, hint=''):
+        if str(title) == str(self.category):
+            title = category_display(title)
         self.title_label.setText(title)
         self.hint_label.setText(hint)
         self.table.setSortingEnabled(False)

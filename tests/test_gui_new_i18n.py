@@ -39,5 +39,10 @@ def test_new_feature_english_labels(qapp):
             assert job.backup_keep_chains_spin.suffix().strip() == 'chains'
         finally:
             job.close()
+
+        from lightdb_studio.ui.category_pages import category_display
+        assert category_display('连接') == 'Connect'
+        assert i18n.t('history.all_connections') == 'All connections'
+        assert i18n.t('ribbon.cat.backup') == 'Backup'
     finally:
         i18n.set_lang(old)

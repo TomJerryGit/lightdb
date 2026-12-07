@@ -209,7 +209,8 @@ class ObjectTree(QWidget):
         bar_layout.setSpacing(4)
 
         self.filter_edit = QLineEdit()
-        self.filter_edit.setPlaceholderText("过滤表名...")
+        self.filter_edit.setPlaceholderText(
+            i18n.t('tree.filter_placeholder'))
         self.filter_edit.textChanged.connect(self._apply_filter)
         bar_layout.addWidget(self.filter_edit)
 

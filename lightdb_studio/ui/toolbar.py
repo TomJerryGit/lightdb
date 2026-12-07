@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 )
 
 from .theme import DESIGN_TOKENS, icon_color
+from ..utils.i18n import i18n
 
 ASSET_ICON_DIR = Path(__file__).resolve().parent.parent / 'assets' / 'icons'
 
@@ -275,7 +276,7 @@ class NavicatCategoryBar(QToolBar):
             button.installEventFilter(self)
         self._overflow_btn = QToolButton(self)
         self._overflow_btn.setText('»')
-        self._overflow_btn.setToolTip('更多分类')
+        self._overflow_btn.setToolTip(i18n.t('category.more'))
         self._overflow_btn.setPopupMode(QToolButton.InstantPopup)
         self._overflow_btn.setAutoRaise(True)
         menu = QMenu(self._overflow_btn)
@@ -334,7 +335,7 @@ class NavicatCategoryBar(QToolBar):
                 lambda _checked=False, g=group:
                 self.category_selected.emit(g))
         if menu.isEmpty():
-            menu.addAction('（无更多分类）').setEnabled(False)
+            menu.addAction(i18n.t('category.none')).setEnabled(False)
 
     def select(self, group):
         previous = getattr(self, '_current_group', '')
@@ -658,7 +659,7 @@ class RibbonBar(QToolBar):
                 action.setEnabled(bool(button and button.isEnabled()))
                 action.triggered.connect(spec.callback)
         if menu.isEmpty():
-            menu.addAction('（无隐藏操作）').setEnabled(False)
+            menu.addAction(i18n.t('toolbar.none_hidden')).setEnabled(False)
 
     def refresh_icons(self, color=None):
         """task-52：主题切换后按新 icon token 重新渲染本地 SVG 图标。"""
