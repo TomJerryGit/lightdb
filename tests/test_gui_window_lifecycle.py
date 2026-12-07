@@ -56,11 +56,12 @@ def test_shortcut_actions_are_unique(window):
 
 
 def test_tools_menu_is_grouped(window):
+    from lightdb_studio.utils.i18n import i18n
     top = window._tools_menu
     assert 1 <= len(top.actions()) <= 8
     labels = [a.text() for a in top.actions()]
-    assert 'AI 与协作' in labels
-    assert '系统' in labels
+    assert i18n.t('tools.group.ai') in labels
+    assert i18n.t('tools.group.system') in labels
     for action in top.actions():
         assert action.menu() is not None
 

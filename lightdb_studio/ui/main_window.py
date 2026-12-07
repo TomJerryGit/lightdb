@@ -631,14 +631,14 @@ class MainWindow(QMainWindow):
         # ---------- 编辑 ----------
         m_edit = mb.addMenu(i18n.t('menu.edit'))
 
-        a = QAction("关闭当前标签", self)
+        a = QAction(i18n.t('action.close_tab'), self)
         a.setShortcut(QKeySequence("Ctrl+W"))
         a.triggered.connect(
             lambda: self._close_tab(self.tabs.currentIndex()))
         m_edit.addAction(a)
         self._close_tab_action = a
 
-        a = QAction("格式化 SQL", self)
+        a = QAction(i18n.t('action.format_sql'), self)
         a.setShortcut(QKeySequence("Ctrl+Shift+F"))
         a.triggered.connect(self._format_sql)
         m_edit.addAction(a)
@@ -883,16 +883,19 @@ class MainWindow(QMainWindow):
         m_tools.addAction(a)
 
         a = QAction(i18n.t('action.create_default_backup_root'), self)
+        a.setProperty('tool_group', '运维')
         a.setToolTip('创建 ~/.lightdb_studio/backup_chains 并设为当前备份根目录')
         a.triggered.connect(self._create_default_backup_root)
         m_tools.addAction(a)
 
         a = QAction(i18n.t('action.set_backup_root'), self)
+        a.setProperty('tool_group', '运维')
         a.setToolTip('选择或创建增量备份链根目录；会记住选择并用于备份分类页')
         a.triggered.connect(self._choose_backup_root)
         m_tools.addAction(a)
 
         a = QAction(i18n.t('action.backup_center'), self)
+        a.setProperty('tool_group', '运维')
         a.setToolTip('增量备份链：基线/增量列表、创建、prune、恢复向导')
         a.triggered.connect(self._open_backup_center)
         m_tools.addAction(a)
@@ -997,10 +1000,12 @@ class MainWindow(QMainWindow):
         m_tools.addAction(a)
 
         m_tools.addSeparator()
-        a = QAction("👥 用户管理...", self)
+        a = QAction(i18n.t('tools.user_management'), self)
+        a.setProperty('tool_group', '系统')
         a.triggered.connect(self._open_user_management)
         m_tools.addAction(a)
-        a = QAction("🪟 新建窗口", self)
+        a = QAction(i18n.t('tools.new_window'), self)
+        a.setProperty('tool_group', '系统')
         a.setShortcut(QKeySequence("Ctrl+Shift+N"))
         a.triggered.connect(self._new_window)
         m_tools.addAction(a)
@@ -1010,11 +1015,11 @@ class MainWindow(QMainWindow):
         m_window = mb.addMenu(i18n.t('menu.window'))
         m_window.addAction(self._new_window_action)
         m_window.addAction(self._close_tab_action)
-        a = QAction("关闭窗口", self)
+        a = QAction(i18n.t('window.close'), self)
         a.triggered.connect(self.close)
         m_window.addAction(a)
         m_window.addSeparator()
-        self._window_list_menu = m_window.addMenu("窗口列表")
+        self._window_list_menu = m_window.addMenu(i18n.t('window.list'))
         self._window_list_menu.aboutToShow.connect(
             lambda: self._fill_window_list_menu(self._window_list_menu))
 
@@ -1027,7 +1032,7 @@ class MainWindow(QMainWindow):
 
         m_help.addSeparator()
 
-        a = QAction("关于", self)
+        a = QAction(i18n.t('action.about'), self)
         a.triggered.connect(self._show_about)
         m_help.addAction(a)
         a = QAction(i18n.t('action.shortcut_help'), self)
@@ -1038,7 +1043,7 @@ class MainWindow(QMainWindow):
         # 另在工具栏提供「☰ 菜单」入口（见 _build_toolbar）。
         mb.setNativeMenuBar(False)
         mb.setFocusPolicy(Qt.StrongFocus)
-        self._menu_focus_action = QAction("聚焦菜单栏", self)
+        self._menu_focus_action = QAction(i18n.t('action.focus_menu'), self)
         self._menu_focus_action.setShortcut(QKeySequence("F10"))
         self._menu_focus_action.triggered.connect(mb.setFocus)
         self.addAction(self._menu_focus_action)
@@ -1066,6 +1071,7 @@ class MainWindow(QMainWindow):
                 self._open_toolbox(key))
             utils_menu.addAction(a)
         self._utils_menu = utils_menu
+        self._localize_tools_menu(m_tools)
         self._normalize_menu_texts()
         self._tools_menu = m_tools
         self._action_registry = ActionRegistry.from_window(self)
@@ -4591,6 +4597,73 @@ class MainWindow(QMainWindow):
         except Exception:
             self._tray_icon = None
 
+    def _localize_tools_menu(self, tools):
+        """Tools 子菜单是重组后的动态 QMenu：按稳定 key 重译，避免夹中文。"""
+        group_keys = {
+            '数据工具': 'tools.group.data',
+            '运维': 'tools.group.ops',
+            '数据治理': 'tools.group.governance',
+            'AI 与协作': 'tools.group.ai',
+            '系统': 'tools.group.system',
+        }
+        action_keys = {
+            '刷新对象浏览器': 'tools.refresh_tree',
+            '自定义工具栏…': 'tools.customize_toolbar',
+            '显示/隐藏工具面板': 'tools.toggle_panel',
+            'SQL 审查...': 'tools.review',
+            '提交审查': 'tools.submit_review',
+            '数据血缘...': 'tools.lineage',
+            '快照 / 克隆...': 'tools.snapshot',
+            '生产面板：复制 / 指标 / 二进制快照...': 'tools.production',
+            '数据库迁移...': 'tools.migration',
+            'AI 对话': 'tools.ai_chat',
+            'AI SQL 助手...': 'tools.ai_sql',
+            'SQL 示例库': 'tools.examples',
+            '协作会话': 'tools.collab',
+            '性能监控': 'tools.perf',
+            '数据质量检查': 'tools.quality',
+            '数据质量 2.0': 'tools.quality2',
+            '健康度检查': 'tools.health',
+            '智能告警': 'tools.alerts',
+            '任务调度': 'tools.scheduler',
+            '数据资产': 'tools.assets',
+            '数据地图': 'tools.data_map',
+            '报表管理': 'tools.reports',
+            '脱敏规则': 'tools.masking',
+            '团队配置': 'tools.team',
+            '云同步': 'tools.cloud',
+            '插件管理': 'tools.plugins',
+            '审计日志': 'tools.audit',
+            '设置...': 'tools.settings',
+        }
+
+        def clean(text):
+            return strip_emoji(str(text or '')).replace('&', '').strip()
+
+        def visit(menu):
+            for action in menu.actions():
+                if action.isSeparator():
+                    continue
+                submenu = action.menu()
+                key = action.property('i18n_key')
+                label = clean(action.text())
+                if submenu is not None:
+                    key = key or group_keys.get(label)
+                    if key:
+                        action.setProperty('i18n_key', key)
+                        action.setText(i18n.t(key))
+                    visit(submenu)
+                else:
+                    key = key or action_keys.get(label)
+                    if key:
+                        action.setProperty('i18n_key', key)
+                        action.setText(i18n.t(key))
+
+        try:
+            visit(tools)
+        except Exception:
+            pass
+
     def _normalize_menu_texts(self):
         """菜单统一用图标而非 emoji，避免不同字体下宽度/颜色不一致。"""
         for action in self.findChildren(QAction):
@@ -4610,6 +4683,10 @@ class MainWindow(QMainWindow):
         groups = {name: QMenu(name, self) for name in names}
         for action in actions:
             text = action.text() or ''
+            explicit_group = action.property('tool_group')
+            if explicit_group in groups:
+                groups[explicit_group].addAction(action)
+                continue
             if any(k in text for k in (
                     'AI', 'SQL 助手', 'SQL 示例库', '协作', '团队',
                     '云同步', '插件')):
