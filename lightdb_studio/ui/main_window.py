@@ -1301,6 +1301,11 @@ class MainWindow(QMainWindow):
         if widget is None:
             from .table_list import TableListWidget
             widget = TableListWidget(self)
+        try:
+            from ..utils.ui_i18n import translate_widget_tree
+            translate_widget_tree(widget)
+        except Exception:
+            pass
             widget.table_activated.connect(self._open_data_editor)
             widget.design_table_requested.connect(
                 self._design_table_from_list)
@@ -1311,8 +1316,9 @@ class MainWindow(QMainWindow):
             self._table_list_widget = widget
         index = self.tabs.indexOf(widget)
         if index < 0:
-            index = self.tabs.addTab(widget, '表')
-            self.tabs.setTabToolTip(index, '当前库的表列表（双击打开）')
+            index = self.tabs.addTab(widget, i18n.t('ribbon.cat.table'))
+            self.tabs.setTabToolTip(
+                index, i18n.t('table.list_tip'))
         widget.refresh(self._get_current_conn())
         self.tabs.setCurrentIndex(index)
 
