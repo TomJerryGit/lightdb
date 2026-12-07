@@ -143,12 +143,15 @@ def test_backup_root_menu_actions(tmp_path, monkeypatch):
     cfg.settings.auto_connect = False
     win = MainWindow(cfg)
     win.do_startup_restore = lambda: None
+    win._ensure_toolbar()
     try:
+        from lightdb_studio.utils.i18n import i18n as _i18n
         all_texts = [a.text() for m in win.findChildren(
             __import__('PySide6.QtWidgets', fromlist=['QMenu']).QMenu)
             for a in m.actions()]
-        assert '新建默认备份根目录' in all_texts
-        assert '设置备份根目录...' in all_texts
+        print(f'  → 备份入口: {len(all_texts)} 个菜单项')
+        assert _i18n.t('action.create_default_backup_root') in all_texts
+        assert _i18n.t('action.set_backup_root') in all_texts
     finally:
         win.close()
 
