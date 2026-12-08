@@ -503,7 +503,11 @@ class MainWindowMenuMixin:
         self.addAction(self._menu_focus_action)
 
         self._reorganize_tools_menu(m_tools)
-        utils_menu = m_tools.addMenu(i18n.t('menu.utilities'))
+        # 显式创建并保留 Python 引用：QMenu 由 C++ parent 管理，但仅靠
+        # addMenu 的临时返回值在部分 PySide6 生命周期下会被提前回收。
+        utils_menu = QMenu(i18n.t('menu.utilities'), self)
+        self._utils_menu = utils_menu
+        m_tools.addMenu(utils_menu)
         a = QAction(i18n.t('action.toolbox'), self)
         a.triggered.connect(self._open_toolbox)
         utils_menu.addAction(a)
