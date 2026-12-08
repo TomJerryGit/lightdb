@@ -1116,7 +1116,7 @@ class ObjectTree(QWidget):
             try:
                 handler()
             except Exception as e:                    # noqa: BLE001
-                QMessageBox.critical(self, "错误", str(e))
+                QMessageBox.critical(self, i18n.t('msg.title.error'), str(e))
 
     # ---------- 菜单动作实现 ----------
 
@@ -1153,7 +1153,7 @@ class ObjectTree(QWidget):
                 conn.switch_database(db_name)
                 self.clear_table_cache()
             except Exception as e:                    # noqa: BLE001
-                QMessageBox.critical(self, "错误", str(e))
+                QMessageBox.critical(self, i18n.t('msg.title.error'), str(e))
 
     def _reload_table(self, item):
         """刷新此表：强制丢弃缓存并重新加载列/索引/触发器。"""
@@ -1253,7 +1253,7 @@ class ObjectTree(QWidget):
 
     def _drop_table(self, item, name):
         ret = QMessageBox.question(
-            self, "确认", f"确定要删除表 {name} 吗？此操作不可恢复！")
+            self, i18n.t('msg.title.confirm'), f"确定要删除表 {name} 吗？此操作不可恢复！")
         if ret != QMessageBox.Yes:
             return
         conn = self.get_current_connection()
@@ -1261,7 +1261,7 @@ class ObjectTree(QWidget):
             return
         _n, err = conn.execute(f"DROP TABLE `{name}`")
         if err:
-            QMessageBox.critical(self, "错误", err)
+            QMessageBox.critical(self, i18n.t('msg.title.error'), err)
             return
         self._table_cache.pop(self._table_key(item), None)
         parent = item.parent()
@@ -1269,7 +1269,7 @@ class ObjectTree(QWidget):
             self._load_db_children(parent.parent())
 
     def _truncate_table(self, name):
-        ret = QMessageBox.question(self, "确认", f"确定要清空表 {name} 吗？")
+        ret = QMessageBox.question(self, i18n.t('msg.title.confirm'), f"确定要清空表 {name} 吗？")
         if ret != QMessageBox.Yes:
             return
         conn = self.get_current_connection()
@@ -1277,24 +1277,24 @@ class ObjectTree(QWidget):
             return
         _n, err = conn.execute(f"TRUNCATE TABLE `{name}`")
         if err:
-            QMessageBox.critical(self, "错误", err)
+            QMessageBox.critical(self, i18n.t('msg.title.error'), err)
 
     def _drop_procedure(self, name):
-        ret = QMessageBox.question(self, "确认", f"删除存储过程 {name}?")
+        ret = QMessageBox.question(self, i18n.t('msg.title.confirm'), f"删除存储过程 {name}?")
         if ret != QMessageBox.Yes:
             return
         conn = self.get_current_connection()
         if conn:
             _n, err = conn.execute(f"DROP PROCEDURE `{name}`")
             if err:
-                QMessageBox.critical(self, "错误", err)
+                QMessageBox.critical(self, i18n.t('msg.title.error'), err)
 
     def _drop_trigger(self, name):
         conn = self.get_current_connection()
         if conn:
             _n, err = conn.execute(f"DROP TRIGGER `{name}`")
             if err:
-                QMessageBox.critical(self, "错误", err)
+                QMessageBox.critical(self, i18n.t('msg.title.error'), err)
 
     # ==================== 过滤 ====================
 

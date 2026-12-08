@@ -187,6 +187,6 @@ def test_execute_cancel_status_strings():
     import inspect
     import lightdb_studio.ui.main_window as mw
     src = inspect.getsource(mw.MainWindow._on_async_result)
-    assert '完成 (' in src and '已取' in src and '限制' in src
+    assert 'status.done_ms' in src and 'status.truncated' in src
     src_cancel = inspect.getsource(mw.MainWindow._on_async_cancelled)
-    assert '已取消' in src_cancel
+    assert 'status.cancelled' in src_cancel

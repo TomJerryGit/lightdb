@@ -676,7 +676,7 @@ class DBCompareDialog(QDialog):
         try:
             self.run_compare()
         except SchemaCompareError as exc:
-            QMessageBox.warning(self, '提示', str(exc))
+            QMessageBox.warning(self, i18n.t('msg.title.info'), str(exc))
         except Exception as exc:                      # noqa: BLE001
             QMessageBox.critical(self, '对比失败', str(exc))
 

@@ -274,7 +274,7 @@ class QueryBuilderDialog(QDialog):
         try:
             cols, rows = self.conn.query(sql)
         except Exception as e:
-            QMessageBox.critical(self, "错误", str(e))
+            QMessageBox.critical(self, i18n.t('msg.title.error'), str(e))
             return
         # 用一个简单的模态查看结果
         result_dlg = QueryResultDialog(cols, rows, sql, self)

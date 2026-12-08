@@ -125,32 +125,32 @@ class TeamConfigDialog(QDialog):
     def _do_export(self):
         path = self.exp_path.text().strip()
         if not path:
-            QMessageBox.warning(self, "提示", "请选择文件")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), "请选择文件")
             return
         try:
             n = self.mgr.export_connections(
                 self.connections, path,
                 include_passwords=self.exp_inc_pwd.isChecked(),
                 encrypt_key=self.exp_key.text())
-            QMessageBox.information(self, "完成", f"已导出 {n} 个连接")
+            QMessageBox.information(self, i18n.t('msg.title.success'), f"已导出 {n} 个连接")
         except Exception as e:
-            QMessageBox.critical(self, "失败", str(e))
+            QMessageBox.critical(self, i18n.t('msg.title.failure'), str(e))
 
     def _do_import(self):
         path = self.imp_path.text().strip()
         if not path:
-            QMessageBox.warning(self, "提示", "请选择文件")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), "请选择文件")
             return
         try:
             conns = self.mgr.import_connections(path, self.imp_key.text())
             # 通过信号或直接返回给调用方
             self.imported_connections = conns
             QMessageBox.information(
-                self, "完成", f"解析到 {len(conns)} 个连接。\n"
+                self, i18n.t('msg.title.success'), f"解析到 {len(conns)} 个连接。\n"
                 "请返回主窗口完成导入。")
             self.accept()
         except Exception as e:
-            QMessageBox.critical(self, "失败", str(e))
+            QMessageBox.critical(self, i18n.t('msg.title.failure'), str(e))
 
     def _refresh_profiles(self):
         self.profile_list.clear()
@@ -168,10 +168,10 @@ class TeamConfigDialog(QDialog):
         try:
             p = self.mgr.save_team_profile(
                 name.strip(), self.connections, self.exp_key.text())
-            QMessageBox.information(self, "完成", f"已保存到:\n{p}")
+            QMessageBox.information(self, i18n.t('msg.title.success'), f"已保存到:\n{p}")
             self._refresh_profiles()
         except Exception as e:
-            QMessageBox.critical(self, "失败", str(e))
+            QMessageBox.critical(self, i18n.t('msg.title.failure'), str(e))
 
     def _load_profile(self):
         item = self.profile_list.currentItem()
@@ -180,7 +180,7 @@ class TeamConfigDialog(QDialog):
         name = item.data(Qt.UserRole)
         conns = self.mgr.load_profile(name)
         if not conns:
-            QMessageBox.warning(self, "提示", "配置为空")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), "配置为空")
             return
         self.imported_connections = conns
         QMessageBox.information(self, "加载成功",

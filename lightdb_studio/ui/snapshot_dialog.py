@@ -321,7 +321,7 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
     def run_due_now(self) -> dict:
         conn = self.conn_getter() if callable(self.conn_getter) else None
         if conn is None:
-            QMessageBox.warning(self, '提示', '请先选择连接')
+            QMessageBox.warning(self, i18n.t('msg.title.info'), '请先选择连接')
             return {'ok': False, 'created': False, 'error': '无可用连接'}
         report = self.mgr.run_due(conn)
         self._refresh_list()
@@ -346,7 +346,7 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
     def preview_selected_restore(self) -> dict:
         snap = self._get_selected_snapshot()
         if not snap:
-            QMessageBox.warning(self, '提示', '请先选择一个快照')
+            QMessageBox.warning(self, i18n.t('msg.title.info'), '请先选择一个快照')
             return {'ok': False, 'error': '未选择快照'}
         preview = self.mgr.preview_restore(snap)
         self.strategy_status.setText(preview.get('summary') or preview.get('error'))
@@ -366,7 +366,7 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
     def _create(self):
         conn = self.conn_getter()
         if conn is None:
-            QMessageBox.warning(self, "提示", "请先选择连接")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), "请先选择连接")
             return
 
         # 询问名称
@@ -392,7 +392,7 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
             progress.close()
         except Exception as e:
             progress.close()
-            QMessageBox.critical(self, "失败", str(e))
+            QMessageBox.critical(self, i18n.t('msg.title.failure'), str(e))
             return
 
         # create_snapshot 现在返回 SnapshotResult：失败时绝不弹「完成」，
@@ -412,7 +412,7 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
             prefix = (f"同名快照「{requested_name}」已存在，"
                       f"已自动命名为「{actual_name}」。\n\n")
         QMessageBox.information(
-            self, "完成",
+            self, i18n.t('msg.title.success'),
             prefix + f"快照已创建:\n{snap.file}\n"
             f"名称: {actual_name}\n"
             f"大小: {snap.size / 1024:.1f} KB\n"
@@ -426,7 +426,7 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
 
         conn = self.conn_getter()
         if conn is None:
-            QMessageBox.warning(self, "提示", "请先选择连接")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), "请先选择连接")
             return
 
         # P2-5：先预览（语句/表/风险），再确认；真实恢复自带紧急快照与回滚
@@ -459,7 +459,7 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
             progress.close()
         except Exception as e:
             progress.close()
-            QMessageBox.critical(self, "失败", str(e))
+            QMessageBox.critical(self, i18n.t('msg.title.failure'), str(e))
             return
 
         msg = (f"执行 {result.get('executed', 0)} 条 SQL\n"
@@ -474,7 +474,7 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
             msg += '\n\n错误清单:\n' + '\n'.join(
                 f"  - {e}" for e in result['errors'][:20])
         if result.get('ok'):
-            QMessageBox.information(self, "完成", msg)
+            QMessageBox.information(self, i18n.t('msg.title.success'), msg)
         else:
             QMessageBox.critical(self, "恢复未全部成功", msg)
         self._refresh_list()
@@ -484,7 +484,7 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
         if not snap:
             return
         ret = QMessageBox.question(
-            self, "确认",
+            self, i18n.t('msg.title.confirm'),
             f"删除快照 '{snap.name}'？\n（同名重复条目会被一并删除）")
         if ret == QMessageBox.Yes:
             removed = self.mgr.remove(snap.name)
@@ -502,7 +502,7 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
         src_name = self.src_edit.text().strip()
         dst_name = self.dst_edit.text().strip()
         if not src_name or not dst_name:
-            QMessageBox.warning(self, "提示", "请填写源/目标连接名")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), "请填写源/目标连接名")
             return
 
         # 用主窗口的连接表
@@ -512,11 +512,11 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
         src = parent.object_tree.connections.get(src_name)
         dst = parent.object_tree.connections.get(dst_name)
         if src is None or dst is None:
-            QMessageBox.warning(self, "提示", "连接不存在")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), "连接不存在")
             return
 
         ret = QMessageBox.question(
-            self, "确认",
+            self, i18n.t('msg.title.confirm'),
             f"将 '{src_name}' 的表克隆到 '{dst_name}'？\n"
             "目标库同名表可能被覆盖！")
         if ret != QMessageBox.Yes:
@@ -542,7 +542,7 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
             progress.close()
         except Exception as e:
             progress.close()
-            QMessageBox.critical(self, "失败", str(e))
+            QMessageBox.critical(self, i18n.t('msg.title.failure'), str(e))
             return
 
         msg = f"克隆 {result['cloned']} 表，失败 {result['failed']}"
@@ -550,6 +550,6 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
             msg += '\n\n错误清单:\n' + '\n'.join(
                 f"  - {e}" for e in result['errors'][:20])
         if result.get('ok'):
-            QMessageBox.information(self, "完成", msg)
+            QMessageBox.information(self, i18n.t('msg.title.success'), msg)
         else:
             QMessageBox.critical(self, "克隆未全部成功", msg)

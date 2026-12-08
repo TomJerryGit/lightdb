@@ -603,7 +603,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
     def _design_table_from_list(self, table):
         conn = self._get_current_conn()
         if conn is None:
-            QMessageBox.warning(self, '提示', '请先选择一个连接')
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.select_connection'))
             return
         dlg = TableDesigner(conn, self, table_name=table)
         if dlg.exec() == TableDesigner.Accepted:
@@ -615,10 +615,10 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
     def _delete_table_from_list(self, table):
         conn = self._get_current_conn()
         if conn is None:
-            QMessageBox.warning(self, '提示', '请先选择一个连接')
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.select_connection'))
             return
         ret = QMessageBox.question(
-            self, '确认', f'确定要删除表 {table} 吗？此操作不可恢复！')
+            self, i18n.t('msg.title.confirm'), f'确定要删除表 {table} 吗？此操作不可恢复！')
         if ret != QMessageBox.Yes:
             return
         _affected, error = conn.execute(f'DROP TABLE `{table}`')
@@ -629,7 +629,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         if widget is not None:
             widget.refresh(conn)
         self.object_tree.refresh_all()
-        self._set_status(f'已删除表: {table}')
+        self._set_status(i18n.t('status.deleted_table').format(table=table))
 
     def _leave_table_list(self):
         current = self.tabs.currentWidget()
@@ -965,7 +965,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         except Exception:
             pass
         self._rebuild_toolbar()
-        self._set_status('工具栏已更新')
+        self._set_status(i18n.t('status.toolbar_updated'))
 
     def _rebuild_toolbar(self):
         old_ribbon = getattr(self, '_ribbon', None)
@@ -1091,7 +1091,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
     def _open_data_editor(self, table_name, db_name=None):
         conn = self._get_current_conn()
         if conn is None:
-            QMessageBox.warning(self, "提示", "请先选择一个连接")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.select_connection'))
             return
         if not db_name:
             item = self.object_tree.tree.currentItem()
@@ -1113,7 +1113,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         try:
             cols_meta = conn.get_columns(table_name)
         except Exception as e:
-            QMessageBox.critical(self, "错误", str(e))
+            QMessageBox.critical(self, i18n.t('msg.title.error'), str(e))
             return
 
         editor = DataEditor(conn, table_name, cols_meta)
@@ -1269,14 +1269,14 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
     def _export_current_table(self):
         table = self._selected_table_name()
         if not table:
-            self._set_status('请先打开表或在对象树中选择表')
+            self._set_status(i18n.t('status.select_table_first'))
             return
         self._export_table(table)
 
     def _delete_current_table(self):
         table = self._selected_table_name()
         if not table:
-            QMessageBox.information(self, '提示', '请先在对象树中选择一个表')
+            QMessageBox.information(self, i18n.t('msg.title.info'), '请先在对象树中选择一个表')
             return
         self._delete_table_from_list(table)
 
@@ -1309,7 +1309,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             path.mkdir(parents=True, exist_ok=True)
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
         except Exception as exc:                      # noqa: BLE001
-            self._set_status(f'打开日志目录失败: {exc}')
+            self._set_status(i18n.t('status.open_log_failed').format(error=exc))
 
     # ==================== 连接 ====================
 
@@ -1368,7 +1368,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         if editor is not None:
             editor.set_sql(sql)
             editor.setFocus()
-            self._set_status(f'已在新建查询页填入 SQL（{len(sql)} 字符）')
+            self._set_status(i18n.t('status.sql_filled').format(n=len(sql)))
 
     def _schema_provider(self):
         """供 AI Chat 使用"""
@@ -1457,7 +1457,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         conns = [c for c in self.config.connections if c.name == name] \
             if name else list(self.config.connections)
         if not conns:
-            QMessageBox.information(self, '提示', '没有可导出的连接')
+            QMessageBox.information(self, i18n.t('msg.title.info'), '没有可导出的连接')
             return None
         path, _ = QFileDialog.getSaveFileName(
             self, '导出连接', 'lightdb_connections.json',
@@ -1506,7 +1506,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         rows = [list(r) for r in getattr(result, '_orig_rows', [])] \
             if result is not None else []
         if not rows:
-            QMessageBox.information(self, '提示', '当前没有可导出的结果')
+            QMessageBox.information(self, i18n.t('msg.title.info'), i18n.t('msg.no_export_result'))
             return None
         columns = list(getattr(result, '_all_columns', []) or [])
         ext = {'json': '.json', 'sql_insert': '.sql'}[fmt]
@@ -1523,7 +1523,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         except Exception as exc:                      # noqa: BLE001
             QMessageBox.critical(self, '导出失败', str(exc))
             return {'ok': False, 'error': str(exc)}
-        QMessageBox.information(self, '完成', f'已导出 {count} 行到:\n{path}')
+        QMessageBox.information(self, i18n.t('msg.title.success'), f'已导出 {count} 行到:\n{path}')
         return {'ok': True, 'rows': count, 'path': path}
 
     # ==================== G1：连接编辑/复制/删除 ====================
@@ -1599,7 +1599,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         info = next(
             (c for c in self.config.connections if c.name == name), None)
         if info is None:
-            self._set_status(f'最近连接不存在: {name}', error=True)
+            self._set_status(i18n.t('status.recent_missing').format(name=name), error=True)
             return
         existing = self.object_tree.connections.get(name)
         if existing is not None and existing.is_connected():
@@ -1629,7 +1629,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
     def _edit_current_connection(self):
         name = self._current_connection_name()
         if not name:
-            QMessageBox.information(self, '提示', '请先在左侧选择一个连接')
+            QMessageBox.information(self, i18n.t('msg.title.info'), i18n.t('msg.select_connection_left'))
             return None
         result = edit_connection(self, self.config, name)
         if not result.get('ok'):
@@ -1658,7 +1658,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
     def _duplicate_current_connection(self):
         name = self._current_connection_name()
         if not name:
-            QMessageBox.information(self, '提示', '请先在左侧选择一个连接')
+            QMessageBox.information(self, i18n.t('msg.title.info'), i18n.t('msg.select_connection_left'))
             return None
         new_name, ok = QInputDialog.getText(
             self, '复制连接', '新连接名称:', text=name + ' - 副本')
@@ -1676,7 +1676,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
     def _delete_current_connection(self):
         name = self._current_connection_name()
         if not name:
-            QMessageBox.information(self, '提示', '请先在左侧选择一个连接')
+            QMessageBox.information(self, i18n.t('msg.title.info'), i18n.t('msg.select_connection_left'))
             return None
         result = delete_connection(self.config, name, ask=True,
                                    confirmer=lambda t, m: QMessageBox.question(
@@ -1697,7 +1697,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         conn = self.object_tree.connections.get(conn_name) or \
             self._get_current_conn()
         if conn is None:
-            QMessageBox.warning(self, '提示', '请先选择一个连接')
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.select_connection'))
             return None
         dlg = TableDesigner(conn, self, table_name=table)
         if dlg.exec() == TableDesigner.Accepted:
@@ -1708,7 +1708,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         conn = self.object_tree.connections.get(conn_name) or \
             self._get_current_conn()
         if conn is None:
-            QMessageBox.warning(self, '提示', '请先选择一个连接')
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.select_connection'))
             return None
         self._import_csv(table)
         return True
@@ -1717,7 +1717,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         conn = self.object_tree.connections.get(conn_name) or \
             self._get_current_conn()
         if conn is None:
-            QMessageBox.warning(self, '提示', '请先选择一个连接')
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.select_connection'))
             return None
         self._export_table(table)
         return True
@@ -1758,7 +1758,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             # 来的一条错误信息 —— 启动期恢复是 `QTimer.singleShot(0)`，
             # 完全可能排在用户的第一次查询之后）。
             if self.status_label.text().strip() in ('', '就绪'):
-                self._set_status('已跳过自动连接（「启动时自动连接」已关闭）')
+                self._set_status(i18n.t('status.autoconnect_skipped'))
             return
 
         infos = list(self.config.connections)
@@ -1803,7 +1803,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         elif first_failure:
             self._set_status(first_failure, error=True)
         elif not ok_count:
-            self._set_status('自动连接: 没有连上的连接')
+            self._set_status(i18n.t('status.autoconnect_none'))
         # P1-3：只要有连接成功，后台刷新一次 schema 缓存（自动补全用）
         if ok_count:
             self._refresh_schema_cache_async()
@@ -1902,7 +1902,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         sql = editor.textCursor().selectedText().replace(
             '\u2029', '\n').strip()
         if not sql:
-            self._set_status('未选中 SQL')
+            self._set_status(i18n.t('status.no_selection'))
             return
         self._execute_sql_async(sql, editor, result)
 
@@ -1915,7 +1915,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         except Exception:
             sql = ''
         if not sql:
-            self._set_status('当前光标处没有可执行语句')
+            self._set_status(i18n.t('status.no_statement'))
             return
         self._execute_sql_async(sql, editor, result)
 
@@ -1934,7 +1934,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
     def _execute_sql(self, sql: str, editor: SQLEditor, result: ResultTable):
         conn = self._get_current_conn()
         if conn is None or not conn.is_connected():
-            QMessageBox.warning(self, "提示", "请先选择一个连接")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.select_connection'))
             return
 
         self.status_label.setText(i18n.t('status.executing'))
@@ -2004,14 +2004,14 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
                     editor.highlight_error_token(err_code, any_error, sql=sql)
             except Exception:
                 pass
-            self._set_status(f"错误: {any_error}", error=True)
+            self._set_status(i18n.t('status.error').format(error=any_error), error=True)
             self.history.add(sql, conn.config.name, False, elapsed)
         else:
             if last_cols:
                 result.show_result(last_cols, last_rows, elapsed)
             else:
                 result.show_message(last_msg)
-            self._set_status(f"完成 ({elapsed:.1f} ms)")
+            self._set_status(i18n.t('status.done_ms').format(ms=elapsed))
             self.history.add(sql, conn.config.name, True, elapsed)
             # P1-3：成功执行清除上一次的错误高亮
             try:
@@ -2089,15 +2089,15 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             return
         if params is not None and len(statements) > 1:
             QMessageBox.warning(
-                self, '提示', '参数化执行只支持单条 SQL 语句。')
+                self, i18n.t('msg.title.info'), i18n.t('msg.parameterized_single'))
             return
         conn = self._get_current_conn()
         if conn is None or not conn.is_connected():
-            QMessageBox.warning(self, "提示", "请先选择一个连接")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.select_connection'))
             return
         if self._query_busy:
-            QMessageBox.information(self, "提示",
-                                    "已有查询正在执行，请等待完成或先取消。")
+            QMessageBox.information(self, i18n.t('msg.title.info'),
+                                    i18n.t('msg.query_running'))
             return
 
         max_rows = self._effective_max_rows()
@@ -2114,7 +2114,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         if load_more:
             result.set_loading_more(True)
         else:
-            self._set_status('执行中…（可点 查询 → 取消当前查询 取消）')
+            self._set_status(i18n.t('status.executing'))
         try:
             timeout = int(getattr(self.settings, 'query_timeout', 0) or 0)
         except (TypeError, ValueError):
@@ -2140,10 +2140,9 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
                                truncated=bool(payload.get('truncated')))
             ctx['rows_loaded'] = result.rows_loaded
             if payload.get('truncated'):
-                self._set_status(f"已加载 {result.rows_loaded} 行"
-                                 f"（还有更多，可继续『加载更多』）")
+                self._set_status(i18n.t('status.loaded_rows').format(n=result.rows_loaded))
             else:
-                self._set_status(f"已加载全部 {result.rows_loaded} 行")
+                self._set_status(i18n.t('status.loaded_all_rows').format(n=result.rows_loaded))
             return
 
         cols = list(payload.get('columns') or [])
@@ -2155,7 +2154,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
                 cols, rows, elapsed, truncated=truncated,
                 limit=self._effective_max_rows() if truncated else None)
         else:
-            result.show_message(payload.get('message') or '执行完成')
+            result.show_message(payload.get('message') or i18n.t('status.execution_done'))
         # P1-3：成功执行清除编辑器错误高亮
         try:
             editor = ctx.get('editor')
@@ -2164,18 +2163,17 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
                 editor.clear_error_highlight()
         except Exception:
             pass
-        status = f"完成 ({elapsed:.1f} ms)"
+        status = i18n.t('status.done_ms').format(ms=elapsed)
         statement_count = len(ctx.get('statements') or [])
         if statement_count > 1:
-            status += (f" · 共执行 {statement_count} 条语句"
-                       f"（结果显示最后一条）")
-        status += f" · {len(rows)} 行"
+            status += i18n.t('status.multi_statements').format(n=statement_count)
+        status += i18n.t('status.rows_suffix').format(n=len(rows))
         message = payload.get('message') or ''
         if message and not cols:
-            status += f" - {message}"
+            status += i18n.t('status.message_suffix').format(message=message)
         if truncated:
-            status += (f"；结果已截断：已取 {len(rows)} 行 / 限制 "
-                       f"{self._effective_max_rows()} 行（可点『加载更多』继续）")
+            status += i18n.t('status.truncated').format(
+                rows=len(rows), limit=self._effective_max_rows())
         self._set_status(status)
         try:
             self.history.add(ctx['sql'], ctx['conn_name'], True, elapsed)
@@ -2223,7 +2221,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
                 ctx['result'].show_load_more(True)
             except Exception:
                 pass
-            self._set_status(f"加载更多失败: {text}", error=True)
+            self._set_status(i18n.t('status.load_more_failed').format(error=text), error=True)
             return
         try:
             ctx['result'].show_error(text, errno=errno, sqlstate=sqlstate)
@@ -2239,7 +2237,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
                     sql=';\n'.join(ctx.get('statements') or []))
         except Exception:
             pass
-        self._set_status(f"错误: {text}", error=True)
+        self._set_status(i18n.t('status.error').format(error=text), error=True)
         try:
             elapsed = (time.time() - ctx.get('started', time.time())) * 1000
             self.history.add(ctx['sql'], ctx['conn_name'], False, elapsed)
@@ -2251,16 +2249,15 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         ctx = self._active_ctx
         if ctx is None:
             return
-        reason = str(reason or '已取消')
+        reason = str(reason or i18n.t('status.cancelled_default'))
         result = ctx['result']
         try:
             if ctx.get('load_more'):
                 result.set_loading_more(False)
             else:
                 result.show_error(
-                    f"查询已取消：{reason}\n"
-                    f"（本引擎取消 = KILL 连接；连接会尝试自动重连，"
-                    f"服务器端语句可能仍在收尾）")
+                    i18n.t('status.query_cancelled').format(reason=reason) + '\n'
+                    + i18n.t('status.cancel_explained'))
         except Exception:
             pass
         # 取消：清除错误高亮（本次执行没有可定位的 SQL 错误位置）
@@ -2270,7 +2267,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
                 editor.clear_error_highlight()
         except Exception:
             pass
-        self._set_status(f"已取消（{reason}）", error=True)
+        self._set_status(i18n.t('status.cancelled').format(reason=reason), error=True)
 
     def _on_async_finished(self):
         ctx = self._active_ctx
@@ -2299,14 +2296,17 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             return
         try:
             conn.connect()
-            suffix = '；连接已自动重连'
+            suffix = i18n.t('status.reconnected')
+            failed = False
         except Exception as exc:                      # noqa: BLE001
-            suffix = f'；自动重连失败: {exc}'
+            suffix = i18n.t('status.reconnect_failed').format(error=exc)
+            failed = True
         current = self.status_label.text()
-        if '连接已自动重连' in current or '自动重连失败' in current:
+        if any(k in current for k in (
+                i18n.t('status.reconnected'),
+                i18n.t('status.reconnect_failed').split('{', 1)[0])):
             return
-        self._set_status(current + suffix,
-                         error='自动重连失败' in suffix)
+        self._set_status(current + suffix, error=failed)
 
     def _on_query_timeout(self):
         if not self._query_busy:
@@ -2319,7 +2319,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
     def cancel_running_query(self, reason: str = '用户取消') -> bool:
         """取消当前后台查询：取消标志 + 另一条连接 KILL 目标 thread_id。"""
         if not self._query_busy or self._active_worker is None:
-            self._set_status('当前没有正在执行的查询')
+            self._set_status(i18n.t('status.no_query'))
             return False
         self._abort_reason = str(reason or '用户取消')
         worker = self._active_worker
@@ -2341,11 +2341,10 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         except Exception as exc:                      # noqa: BLE001
             ok, error = False, f'KILL 异常: {exc}'
         if ok:
-            self._set_status(f"正在取消（{self._abort_reason}）："
-                             f"已发送 KILL {thread_id}")
+            self._set_status(i18n.t('status.kill_sent').format(reason=self._abort_reason, thread=thread_id))
         else:
             self._set_status(
-                f"取消失败（{self._abort_reason}）：{error}；将忽略该查询结果",
+                i18n.t('status.kill_failed').format(reason=self._abort_reason, error=error),
                 error=True)
         # 兜底：worker 3s 内不结束（引擎语句无中断点）→ 强制释放 UI
         QTimer.singleShot(3000, self._force_abort_watchdog)
@@ -2371,7 +2370,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
                         '仍在收尾），已关闭该连接，请刷新/重连后继续')
             except Exception:
                 pass
-        self._set_status('已取消（强制）：连接已关闭，请重连', error=True)
+        self._set_status(i18n.t('status.force_cancelled'), error=True)
         self._active_worker = None
         self._active_signals = None
         self._active_ctx = None
@@ -2381,14 +2380,14 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         """结果区「加载更多」：重新执行同一 SELECT（更大上限）并追加新行。"""
         ctx = self._load_more_ctx.get(id(result))
         if ctx is None:
-            self._set_status('没有可继续加载的结果')
+            self._set_status(i18n.t('status.no_more_rows'))
             return
         if self._query_busy:
-            self._set_status('已有查询正在执行，请稍后再加载更多')
+            self._set_status(i18n.t('status.query_running'))
             return
         conn = self._get_current_conn()
         if conn is None or not conn.is_connected():
-            self._set_status('连接不可用，无法加载更多', error=True)
+            self._set_status(i18n.t('status.connection_unavailable'), error=True)
             return
         old_rows = int(result.rows_loaded or 0)
         chunk = self._query_chunk_size()
@@ -2404,8 +2403,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             'started': time.time(),
         }
         result.set_loading_more(True)
-        self._set_status(f"正在加载更多（当前 {old_rows} 行，"
-                         f"目标 {new_max} 行）…")
+        self._set_status(i18n.t('status.loading_more').format(old=old_rows, new=new_max))
         self._start_worker(worker, self._active_ctx)
 
     def _split_statements(self, sql: str):
@@ -2477,7 +2475,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         if current:
             conn = self._get_current_conn()
             if conn is None:
-                QMessageBox.warning(self, '提示', '请先选择一个连接')
+                QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.select_connection'))
                 return None
             dlg = TableDesigner(conn, self, table_name=current)
             if dlg.exec() == TableDesigner.Accepted:
@@ -2494,12 +2492,12 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
                 break
             item = item.parent()
         if not table:
-            QMessageBox.information(self, '提示', '请先在左侧选择一个表')
+            QMessageBox.information(self, i18n.t('msg.title.info'), i18n.t('msg.select_table_left'))
             return None
         conn = self.object_tree.connections.get(meta.get('conn')) or \
             self._get_current_conn()
         if conn is None:
-            QMessageBox.warning(self, '提示', '请先选择一个连接')
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.select_connection'))
             return None
         dlg = TableDesigner(conn, self, table_name=table)
         if dlg.exec() == TableDesigner.Accepted:
@@ -2512,7 +2510,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
     def _new_table_designer(self):
         conn = self._get_current_conn()
         if conn is None:
-            QMessageBox.warning(self, "提示", "请先选择一个连接")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.select_connection'))
             return
         dlg = TableDesigner(conn, self)
         if dlg.exec() == TableDesigner.Accepted:
@@ -2521,11 +2519,11 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
     def _edit_current_table(self):
         item = self.object_tree.tree.currentItem()
         if item is None:
-            QMessageBox.information(self, "提示", "请先在左侧选择一个表")
+            QMessageBox.information(self, i18n.t('msg.title.info'), i18n.t('msg.select_table_left'))
             return
         data = item.data(0, Qt.UserRole)
         if not data or data[0] != 'table':
-            QMessageBox.information(self, "提示", "请先在左侧选择一个表")
+            QMessageBox.information(self, i18n.t('msg.title.info'), i18n.t('msg.select_table_left'))
             return
         self._open_data_editor(data[1])
 
@@ -2539,7 +2537,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             cols = conn.get_columns(table_name)
             col_names = [c['name'] for c in cols]
         except Exception as e:
-            QMessageBox.critical(self, "错误", str(e))
+            QMessageBox.critical(self, i18n.t('msg.title.error'), str(e))
             return
 
         dlg = ImportCSVDialog(conn, table_name, col_names, self)
@@ -2552,7 +2550,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
     def _import_current_table(self):
         t = self._current_table() or self._selected_table_name()
         if not t:
-            QMessageBox.information(self, "提示", "请先打开一个表")
+            QMessageBox.information(self, i18n.t('msg.title.info'), "请先打开一个表")
             return
         self._import_csv(t)
 
@@ -2564,7 +2562,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             cols, rows = conn.query(
                 f"SELECT * FROM `{table_name}` LIMIT 100000")
         except Exception as e:
-            QMessageBox.critical(self, "错误", str(e))
+            QMessageBox.critical(self, i18n.t('msg.title.error'), str(e))
             return
         dlg = ExportCSVDialog(cols, rows,
                               default_name=f"{table_name}.csv", parent=self)
@@ -2582,7 +2580,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
 
         _, result = self._current_widgets()
         if result is None:
-            QMessageBox.information(self, "提示", "当前没有可导出的结果")
+            QMessageBox.information(self, i18n.t('msg.title.info'), i18n.t('msg.no_export_result'))
             return
         try:
             cols = [result.table.horizontalHeaderItem(i).text()
@@ -2598,7 +2596,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             cols, rows = [], []
 
         if not cols:
-            QMessageBox.information(self, "提示", "没有数据可导出")
+            QMessageBox.information(self, i18n.t('msg.title.info'), i18n.t('msg.no_data_export'))
             return
         dlg = ExportCSVDialog(cols, rows, default_name="result.csv",
                               parent=self)
@@ -2785,7 +2783,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             if report.get('created'):
                 snap = report.get('snapshot')
                 name = getattr(snap, 'name', None) or report.get('file') or '?'
-                self._set_status(f'定时快照已创建: {name}')
+                self._set_status(i18n.t('status.snapshot_created').format(name=name))
             elif report.get('error'):
                 print(f"定时快照失败: {report['error']}", file=sys.stderr)
         except Exception as exc:                      # noqa: BLE001
@@ -2956,11 +2954,11 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
     def _open_visual_explain(self):
         conn = self._get_current_conn()
         if conn is None:
-            QMessageBox.warning(self, '提示', '请先选择一个连接')
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.select_connection'))
             return None
         sql = self._current_sql_text()
         if not sql:
-            QMessageBox.information(self, '提示', '当前编辑器没有 SQL')
+            QMessageBox.information(self, i18n.t('msg.title.info'), '当前编辑器没有 SQL')
             return None
         from .explain_view import ExplainViewDialog
         dlg = ExplainViewDialog(conn, sql, self)
@@ -2970,7 +2968,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
     def _open_user_management(self):
         conn = self._get_current_conn()
         if conn is None:
-            QMessageBox.warning(self, '提示', '请先选择一个连接')
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.select_connection'))
             return None
         dlg = UserManagementDialog(conn, self)
         dlg.exec()
@@ -3238,7 +3236,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
     def _open_er_diagram(self):
         conn = self._get_current_conn()
         if conn is None:
-            QMessageBox.warning(self, "提示", "请先选择一个连接")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.select_connection'))
             return
         db = conn.config.database or 'default'
         dlg = ERDiagramDialog(conn, db, self)
@@ -3247,7 +3245,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
     def _open_query_builder(self):
         conn = self._get_current_conn()
         if conn is None:
-            QMessageBox.warning(self, "提示", "请先选择一个连接")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.select_connection'))
             return
         table = self._current_table()
         if not table:
@@ -3257,12 +3255,12 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
                 if data and data[0] == 'table':
                     table = data[1]
         if not table:
-            QMessageBox.information(self, "提示", "请先在左侧选择一个表")
+            QMessageBox.information(self, i18n.t('msg.title.info'), i18n.t('msg.select_table_left'))
             return
         try:
             cols = conn.get_columns(table)
         except Exception as e:
-            QMessageBox.critical(self, "错误", str(e))
+            QMessageBox.critical(self, i18n.t('msg.title.error'), str(e))
             return
         dlg = QueryBuilderDialog(conn, table, cols, self)
         if dlg.exec() == QDialog.Accepted:
@@ -3273,7 +3271,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
     def _open_chart(self):
         _, result = self._current_widgets()
         if result is None:
-            QMessageBox.information(self, "提示", "没有可绘制的数据")
+            QMessageBox.information(self, i18n.t('msg.title.info'), i18n.t('msg.no_plot_data'))
             return
         try:
             cols = [result.table.horizontalHeaderItem(i).text()
@@ -3299,7 +3297,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             cols, rows = [], []
 
         if not cols:
-            QMessageBox.information(self, "提示", "没有可绘制的数据")
+            QMessageBox.information(self, i18n.t('msg.title.info'), i18n.t('msg.no_plot_data'))
             return
         dlg = ChartDialog(cols, rows, self)
         dlg.exec()
@@ -3324,7 +3322,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             return
         sql = editor.toPlainText().strip()
         if not sql:
-            QMessageBox.warning(self, "提示", "SQL 为空")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.empty_sql'))
             return
 
         conn = self._get_current_conn()
@@ -3727,7 +3725,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
                     max(0, min(current, self.tabs.count() - 1)))
             except Exception:
                 pass
-            self._set_status(f'已恢复 {restored} 个查询页')
+            self._set_status(i18n.t('status.pages_restored').format(n=restored))
         return restored
 
     def showEvent(self, event):

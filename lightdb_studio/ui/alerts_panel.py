@@ -311,7 +311,7 @@ class AlertsPanel(FitToScreenMixin, QDialog):
     def _add_defaults(self):
         self.engine.add_default_rules()
         self._refresh_rules()
-        QMessageBox.information(self, "完成", "已添加默认规则")
+        QMessageBox.information(self, i18n.t('msg.title.success'), "已添加默认规则")
 
     def _del_rule(self):
         r = self.rules_table.currentRow()
@@ -319,7 +319,7 @@ class AlertsPanel(FitToScreenMixin, QDialog):
             return
         rule = self.engine.rules[r]
         ret = QMessageBox.question(
-            self, "确认", f"删除规则 '{rule.name}'？")
+            self, i18n.t('msg.title.confirm'), f"删除规则 '{rule.name}'？")
         if ret == QMessageBox.Yes:
             self.engine.remove_rule(rule.name)
             self._refresh_rules()

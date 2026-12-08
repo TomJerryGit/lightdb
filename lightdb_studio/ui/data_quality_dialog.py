@@ -106,7 +106,7 @@ class DataQualityDialog(QDialog):
     def _run(self):
         conn = self.conn_getter()
         if conn is None:
-            QMessageBox.warning(self, "提示", "请先选择连接")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), "请先选择连接")
             return
 
         self.checker = DataQualityChecker(conn)
@@ -123,7 +123,7 @@ class DataQualityDialog(QDialog):
                 if hasattr(win, '_current_table'):
                     table = win._current_table()
                 if not table:
-                    QMessageBox.information(self, "提示", "请先选中表")
+                    QMessageBox.information(self, i18n.t('msg.title.info'), "请先选中表")
                     return
                 issues = self.checker.check_table(table)
                 self.summary = {
@@ -146,7 +146,7 @@ class DataQualityDialog(QDialog):
             self._display()
         except Exception as e:
             progress.close()
-            QMessageBox.critical(self, "失败", str(e))
+            QMessageBox.critical(self, i18n.t('msg.title.failure'), str(e))
 
     def _display(self):
         s = self.summary
@@ -206,7 +206,7 @@ class DataQualityDialog(QDialog):
 
     def _export(self):
         if not self.summary:
-            QMessageBox.warning(self, "提示", "请先运行检查")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), "请先运行检查")
             return
         path, _ = QFileDialog.getSaveFileName(
             self, "导出报告", "data_quality.md", "Markdown (*.md)")
@@ -216,6 +216,6 @@ class DataQualityDialog(QDialog):
             report = self.checker.generate_report(self.summary)
             with open(path, 'w', encoding='utf-8') as f:
                 f.write(report)
-            QMessageBox.information(self, "完成", f"已导出: {path}")
+            QMessageBox.information(self, i18n.t('msg.title.success'), f"已导出: {path}")
         except Exception as e:
-            QMessageBox.critical(self, "失败", str(e))
+            QMessageBox.critical(self, i18n.t('msg.title.failure'), str(e))

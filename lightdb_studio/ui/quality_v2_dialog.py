@@ -198,7 +198,7 @@ class QualityV2Dialog(QDialog):
     def _get_conn(self):
         conn = self.conn_getter()
         if conn is None:
-            QMessageBox.warning(self, "提示", "请先选择连接")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), "请先选择连接")
             return None
         self.engine.set_connection(conn)
         return conn
@@ -221,7 +221,7 @@ class QualityV2Dialog(QDialog):
                 if hasattr(win, '_current_table'):
                     table = win._current_table()
                 if not table:
-                    QMessageBox.information(self, "提示", "请先选中表")
+                    QMessageBox.information(self, i18n.t('msg.title.info'), "请先选中表")
                     return
                 issues = self.engine.check_table(table)
                 self.summary = {
@@ -244,7 +244,7 @@ class QualityV2Dialog(QDialog):
             self._display()
         except Exception as e:
             progress.close()
-            QMessageBox.critical(self, "失败", str(e))
+            QMessageBox.critical(self, i18n.t('msg.title.failure'), str(e))
 
     def _display(self):
         s = self.summary
@@ -309,14 +309,14 @@ class QualityV2Dialog(QDialog):
         if hasattr(win, '_current_table'):
             table = win._current_table()
         if not table:
-            QMessageBox.information(self, "提示", "请先选中表")
+            QMessageBox.information(self, i18n.t('msg.title.info'), "请先选中表")
             return
 
         # 让用户选择列
         try:
             cols = conn.get_columns(table)
         except Exception as e:
-            QMessageBox.critical(self, "错误", str(e))
+            QMessageBox.critical(self, i18n.t('msg.title.error'), str(e))
             return
 
         col_names = [c['name'] for c in cols]
@@ -328,7 +328,7 @@ class QualityV2Dialog(QDialog):
 
         dist = self.engine.distribution(table, col)
         if dist is None:
-            QMessageBox.warning(self, "提示", "无法分析")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), "无法分析")
             return
 
         lines = [
@@ -358,7 +358,7 @@ class QualityV2Dialog(QDialog):
 
     def _export(self):
         if not self.summary:
-            QMessageBox.warning(self, "提示", "请先运行检查")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), "请先运行检查")
             return
         path, _ = QFileDialog.getSaveFileName(
             self, "导出报告", "quality_report.md", "Markdown (*.md)")
@@ -368,9 +368,9 @@ class QualityV2Dialog(QDialog):
             md = self.engine.generate_report(self.summary)
             with open(path, 'w', encoding='utf-8') as f:
                 f.write(md)
-            QMessageBox.information(self, "完成", f"已导出:\n{path}")
+            QMessageBox.information(self, i18n.t('msg.title.success'), f"已导出:\n{path}")
         except Exception as e:
-            QMessageBox.critical(self, "失败", str(e))
+            QMessageBox.critical(self, i18n.t('msg.title.failure'), str(e))
 
 
 class RuleManagerDialog(QDialog):
@@ -444,7 +444,7 @@ class RuleManagerDialog(QDialog):
         n = self.engine.auto_setup_rules()
         self._refresh()
         QMessageBox.information(
-            self, "完成", f"自动添加了 {n} 条规则")
+            self, i18n.t('msg.title.success'), f"自动添加了 {n} 条规则")
 
     def _delete(self):
         r = self.table.currentRow()

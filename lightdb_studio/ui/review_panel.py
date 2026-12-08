@@ -275,7 +275,7 @@ class ReviewPanel(QWidget):
             return
 
         if self.workflow.approve(req_id, 'admin', comment):
-            QMessageBox.information(self, "完成", "已批准")
+            QMessageBox.information(self, i18n.t('msg.title.success'), "已批准")
             self.refresh()
 
     def _reject(self):
@@ -289,7 +289,7 @@ class ReviewPanel(QWidget):
             return
 
         if self.workflow.reject(req_id, 'admin', comment):
-            QMessageBox.information(self, "完成", "已拒绝")
+            QMessageBox.information(self, i18n.t('msg.title.success'), "已拒绝")
             self.refresh()
 
     def _ask_comment(self, title):
@@ -320,7 +320,7 @@ class ReviewPanel(QWidget):
 
         conn = self.conn_getter() if self.conn_getter else None
         if conn is None:
-            QMessageBox.warning(self, "提示", "无可用连接")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), "无可用连接")
             return
 
         ret = QMessageBox.question(
@@ -335,18 +335,18 @@ class ReviewPanel(QWidget):
             if up.startswith(('SELECT', 'SHOW', 'DESC', 'EXPLAIN', 'WITH')):
                 cols, rows = conn.query(req.sql)
                 QMessageBox.information(
-                    self, "完成", f"查询返回 {len(rows)} 行")
+                    self, i18n.t('msg.title.success'), f"查询返回 {len(rows)} 行")
             else:
                 rows, err = conn.execute(req.sql)
                 if err:
                     raise RuntimeError(err)
                 QMessageBox.information(
-                    self, "完成", f"影响 {rows} 行")
+                    self, i18n.t('msg.title.success'), f"影响 {rows} 行")
 
             self.workflow.mark_executed(req_id, True)
             self.refresh()
             self.execute_approved.emit(req.sql)
         except Exception as e:
             self.workflow.mark_executed(req_id, False, str(e))
-            QMessageBox.critical(self, "失败", str(e))
+            QMessageBox.critical(self, i18n.t('msg.title.failure'), str(e))
             self.refresh()

@@ -123,13 +123,13 @@ class AuditViewer(QDialog):
     def _load(self):
         conn = self.conn_getter()
         if conn is None:
-            QMessageBox.warning(self, "提示", "请先选择连接")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), "请先选择连接")
             return
 
         try:
             cols, rows = conn.query("SHOW AUDIT LOG")
         except Exception as e:
-            QMessageBox.warning(self, "提示",
+            QMessageBox.warning(self, i18n.t('msg.title.info'),
                                 f"审计日志不可用: {e}")
             return
 
@@ -255,14 +255,14 @@ class AuditViewer(QDialog):
             with open(path, 'w', encoding='utf-8-sig', newline='') as f:
                 w = csv.writer(f)
                 w.writerow(['时间', '用户', '操作', '耗时(ms)',
-                            '结果', 'SQL', '错误'])
+                            '结果', 'SQL', i18n.t('audit.col_error')])
                 for rec in self.filtered:
                     w.writerow([rec['ts'], rec['user'], rec['cmd'],
                                 rec['elapsed'], rec['success'],
                                 rec['sql'], rec['error']])
-            QMessageBox.information(self, "完成", f"已导出 {len(self.filtered)} 条")
+            QMessageBox.information(self, i18n.t('msg.title.success'), f"已导出 {len(self.filtered)} 条")
         except Exception as e:
-            QMessageBox.critical(self, "失败", str(e))
+            QMessageBox.critical(self, i18n.t('msg.title.failure'), str(e))
 
     def _export_html(self):
         path, _ = QFileDialog.getSaveFileName(
@@ -272,7 +272,7 @@ class AuditViewer(QDialog):
 
         from ..core.reports import ReportEngine
         engine = ReportEngine()
-        cols = ['时间', '用户', '操作', '耗时(ms)', '结果', 'SQL', '错误']
+        cols = ['时间', '用户', '操作', '耗时(ms)', '结果', 'SQL', i18n.t('audit.col_error')]
         rows = []
         for rec in self.filtered:
             rows.append([rec['ts'], rec['user'], rec['cmd'],
@@ -280,6 +280,6 @@ class AuditViewer(QDialog):
                          rec['sql'], rec['error']])
         try:
             engine.export_html(cols, rows, path, title="审计日志报告")
-            QMessageBox.information(self, "完成", f"已导出:\n{path}")
+            QMessageBox.information(self, i18n.t('msg.title.success'), f"已导出:\n{path}")
         except Exception as e:
-            QMessageBox.critical(self, "失败", str(e))
+            QMessageBox.critical(self, i18n.t('msg.title.failure'), str(e))

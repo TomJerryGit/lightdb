@@ -118,7 +118,7 @@ class HealthDashboard(QDialog):
     def _run(self):
         conn = self.conn_getter()
         if conn is None:
-            QMessageBox.warning(self, "提示", "请先选择连接")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), "请先选择连接")
             return
 
         try:
@@ -126,7 +126,7 @@ class HealthDashboard(QDialog):
             self.report = scorer.analyze()
             self._display()
         except Exception as e:
-            QMessageBox.critical(self, "失败", str(e))
+            QMessageBox.critical(self, i18n.t('msg.title.failure'), str(e))
 
     def _display(self):
         r = self.report
@@ -173,7 +173,7 @@ class HealthDashboard(QDialog):
 
     def _export(self):
         if not self.report:
-            QMessageBox.warning(self, "提示", "请先运行体检")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), "请先运行体检")
             return
         path, _ = QFileDialog.getSaveFileName(
             self, "导出报告", "health_report.md", "Markdown (*.md)")
@@ -184,6 +184,6 @@ class HealthDashboard(QDialog):
             md = scorer.generate_report(self.report)
             with open(path, 'w', encoding='utf-8') as f:
                 f.write(md)
-            QMessageBox.information(self, "完成", f"已导出:\n{path}")
+            QMessageBox.information(self, i18n.t('msg.title.success'), f"已导出:\n{path}")
         except Exception as e:
-            QMessageBox.critical(self, "失败", str(e))
+            QMessageBox.critical(self, i18n.t('msg.title.failure'), str(e))

@@ -378,12 +378,12 @@ class ReportBuilder(QDialog):
         self.last_error = ''
         if not sql:
             self.last_error = 'SQL 不能为空'
-            self._warn('提示', self.last_error)
+            self._warn(i18n.t('msg.title.info'), self.last_error)
             return {'ok': False, 'error': self.last_error}
         conn = self._get_conn_for(self.conn_edit.text().strip())
         if conn is None:
             self.last_error = '无可用连接'
-            self._warn('提示', self.last_error)
+            self._warn(i18n.t('msg.title.info'), self.last_error)
             return {'ok': False, 'error': self.last_error}
         if params is None:
             req0 = extract_sql_params(sql)
@@ -402,7 +402,7 @@ class ReportBuilder(QDialog):
             return {'ok': False, 'error': self.last_error}
         except Exception as exc:                      # noqa: BLE001
             self.last_error = str(exc)
-            self._critical('错误', self.last_error)
+            self._critical(i18n.t('msg.title.error'), self.last_error)
             return {'ok': False, 'error': self.last_error}
         self.last_preview = result
         self._last_params = params
@@ -462,12 +462,12 @@ class ReportBuilder(QDialog):
         try:
             self.save_current_template()
         except ReportValidationError as exc:
-            self._warn('提示', str(exc))
+            self._warn(i18n.t('msg.title.info'), str(exc))
             return
         except Exception as exc:                      # noqa: BLE001
             self._critical('保存失败', str(exc))
             return
-        QMessageBox.information(self, '完成', '报表已保存')
+        QMessageBox.information(self, i18n.t('msg.title.success'), '报表已保存')
 
     def _select_name(self, name):
         for i in range(self.list_widget.count()):
@@ -507,7 +507,7 @@ class ReportBuilder(QDialog):
         if not name:
             return False
         if ask:
-            ret = QMessageBox.question(self, '确认', f"删除报表 '{name}'？")
+            ret = QMessageBox.question(self, i18n.t('msg.title.confirm'), f"删除报表 '{name}'？")
             if ret != QMessageBox.Yes:
                 return False
         ok = self.engine.remove_by_name(name)
@@ -551,14 +551,14 @@ class ReportBuilder(QDialog):
 
     def _open_chart_config(self):
         if not self.last_preview:
-            self._warn('提示', '请先预览结果，再配置图表')
+            self._warn(i18n.t('msg.title.info'), '请先预览结果，再配置图表')
             return
         dlg = self.build_chart_dialog()
         if dlg is None:
             return
         dlg.exec()
         self.set_chart_config(dlg.config())
-        QMessageBox.information(self, '完成', '图表配置已应用到模板')
+        QMessageBox.information(self, i18n.t('msg.title.success'), '图表配置已应用到模板')
 
     # ==================== 导出 ====================
 

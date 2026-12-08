@@ -166,7 +166,7 @@ class MigrationWizard(QWizard):
     def _build_preview(self):
         target = self.target_conn_getter()
         if target is None:
-            QMessageBox.warning(self, "提示", "请先连接目标 LightDB")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), "请先连接目标 LightDB")
             self.back()
             return
 
@@ -204,7 +204,7 @@ class MigrationWizard(QWizard):
 
             if not preview.get('ok'):
                 QMessageBox.critical(
-                    self, "错误", preview.get('error', '未知错误'))
+                    self, i18n.t('msg.title.error'), preview.get('error', '未知错误'))
                 self.back()
                 return
 
@@ -252,7 +252,7 @@ class MigrationWizard(QWizard):
                     tables.append(name_item.text())
 
         if not tables:
-            QMessageBox.information(self, "提示", "没有选中任何表")
+            QMessageBox.information(self, i18n.t('msg.title.info'), "没有选中任何表")
             return
 
         self.log_view.clear()
@@ -292,12 +292,12 @@ class MigrationWizard(QWizard):
                     self.log_view.append(f"  - {e}")
 
             QMessageBox.information(
-                self, "完成",
+                self, i18n.t('msg.title.success'),
                 f"迁移完成！\n"
                 f"成功 {stats.migrated_tables} 表，"
                 f"{stats.migrated_rows} 行")
         except Exception as e:
-            QMessageBox.critical(self, "失败", str(e))
+            QMessageBox.critical(self, i18n.t('msg.title.failure'), str(e))
             self.log_view.append(f"❌ 迁移失败: {e}")
 
     def _on_finished(self, result):

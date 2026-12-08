@@ -388,7 +388,7 @@ class CatalogPanel(QWidget):
             self.catalog.update_table_meta(
                 meta.database, meta.name, **data)
             self.refresh()
-            QMessageBox.information(self, "完成", "元数据已保存")
+            QMessageBox.information(self, i18n.t('msg.title.success'), "元数据已保存")
 
     def _jump_to_table(self):
         if not self._current_meta:
@@ -418,7 +418,7 @@ class CatalogPanel(QWidget):
         if hasattr(win, '_get_current_conn'):
             conn = win._get_current_conn()
         if conn is None:
-            QMessageBox.warning(self, "提示", "请先选择连接")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), "请先选择连接")
             return
 
         try:
@@ -450,4 +450,4 @@ class CatalogPanel(QWidget):
 
         self.refresh()
         QMessageBox.information(
-            self, "完成", f"已扫描 {n} 张表")
+            self, i18n.t('msg.title.success'), f"已扫描 {n} 张表")

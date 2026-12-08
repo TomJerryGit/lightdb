@@ -566,7 +566,7 @@ class DataEditor(QWidget):
         rows = sorted({i.row() for i in self.table.selectedIndexes()},
                       reverse=True)
         if not rows:
-            QMessageBox.information(self, "提示", "请先选中要删除的行")
+            QMessageBox.information(self, i18n.t('msg.title.info'), "请先选中要删除的行")
             return
         for ri in rows:
             self.deleted_rows.add(ri)
@@ -602,12 +602,12 @@ class DataEditor(QWidget):
             return
 
         if not (self.modified or self.new_rows or self.deleted_rows):
-            QMessageBox.information(self, "提示", "没有待提交的修改")
+            QMessageBox.information(self, i18n.t('msg.title.info'), "没有待提交的修改")
             return
 
         if not self.pk_cols:
             QMessageBox.warning(
-                self, "错误",
+                self, i18n.t('msg.title.error'),
                 "该表没有主键，无法安全地修改/删除。\n请使用 SQL 编辑器手动操作。")
             return
 
@@ -702,7 +702,7 @@ class DataEditor(QWidget):
     def _revert(self):
         if not (self.modified or self.new_rows or self.deleted_rows):
             return
-        ret = QMessageBox.question(self, "确认", "放弃所有未提交的修改？")
+        ret = QMessageBox.question(self, i18n.t('msg.title.confirm'), "放弃所有未提交的修改？")
         if ret == QMessageBox.Yes:
             self.reload()
 

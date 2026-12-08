@@ -657,7 +657,7 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
 
     def _start_worker(self, action, **kwargs):
         if self.worker is not None and self.worker.isRunning():
-            QMessageBox.information(self, '提示', '已有备份任务运行中')
+            QMessageBox.information(self, i18n.t('msg.title.info'), '已有备份任务运行中')
             return
         self.log_view.clear()
         self.restore_log.clear()
@@ -774,7 +774,7 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
     def _run_prune(self):
         chain_dir = self.chain_combo.currentData()
         if not chain_dir:
-            QMessageBox.warning(self, '提示', '请先选择备份链')
+            QMessageBox.warning(self, i18n.t('msg.title.info'), '请先选择备份链')
             return
         self._start_worker('prune', chain_dir=chain_dir,
                            keep=self.keep_spin.value())
@@ -782,7 +782,7 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
     def preview_restore(self):
         chain_dir = self.chain_combo.currentData()
         if not chain_dir:
-            QMessageBox.warning(self, '提示', '请先选择备份链')
+            QMessageBox.warning(self, i18n.t('msg.title.info'), '请先选择备份链')
             return None
         to = self.segment_combo.currentData()
         res = preview_restore(chain_dir, to)

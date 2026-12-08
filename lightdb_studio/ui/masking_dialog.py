@@ -170,11 +170,11 @@ class MaskingDialog(QDialog):
         n = self.engine.auto_detect_rules()
         self._load_rules()
         QMessageBox.information(
-            self, "完成",
+            self, i18n.t('msg.title.success'),
             f"已根据内置敏感模式生成 {n} 条规则（含之前规则）")
 
     def _clear(self):
-        ret = QMessageBox.question(self, "确认", "清空所有脱敏规则？")
+        ret = QMessageBox.question(self, i18n.t('msg.title.confirm'), "清空所有脱敏规则？")
         if ret == QMessageBox.Yes:
             self.table.setRowCount(0)
 

@@ -252,7 +252,7 @@ class PluginPanel(QDialog):
     def _open_dir(self):
         result = self.open_plugin_dir()
         if not result.get('ok'):
-            QMessageBox.warning(self, '提示',
+            QMessageBox.warning(self, i18n.t('msg.title.info'),
                                 f"无法打开目录: {result.get('error')}")
 
     def _install(self):
@@ -267,6 +267,6 @@ class PluginPanel(QDialog):
                 '\n'.join(result['errors'][:10]))
         if result.get('installed'):
             QMessageBox.information(
-                self, '完成',
+                self, i18n.t('msg.title.success'),
                 f"安装 {result['installed']} 个插件；已重新加载 " +
                 ', '.join(result.get('loaded') or []))

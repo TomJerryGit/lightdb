@@ -38,6 +38,14 @@ from lightdb.net.replica_tls import make_ssl_context
 PORT = 8898
 
 
+def _free_port() -> int:
+    s = socket.socket()
+    s.bind(('127.0.0.1', 0))
+    port = s.getsockname()[1]
+    s.close()
+    return port
+
+
 def _new_ca(directory):
     directory.mkdir(parents=True, exist_ok=True)
     now = _dt.datetime.now(_dt.timezone.utc)
@@ -112,8 +120,9 @@ def tls_master(tmp_path):
 
     ca, cert, key = _write_server_cert(tmp_path / 'pki')
     cfg = Config()
+    port = _free_port()
     cfg.host = '127.0.0.1'
-    cfg.port = PORT
+    cfg.port = port
     cfg.ssl_enabled = True
     cfg.ssl_cert = cert
     cfg.ssl_key = key
@@ -124,9 +133,9 @@ def tls_master(tmp_path):
     srv = MySQLServer(cfg, db, ex)
     thread = threading.Thread(target=srv.serve_forever, daemon=True)
     thread.start()
-    assert _wait_port(PORT), 'TLS master did not start'
+    assert _wait_port(port), 'TLS master did not start'
     try:
-        yield {'ca': ca, 'db': db, 'executor': ex}
+        yield {'ca': ca, 'db': db, 'executor': ex, 'port': port}
     finally:
         try:
             srv.shutdown()
@@ -139,9 +148,9 @@ def tls_master(tmp_path):
         time.sleep(0.2)
 
 
-def _binlog_file(ca):
+def _binlog_file(ca, port):
     conn = pymysql.connect(
-        host='127.0.0.1', port=PORT, user='root', password='',
+        host='127.0.0.1', port=port, user='root', password='',
         autocommit=True, connect_timeout=15, ssl=_ctx(ca))
     try:
         cur = conn.cursor()
@@ -155,11 +164,12 @@ def _binlog_file(ca):
 
 def test_binlog_dump_over_tls(tls_master):
     ctx = _ctx(tls_master['ca'])
-    client = BinlogDumpClient('127.0.0.1', PORT, 'root', '',
+    client = BinlogDumpClient('127.0.0.1', tls_master['port'], 'root', '',
                               ssl_context=ctx)
     try:
         assert client.connect().tls is True
-        batch = client.dump(_binlog_file(tls_master['ca']), 16, max_events=10)
+        batch = client.dump(_binlog_file(tls_master['ca'], tls_master['port']),
+                            16, max_events=10)
     finally:
         client.close()
     assert isinstance(batch, dict)
@@ -168,7 +178,7 @@ def test_binlog_dump_over_tls(tls_master):
 
 def test_wrong_ca_is_rejected(tls_master, tmp_path):
     other_ca, _key, _name = _new_ca(tmp_path / 'evil')
-    client = BinlogDumpClient('127.0.0.1', PORT, 'root', '',
+    client = BinlogDumpClient('127.0.0.1', tls_master['port'], 'root', '',
                               ssl_context=_ctx(other_ca))
     try:
         with pytest.raises(ReplicaError) as excinfo:
@@ -181,8 +191,8 @@ def test_wrong_ca_is_rejected(tls_master, tmp_path):
 
 def test_require_tls_rejects_plaintext(tls_master, monkeypatch):
     monkeypatch.setenv('LIGHTDB_REPLICA_REQUIRE_TLS', '1')
-    file_name = _binlog_file(tls_master['ca'])
-    plain = BinlogDumpClient('127.0.0.1', PORT, 'root', '')
+    file_name = _binlog_file(tls_master['ca'], tls_master['port'])
+    plain = BinlogDumpClient('127.0.0.1', tls_master['port'], 'root', '')
     try:
         with pytest.raises(ReplicaError) as excinfo:
             plain.dump(file_name, 16)
@@ -192,7 +202,7 @@ def test_require_tls_rejects_plaintext(tls_master, monkeypatch):
     assert '3159' in message or 'secure transport' in message, message
 
     # 同一主库上 TLS 客户端仍然可用
-    client = BinlogDumpClient('127.0.0.1', PORT, 'root', '',
+    client = BinlogDumpClient('127.0.0.1', tls_master['port'], 'root', '',
                               ssl_context=_ctx(tls_master['ca']))
     try:
         batch = client.dump(file_name, 16, max_events=10)
@@ -215,7 +225,8 @@ def test_prototype_passes_ssl_context_to_pymysql(tls_master, tmp_path,
     ctx = _ctx(tls_master['ca'])
     target = Database(str(tmp_path / 'target'))
     try:
-        proto = ReplicaPrototype('127.0.0.1', PORT, target, ssl_context=ctx)
+        proto = ReplicaPrototype('127.0.0.1', tls_master['port'], target,
+                                 ssl_context=ctx)
         with pytest.raises(ReplicaRetryableError):
             proto._connect()
         assert captured.get('ssl') is ctx

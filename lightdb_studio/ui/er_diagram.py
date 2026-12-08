@@ -341,11 +341,11 @@ class AddRelationDialog(QDialog):
     def _accept(self):
         vals = self.values()
         if not all(vals.values()):
-            QMessageBox.warning(self, '提示', '请选择两端的表和列')
+            QMessageBox.warning(self, i18n.t('msg.title.info'), '请选择两端的表和列')
             return
         if (vals['from_table'] == vals['to_table'] and
                 vals['from_col'] == vals['to_col']):
-            QMessageBox.warning(self, '提示', '关系两端不能是同一列')
+            QMessageBox.warning(self, i18n.t('msg.title.info'), '关系两端不能是同一列')
             return
         self.accept()
 
@@ -470,7 +470,7 @@ class ERDiagramDialog(QDialog):
 
     def _on_add_relation(self):
         if not self.tables_info:
-            QMessageBox.information(self, '提示', '没有可登记关系的表')
+            QMessageBox.information(self, i18n.t('msg.title.info'), '没有可登记关系的表')
             return
         dlg = AddRelationDialog(self.tables_info, self)
         if dlg.exec() == QDialog.Accepted:
@@ -478,12 +478,12 @@ class ERDiagramDialog(QDialog):
             try:
                 self.add_manual_relation(**vals)
             except Exception as exc:                  # noqa: BLE001
-                QMessageBox.critical(self, '错误', str(exc))
+                QMessageBox.critical(self, i18n.t('msg.title.error'), str(exc))
 
     def _on_delete_relation(self):
         rels = self.manual_relations()
         if not rels:
-            QMessageBox.information(self, '提示', '没有手工登记的关系')
+            QMessageBox.information(self, i18n.t('msg.title.info'), '没有手工登记的关系')
             return
         labels = [f"{r['from_table']}.{r['from_col']} → "
                   f"{r['to_table']}.{r['to_col']}" for r in rels]

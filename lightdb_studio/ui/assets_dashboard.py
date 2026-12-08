@@ -210,6 +210,6 @@ class AssetsDashboard(QDialog):
             report = self.analyzer.asset_report()
             with open(path, 'w', encoding='utf-8') as f:
                 f.write(report)
-            QMessageBox.information(self, "完成", f"已导出:\n{path}")
+            QMessageBox.information(self, i18n.t('msg.title.success'), f"已导出:\n{path}")
         except Exception as e:
-            QMessageBox.critical(self, "失败", str(e))
+            QMessageBox.critical(self, i18n.t('msg.title.failure'), str(e))

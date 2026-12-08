@@ -277,7 +277,7 @@ class TableDesigner(QDialog):
         rows = sorted({i.row() for i in self.table.selectedIndexes()},
                       reverse=True)
         if not rows:
-            QMessageBox.information(self, "提示", "请先选择要删除的列")
+            QMessageBox.information(self, i18n.t('msg.title.info'), "请先选择要删除的列")
             return
         for r in rows:
             self.table.removeRow(r)
