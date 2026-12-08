@@ -1012,7 +1012,7 @@ class ObjectTree(QWidget):
             cb = QApplication.clipboard()
             if cb is not None:
                 cb.setText(str(value))
-            self.notified.emit(f'已复制: {value}')
+            self.notified.emit(i18n.t('tree.copied').format(value=value))
 
         if node_type == NODE_CONN_GROUP:
             add(i18n.t('tree.group_expand'),
@@ -1024,47 +1024,47 @@ class ObjectTree(QWidget):
             add(i18n.t('tree.group_copy'),
                 lambda: copy_text(name), 'copy')
         elif node_type == NODE_CONN:
-            add("断开连接", lambda: self.remove_connection(name), 'delete')
-            add("刷新", lambda: self._reload_connection(item, name),
+            add(i18n.t('tree.ctx.disconnect'), lambda: self.remove_connection(name), 'delete')
+            add(i18n.t('tree.ctx.refresh'), lambda: self._reload_connection(item, name),
                 'refresh')
         elif node_type == NODE_DB:
-            add("切换到此库", lambda: self._switch_database(name), NODE_DB)
-            add("新建库…", lambda: self._ui_create_database(item), 'plus')
-            add("删除库…", lambda: self._ui_drop_database(item, name),
+            add(i18n.t('tree.ctx.switch_db'), lambda: self._switch_database(name), NODE_DB)
+            add(i18n.t('tree.ctx.create_db'), lambda: self._ui_create_database(item), 'plus')
+            add(i18n.t('tree.ctx.drop_db'), lambda: self._ui_drop_database(item, name),
                 'delete')
             menu.addSeparator()
-            add("复制库名", lambda: copy_text(name), 'copy')
-            add("刷新", lambda: self._reload_db(item), 'refresh')
+            add(i18n.t('tree.ctx.copy_db'), lambda: copy_text(name), 'copy')
+            add(i18n.t('tree.ctx.refresh'), lambda: self._reload_db(item), 'refresh')
         elif node_type == NODE_TABLE_FOLDER:
-            add("刷新", lambda: self._reload_table_folder(item), 'refresh')
-            add("复制库名", lambda: copy_text(db_name), 'copy')
+            add(i18n.t('tree.ctx.refresh'), lambda: self._reload_table_folder(item), 'refresh')
+            add(i18n.t('tree.ctx.copy_db'), lambda: copy_text(db_name), 'copy')
         elif node_type == NODE_TABLE:
             table_ref = self._qualified_table(db_name, name)
-            add("打开表", lambda: self._open_table_item(item),
+            add(i18n.t('tree.ctx.open_table'), lambda: self._open_table_item(item),
                 NODE_TABLE)
-            add("复制表名", lambda: copy_text(name), 'copy')
-            add("设计表", lambda: self._ui_design_table(item), 'edit')
-            add("重命名表…", lambda: self._ui_rename_table(item), 'edit')
-            add("导入数据…", lambda: self._ui_import_data(item), 'import')
-            add("导出数据…", lambda: self._ui_export_data(item), 'export')
+            add(i18n.t('tree.ctx.copy_table'), lambda: copy_text(name), 'copy')
+            add(i18n.t('tree.ctx.design_table'), lambda: self._ui_design_table(item), 'edit')
+            add(i18n.t('tree.ctx.rename_table'), lambda: self._ui_rename_table(item), 'edit')
+            add(i18n.t('tree.ctx.import_data'), lambda: self._ui_import_data(item), 'import')
+            add(i18n.t('tree.ctx.export_data'), lambda: self._ui_export_data(item), 'export')
             menu.addSeparator()
-            add("生成 SELECT LIMIT 200（新查询页）",
+            add(i18n.t('tree.ctx.generate_select'),
                 lambda: self.new_query_requested.emit(
                     f"SELECT * FROM {table_ref} LIMIT 200"), 'code')
-            add("查看建表语句",
+            add(i18n.t('tree.ctx.show_create'),
                 lambda: self.query_requested.emit(
                     f"SHOW CREATE TABLE {table_ref}"), 'code')
-            add("查看列信息",
+            add(i18n.t('tree.ctx.show_columns'),
                 lambda: self.query_requested.emit(
                     f"SHOW COLUMNS FROM {table_ref}"), 'eye')
-            add("刷新此表", lambda: self._reload_table(item), 'refresh')
-            add("统计行数",
+            add(i18n.t('tree.ctx.refresh_table'), lambda: self._reload_table(item), 'refresh')
+            add(i18n.t('tree.ctx.count_rows'),
                 lambda: self.query_requested.emit(
                     f"SELECT COUNT(*) FROM {table_ref}"), 'stats')
             menu.addSeparator()
-            add("复制结构…", lambda: self._ui_copy_structure(item), 'copy')
-            add("删除表", lambda: self._drop_table(item, name), 'delete')
-            add("清空表", lambda: self._truncate_table(name), 'delete')
+            add(i18n.t('tree.ctx.copy_structure'), lambda: self._ui_copy_structure(item), 'copy')
+            add(i18n.t('tree.ctx.drop_table'), lambda: self._drop_table(item, name), 'delete')
+            add(i18n.t('tree.ctx.truncate_table'), lambda: self._truncate_table(name), 'delete')
             batch = self._batch_table_names(item)
             if len(batch) > 1:
                 menu.addSeparator()
@@ -1085,22 +1085,22 @@ class ObjectTree(QWidget):
                 add(i18n.t('tree.batch_refresh'),
                     lambda: self._refresh_conn_root(conn_name), 'refresh')
         elif node_type == NODE_COLUMN:
-            add("复制列名", lambda: copy_text(name), 'copy')
-            add("查看列信息", lambda: self._show_column_info(item), 'eye')
+            add(i18n.t('tree.ctx.copy_column'), lambda: copy_text(name), 'copy')
+            add(i18n.t('tree.ctx.show_columns'), lambda: self._show_column_info(item), 'eye')
         elif node_type == NODE_PROC:
-            add("查看定义",
+            add(i18n.t('tree.ctx.show_definition'),
                 lambda: self.query_requested.emit(
                     f"SHOW CREATE PROCEDURE `{name}`"), 'code')
-            add("删除存储过程", lambda: self._drop_procedure(name), 'delete')
+            add(i18n.t('tree.ctx.drop_proc'), lambda: self._drop_procedure(name), 'delete')
         elif node_type == NODE_FUNC:
-            add("查看定义",
+            add(i18n.t('tree.ctx.show_definition'),
                 lambda: self.query_requested.emit(
                     f"SHOW CREATE FUNCTION `{name}`"), 'code')
         elif node_type == NODE_TRIGGER:
-            add("复制触发器名", lambda: copy_text(name), 'copy')
-            add("删除触发器", lambda: self._drop_trigger(name), 'delete')
+            add(i18n.t('tree.ctx.copy_trigger'), lambda: copy_text(name), 'copy')
+            add(i18n.t('tree.ctx.drop_trigger'), lambda: self._drop_trigger(name), 'delete')
         elif node_type == NODE_EVENT:
-            add("复制事件名", lambda: copy_text(name), 'copy')
+            add(i18n.t('tree.ctx.copy_event'), lambda: copy_text(name), 'copy')
         return menu, handlers
 
     def _show_menu(self, pos):

@@ -59,6 +59,7 @@ _mark('字体目录设置完成（QT_QPA_FONTDIR=%s）' % (_FONT_DIR or '未找�
 
 from .ui.main_window import MainWindow              # noqa: E402
 from .config import AppConfig                       # noqa: E402
+from .singleton import ACK, probe_existing_instance, singleton_port  # noqa: E402
 
 _mark('业务模块导入完成（config + main_window）')
 
@@ -123,15 +124,10 @@ def run(argv=None) -> int:
 
     if not smoke:
         try:
-            from PySide6.QtNetwork import QTcpServer, QTcpSocket, QHostAddress
-            port = 45987
-            probe = QTcpSocket()
-            probe.connectToHost('127.0.0.1', port)
-            if probe.waitForConnected(350):
-                probe.write(b'LIGHTDB_SHOW')
-                probe.flush()
-                probe.waitForBytesWritten(300)
-                _mark('已有 LightDB 实例，已请求激活后退出')
+            from PySide6.QtNetwork import QTcpServer, QHostAddress
+            port = singleton_port()
+            if probe_existing_instance(port):
+                _mark('已有 LightDB 实例（ACK 确认），已请求激活后退出')
                 return 0
             server = QTcpServer()
             if server.listen(QHostAddress('127.0.0.1'), port):
@@ -142,6 +138,9 @@ def run(argv=None) -> int:
                         socket = server.nextPendingConnection()
                         try:
                             socket.readAll()
+                            socket.write(ACK)
+                            socket.flush()
+                            socket.waitForBytesWritten(100)
                             socket.disconnectFromHost()
                         except Exception:
                             pass
@@ -149,6 +148,8 @@ def run(argv=None) -> int:
 
                 server.newConnection.connect(_on_new_instance)
             else:
+                # 端口可能被旧进程/无关服务占用且不响应 ACK；继续启动，
+                # 退化为多实例，保证 GUI 不会静默打不开。
                 print('[app] 单实例端口被占用（继续多实例模式）',
                       file=sys.stderr)
         except Exception as exc:                      # noqa: BLE001

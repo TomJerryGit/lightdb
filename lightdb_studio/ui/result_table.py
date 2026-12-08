@@ -1406,18 +1406,18 @@ class ResultTable(ResultTableCopyMixin, QWidget):
         menu = QMenu(parent or self)
         style = self.style()
         act = menu.addAction(
-            style.standardIcon(QStyle.SP_ArrowUp), '升序排序')
+            style.standardIcon(QStyle.SP_ArrowUp), i18n.t('result.sort.asc'))
         act.triggered.connect(lambda: self.sort_ascending(section))
         act = menu.addAction(
-            style.standardIcon(QStyle.SP_ArrowDown), '降序排序')
+            style.standardIcon(QStyle.SP_ArrowDown), i18n.t('result.sort.desc'))
         act.triggered.connect(lambda: self.sort_descending(section))
         act = menu.addAction(
-            style.standardIcon(QStyle.SP_BrowserStop), '取消排序')
+            style.standardIcon(QStyle.SP_BrowserStop), i18n.t('result.sort.clear'))
         act.triggered.connect(self.clear_sort)
         menu.addSeparator()
         act = menu.addAction(
             style.standardIcon(QStyle.SP_FileDialogListView),
-            '按本列过滤…')
+            i18n.t('result.filter.column'))
         act.triggered.connect(
             lambda: self.filter_by_column(
                 section, self.filter_edit.text()))
@@ -1427,15 +1427,15 @@ class ResultTable(ResultTableCopyMixin, QWidget):
         menu.addSeparator()
         act = menu.addAction(
             style.standardIcon(QStyle.SP_FileDialogDetailedView),
-            '隐藏此列')
+            i18n.t('result.column.hide'))
         act.triggered.connect(lambda: self.hide_column(section))
         act = menu.addAction(
             style.standardIcon(QStyle.SP_FileDialogDetailedView),
-            '列可见性…')
+            i18n.t('result.column.visibility'))
         act.triggered.connect(self._open_column_visibility_dialog)
         menu.addSeparator()
         act = menu.addAction(
-            style.standardIcon(QStyle.SP_FileDialogInfoView), '列统计')
+            style.standardIcon(QStyle.SP_FileDialogInfoView), i18n.t('result.stats.title'))
         act.triggered.connect(
             lambda: self._show_column_stats(section))
         return menu

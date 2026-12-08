@@ -1146,22 +1146,22 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         style = self.style()
         if index >= 0:
             act = menu.addAction(
-                style.standardIcon(QStyle.SP_TitleBarCloseButton), '关闭')
+                style.standardIcon(QStyle.SP_TitleBarCloseButton), i18n.t('tab.close'))
             act.triggered.connect(
                 lambda _checked=False, i=index: self._close_tab(i))
             menu.addSeparator()
         act = menu.addAction(
             style.standardIcon(QStyle.SP_FileDialogDetailedView),
-            '关闭其他')
+            i18n.t('tab.close_others'))
         act.setEnabled(index >= 0 and self.tabs.count() > 1)
         act.triggered.connect(
             lambda _checked=False, i=index: self._close_other_tabs(i))
         act = menu.addAction(
-            style.standardIcon(QStyle.SP_BrowserStop), '关闭全部')
+            style.standardIcon(QStyle.SP_BrowserStop), i18n.t('tab.close_all'))
         act.setEnabled(self.tabs.count() > 0)
         act.triggered.connect(self._close_all_tabs)
         menu.addSeparator()
-        act = menu.addAction('新建查询')
+        act = menu.addAction(i18n.t('action.new_query'))
         act.triggered.connect(lambda: self._add_new_query_tab(True))
         menu.exec(bar.mapToGlobal(pos))
 
