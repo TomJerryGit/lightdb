@@ -361,6 +361,9 @@
   移除全局 `install_*_translator`、整树 `translate_widget_tree` 扫描与
   `utils/ui_i18n.py` 运行时桥接层；英文截图增加 manifest/SHA256 校验
   与人工 review 清单。
+- **P1 后续拆分**：`result_table.py` 2,224 → 1,628 行，拆出
+  `result_table_model.py` 与 `result_table_copy.py`；复制/导出右键菜单
+  文案 key 化；截图门禁增加可选像素 diff（同机 11/11 ratio=0）。
 - **动态页面 i18n 收尾**：分类页内容/表头/提示在渲染后自动翻译；分组
   下拉刷新后不再回到“全部分组”；表列表表头/状态、设置快捷键功能名、
   刷新状态接入 i18n；修复连接对话框重复“颜色”行。

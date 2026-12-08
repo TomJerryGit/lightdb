@@ -20,8 +20,18 @@ The script runs offscreen, forces English, loads Windows system fonts, and captu
 - audit viewer
 - health dashboard
 
-These PNGs are a **manual visual baseline**, not a pixel-diff CI gate. They are
-used to check English layout/truncation, while `tests/test_gui_english_visual_smoke.py`
-does the stable text-level CJK regression in CI.
+These PNGs are a **manual visual baseline**. The manifest check verifies
+existence/size/SHA256 in CI; an optional local pixel-diff gate is available:
+
+```powershell
+python scripts/capture_english_screens.py --out _analysis_tmp/shots
+python scripts/check_screenshot_baseline.py --pixel `
+  --baseline docs/screenshots/english --shots _analysis_tmp/shots `
+  --max-diff-ratio 0.005 --diff-dir _analysis_tmp/shot_diff
+```
+
+Same-machine offscreen rendering is currently stable (11/11 ratio=0). On a
+different Qt/font environment, raise the threshold or review the diff images
+manually instead of changing the baseline blindly.
 
 Regenerate after intentional UI layout changes; review the diff before committing.

@@ -2,7 +2,7 @@
 
 约束：
 * `main_window.py` 不得超过 4,500 行（拆分后当前约 4,232）；
-* 任意单个 UI 文件不得超过 2,300 行（result_table 约 2,224）；
+* 任意单个 UI 文件不得超过 1,700 行（object_tree 约 1,638）；
 * 菜单/工具栏/状态栏构建不得重新塞回 MainWindow 本体。
 
 这是"防止再长回去"的护栏，不评价代码质量。
@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 UI = ROOT / 'lightdb_studio' / 'ui'
 MAIN = UI / 'main_window.py'
 MAIN_MAX_LINES = 4500
-UI_FILE_MAX_LINES = 2300
+UI_FILE_MAX_LINES = 1700
 DELEGATED = {'_build_menu', '_build_toolbar', '_build_statusbar'}
 # P1 收口：运行时 ui_i18n 桥接层已删除，禁止任何重新引入。
 FORBIDDEN_BRIDGE_NAMES = (

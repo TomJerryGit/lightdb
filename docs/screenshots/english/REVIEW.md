@@ -17,6 +17,19 @@ python scripts/check_screenshot_baseline.py --update
 - [ ] 空态/加载态/错误态文案语义正确
 - [ ] 截图尺寸与 manifest 一致（CI 会校验 SHA256）
 
+## 像素 diff（本地/发布前）
+
+```powershell
+python scripts/capture_english_screens.py --out _analysis_tmp/shots
+python scripts/check_screenshot_baseline.py --pixel `
+  --baseline docs/screenshots/english --shots _analysis_tmp/shots `
+  --max-diff-ratio 0.005 --diff-dir _analysis_tmp/shot_diff
+```
+
+- 查看 `_analysis_tmp/shot_diff` 中红色像素定位变化；
+- 同机 offscreen 当前 11/11 完全一致；
+- 跨 Qt/字体环境出现大面积差异时，先判断是否为环境差异，不要直接覆盖基线。
+
 ## 重点人工看
 
 | 文件 | 关注点 |
