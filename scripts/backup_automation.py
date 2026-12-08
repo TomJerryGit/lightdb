@@ -7,7 +7,7 @@
 
 退出码：0=成功；1=失败；2=检测到运行中的服务（备份需静默，拒绝执行）。
 输出：<out>/status.json（最近一次结果）、<out>/logs/auto-YYYYMMDD.log。
-备份目录命名：full-YYYYmmdd-HHMMSS（含 manifest.json）。
+备份目录命名：full-YYYYmmdd-HHMMSS-ffffff（含 manifest.json）。
 """
 from __future__ import annotations
 
@@ -116,7 +116,7 @@ def cmd_run(args) -> int:
         log(out, f'[error] 数据目录不存在: {data}')
         write_status(out, {'ok': False, 'error': f'data dir not found: {data}'})
         return 1
-    stamp = datetime.now().strftime('%Y%m%d-%H%M%S')
+    stamp = datetime.now().strftime('%Y%m%d-%H%M%S-%f')
     dest = out / f'full-{stamp}'
     log(out, f'[backup] start data={data} dest={dest}')
     r = _run([PYTHON, str(SNAPSHOT_BACKUP), '--data-dir', str(data),
