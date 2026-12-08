@@ -618,12 +618,12 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.select_connection'))
             return
         ret = QMessageBox.question(
-            self, i18n.t('msg.title.confirm'), f'确定要删除表 {table} 吗？此操作不可恢复！')
+            self, i18n.t('msg.title.confirm'), i18n.t('main.confirm_drop_table').format(table=table))
         if ret != QMessageBox.Yes:
             return
         _affected, error = conn.execute(f'DROP TABLE `{table}`')
         if error:
-            QMessageBox.critical(self, '删除失败', str(error))
+            QMessageBox.critical(self, i18n.t('msg.title.failure'), str(error))
             return
         widget = getattr(self, '_table_list_widget', None)
         if widget is not None:
@@ -1276,7 +1276,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
     def _delete_current_table(self):
         table = self._selected_table_name()
         if not table:
-            QMessageBox.information(self, i18n.t('msg.title.info'), '请先在对象树中选择一个表')
+            QMessageBox.information(self, i18n.t('msg.title.info'), i18n.t('main.select_table_in_tree'))
             return
         self._delete_table_from_list(table)
 
@@ -1457,7 +1457,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         conns = [c for c in self.config.connections if c.name == name] \
             if name else list(self.config.connections)
         if not conns:
-            QMessageBox.information(self, i18n.t('msg.title.info'), '没有可导出的连接')
+            QMessageBox.information(self, i18n.t('msg.title.info'), i18n.t('main.no_export_connections'))
             return None
         path, _ = QFileDialog.getSaveFileName(
             self, '导出连接', 'lightdb_connections.json',
@@ -1465,9 +1465,8 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         if not path:
             return None
         include = QMessageBox.question(
-            self, '导出选项',
-            '是否包含密码？\n密码以 DPAPI 加密串写入，文件仍属敏感信息。\n'
-            '选择「否」则导入后需重新填写密码。',
+            self, i18n.t('main.export_options_title'),
+            i18n.t('main.export_password_body'),
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         result = export_connections_json(
             conns, path, include_passwords=(include == QMessageBox.Yes))
@@ -1477,7 +1476,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
                     n=result['count'],
                     passwords=result['passwords_included']))
         else:
-            QMessageBox.warning(self, '导出连接失败', result.get('error', ''))
+            QMessageBox.warning(self, i18n.t('main.export_conn_failed'), result.get('error', ''))
         return result
 
     def _import_connections(self):
@@ -1488,11 +1487,11 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         result = import_connections_json(
             self.config, path, conflict='ask',
             confirm=lambda question: QMessageBox.question(
-                self, '连接冲突', question,
+                self, i18n.t('main.connection_conflict'), question,
                 QMessageBox.Yes | QMessageBox.No) == QMessageBox.Yes)
         if not result.get('ok'):
             if not result.get('cancelled'):
-                QMessageBox.warning(self, '导入连接失败',
+                QMessageBox.warning(self, i18n.t('main.import_conn_failed'),
                                     result.get('error', ''))
             return result
         self.status_label.setText(
@@ -1523,7 +1522,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         except Exception as exc:                      # noqa: BLE001
             QMessageBox.critical(self, '导出失败', str(exc))
             return {'ok': False, 'error': str(exc)}
-        QMessageBox.information(self, i18n.t('msg.title.success'), f'已导出 {count} 行到:\n{path}')
+        QMessageBox.information(self, i18n.t('msg.title.success'), i18n.t('main.exported_rows').format(n=count, path=path))
         return {'ok': True, 'rows': count, 'path': path}
 
     # ==================== G1：连接编辑/复制/删除 ====================
@@ -1634,7 +1633,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         result = edit_connection(self, self.config, name)
         if not result.get('ok'):
             if not result.get('cancelled'):
-                QMessageBox.warning(self, '编辑连接失败', result.get('error', ''))
+                QMessageBox.warning(self, i18n.t('main.edit_conn_failed'), result.get('error', ''))
             return result
         info = result['connection']
         # 连接参数变化：断开旧连接并按新配置重连（失败显式，不假装成功）
@@ -1666,7 +1665,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             return None
         result = duplicate_connection(self.config, name, new_name.strip())
         if not result.get('ok'):
-            QMessageBox.warning(self, '复制连接失败', result.get('error', ''))
+            QMessageBox.warning(self, i18n.t('main.copy_conn_failed'), result.get('error', ''))
             return result
         self.status_label.setText(
             i18n.t('status.copied_connection').format(
@@ -1684,7 +1683,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         if result.get('cancelled'):
             return result
         if not result.get('ok'):
-            QMessageBox.warning(self, '删除连接失败', result.get('error', ''))
+            QMessageBox.warning(self, i18n.t('main.delete_conn_failed'), result.get('error', ''))
             return result
         self.object_tree.remove_connection(name)
         self.status_label.setText(
@@ -2466,7 +2465,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             i18n.t('status.theme_switched').format(name=theme_name))
             return True
         except Exception as exc:                      # noqa: BLE001
-            QMessageBox.warning(self, '主题切换失败', str(exc))
+            QMessageBox.warning(self, i18n.t('main.theme_failed'), str(exc))
             return False
 
     def _design_current_table(self):
@@ -2550,7 +2549,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
     def _import_current_table(self):
         t = self._current_table() or self._selected_table_name()
         if not t:
-            QMessageBox.information(self, i18n.t('msg.title.info'), "请先打开一个表")
+            QMessageBox.information(self, i18n.t('msg.title.info'), i18n.t('main.open_table_first'))
             return
         self._import_csv(t)
 
@@ -2747,7 +2746,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             Path(root).expanduser().mkdir(parents=True, exist_ok=True)
         except Exception as exc:                      # noqa: BLE001
             QMessageBox.critical(
-                self, '创建失败', f'无法创建备份根目录:\n{root}\n\n{exc}')
+                self, '创建失败', i18n.t('main.backup_root_failed').format(root=root, error=exc))
             return False
         saved = save_backup_root(root)
         self._toast(
@@ -2958,7 +2957,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             return None
         sql = self._current_sql_text()
         if not sql:
-            QMessageBox.information(self, i18n.t('msg.title.info'), '当前编辑器没有 SQL')
+            QMessageBox.information(self, i18n.t('msg.title.info'), i18n.t('main.no_sql_in_editor'))
             return None
         from .explain_view import ExplainViewDialog
         dlg = ExplainViewDialog(conn, sql, self)
@@ -3152,7 +3151,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             self.status_label.setText(i18n.t('status.new_window_opened'))
             return win
         except Exception as exc:                      # noqa: BLE001
-            QMessageBox.warning(self, '新建窗口失败', str(exc))
+            QMessageBox.warning(self, i18n.t('main.new_window_failed'), str(exc))
             return None
 
     def _apply_shortcut_settings(self):
@@ -3314,7 +3313,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             editor.set_sql(formatted)
             self.status_label.setText(i18n.t('status.formatted_sql'))
         except Exception as e:
-            QMessageBox.critical(self, "格式化失败", str(e))
+            QMessageBox.critical(self, i18n.t('main.format_failed'), str(e))
 
     def _submit_review(self):
         editor, _ = self._current_widgets()
@@ -3341,9 +3340,8 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
                 reason=data['reason'],
             )
             QMessageBox.information(
-                self, "已提交",
-                f"审查请求已提交\nID: {req.id}\n"
-                "打开 SQL 审查面板可查看")
+                self, i18n.t('main.review_submitted_title'),
+                i18n.t('main.review_submitted_body').format(id=req.id))
 
     # ==================== 设置 / i18n ====================
 
@@ -3601,25 +3599,23 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         url = (_os.environ.get('LIGHTDB_UPDATE_MANIFEST_URL') or '').strip()
         if not url:
             QMessageBox.information(
-                self, "检查更新",
-                "未配置更新通道。\n\n"
-                "请设置环境变量 LIGHTDB_UPDATE_MANIFEST_URL 指向 "
-                "release_manifest.json（支持 http(s):// / file:// / 本地路径）。")
+                self, i18n.t('main.update_title'),
+                i18n.t('main.update_no_channel'))
             return
         channel = (_os.environ.get('LIGHTDB_UPDATE_CHANNEL') or 'stable').strip()
         try:
             info = check_for_update(url, _STUDIO_VERSION, channel=channel)
         except UpdateError as exc:
-            QMessageBox.warning(self, "检查更新失败", str(exc))
+            QMessageBox.warning(self, i18n.t('main.update_failed'), str(exc))
             return
         except Exception as exc:                      # noqa: BLE001
-            QMessageBox.warning(self, "检查更新失败", f'未知错误: {exc}')
+            QMessageBox.warning(self, i18n.t('main.update_failed'), i18n.t('main.update_unknown').format(error=exc))
             return
         text = format_update_notice(info)
         if info.available:
-            QMessageBox.information(self, "发现新版本", text)
+            QMessageBox.information(self, i18n.t('main.update_found_title'), text)
         else:
-            QMessageBox.information(self, "检查更新", text)
+            QMessageBox.information(self, i18n.t('main.update_title'), text)
 
     def _show_about(self):
         QMessageBox.about(

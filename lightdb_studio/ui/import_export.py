@@ -603,7 +603,7 @@ class ImportCSVDialog(QDialog):
         except Exception as exc:                      # noqa: BLE001
             self.last_error = str(exc)
             self.headers, self.rows = [], []
-            QMessageBox.critical(self, "读取失败", str(exc))
+            QMessageBox.critical(self, i18n.t('impexp.read_failed'), str(exc))
             return False
         self.last_error = ''
         self.file_kind = data['kind']
@@ -638,7 +638,7 @@ class ImportCSVDialog(QDialog):
                 self.headers = [f"col{i+1}" for i in range(len(all_rows[0]))]
                 self.rows = all_rows
         except Exception as e:
-            QMessageBox.critical(self, "读取失败", str(e))
+            QMessageBox.critical(self, i18n.t('impexp.read_failed'), str(e))
 
     def _reload_preview(self):
         if not self.rows:
@@ -671,7 +671,7 @@ class ImportCSVDialog(QDialog):
 
     def _do_import(self):
         if not self.rows:
-            QMessageBox.warning(self, i18n.t('msg.title.info'), "没有可导入的数据")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('impexp.no_data'))
             return
         if self._worker is not None:
             return
@@ -680,15 +680,16 @@ class ImportCSVDialog(QDialog):
         csv_cols = len(self.rows[0]) if self.rows else 0
         if csv_cols != n_cols:
             ret = QMessageBox.question(
-                self, "列数不符",
-                f"CSV 有 {csv_cols} 列，表有 {n_cols} 列。\n"
-                f"将按顺序映射，多余列忽略，缺失列填 NULL。是否继续？")
+                self, i18n.t('impexp.column_mismatch_title'),
+                i18n.t('impexp.column_mismatch_body').format(
+                    csv=csv_cols, table=n_cols))
             if ret != QMessageBox.Yes:
                 return
 
         if self.truncate.isChecked():
             ret = QMessageBox.question(
-                self, i18n.t('msg.title.confirm'), f"确定要清空表 {self.table_name} 吗？")
+                self, i18n.t('msg.title.confirm'), i18n.t('impexp.truncate_confirm').format(
+                    table=self.table_name))
             if ret != QMessageBox.Yes:
                 return
             _, err = self.conn.execute(f"TRUNCATE TABLE `{self.table_name}`")
@@ -736,7 +737,7 @@ class ImportCSVDialog(QDialog):
         if failures:
             msg += "\n\n失败行可通过「导出失败行 CSV...」保存（含行号/原因）。"
         if cancelled:
-            QMessageBox.information(self, "导入已取消", msg)
+            QMessageBox.information(self, i18n.t('impexp.import_cancelled_title'), msg)
         else:
             QMessageBox.information(self, i18n.t('msg.title.success'), msg)
             if not failures:
@@ -745,7 +746,7 @@ class ImportCSVDialog(QDialog):
     def _on_import_failed(self, error):
         self._close_progress()
         self._worker = None
-        QMessageBox.critical(self, "导入失败", str(error))
+        QMessageBox.critical(self, i18n.t('impexp.import_failed'), str(error))
 
     def _close_progress(self):
         if self._progress is not None:
@@ -758,7 +759,7 @@ class ImportCSVDialog(QDialog):
     def _export_failures(self, filepath=None):
         failures = (self.last_import_result or {}).get('failures') or []
         if not failures:
-            QMessageBox.information(self, i18n.t('msg.title.info'), "本次导入没有失败行")
+            QMessageBox.information(self, i18n.t('msg.title.info'), i18n.t('impexp.no_failed_rows'))
             return False
         if not filepath:
             filepath, _ = QFileDialog.getSaveFileName(
@@ -768,7 +769,8 @@ class ImportCSVDialog(QDialog):
             return False
         count = write_failure_report(failures, filepath)
         QMessageBox.information(
-            self, i18n.t('msg.title.success'), f"已导出 {count} 条失败行到:\n{filepath}")
+            self, i18n.t('msg.title.success'), i18n.t('impexp.export_failed_rows_done').format(
+                    n=count, path=filepath))
         return True
 
 
@@ -866,7 +868,7 @@ class ExportCSVDialog(QDialog):
     def _do_export(self):
         path = self.path_edit.text().strip()
         if not path:
-            QMessageBox.warning(self, i18n.t('msg.title.info'), "请填写保存路径")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('impexp.need_save_path'))
             return
         if self._worker is not None:
             return
@@ -908,14 +910,14 @@ class ExportCSVDialog(QDialog):
         result = dict(result or {})
         if result.get('cancelled'):
             QMessageBox.information(
-                self, "已取消",
-                "导出已取消，不完整文件已删除：\n"
-                f"{result.get('path')}")
+                self, i18n.t('impexp.export_cancelled_title'),
+                i18n.t('impexp.export_cancelled_body').format(
+                    path=result.get('path')))
             return
         QMessageBox.information(
             self, i18n.t('msg.title.success'),
-            f"已导出 {result.get('written', 0)} 行到:\n"
-            f"{result.get('path')}")
+            i18n.t('impexp.export_rows_done').format(
+                n=result.get('written', 0), path=result.get('path')))
         self.accept()
 
     def _on_export_failed(self, error):
@@ -923,7 +925,7 @@ class ExportCSVDialog(QDialog):
         self._worker = None
         QMessageBox.critical(
             self, i18n.t('msg.title.failure'),
-            f"导出失败（不完整文件已删除）：\n{error}")
+            i18n.t('impexp.export_failed_body').format(error=error))
 
     def _close_progress(self):
         if self._progress is not None:

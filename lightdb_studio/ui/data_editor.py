@@ -414,7 +414,7 @@ class DataEditor(QWidget):
             self.invalid_cells.clear()
             self._update_pending()
         except Exception as e:
-            QMessageBox.critical(self, "加载失败", str(e))
+            QMessageBox.critical(self, i18n.t('data.load_failed'), str(e))
 
     def _populate(self, rows):
         self.table.blockSignals(True)
@@ -566,7 +566,7 @@ class DataEditor(QWidget):
         rows = sorted({i.row() for i in self.table.selectedIndexes()},
                       reverse=True)
         if not rows:
-            QMessageBox.information(self, i18n.t('msg.title.info'), "请先选中要删除的行")
+            QMessageBox.information(self, i18n.t('msg.title.info'), i18n.t('data.select_rows_delete'))
             return
         for ri in rows:
             self.deleted_rows.add(ri)
@@ -594,21 +594,22 @@ class DataEditor(QWidget):
             lines = []
             for (ri, ci), err in list(self.invalid_cells.items())[:10]:
                 col = self.column_names[ci] if ci < len(self.column_names) else ci
-                lines.append(f"第 {ri + 1} 行 `{col}`：{err}")
+                lines.append(i18n.t('data.invalid_line').format(
+                    row=ri + 1, col=col, error=err))
             QMessageBox.critical(
-                self, "存在非法值，未提交",
-                f"有 {len(self.invalid_cells)} 处单元格校验失败，请先修复：\n"
-                + '\n'.join(lines))
+                self, i18n.t('data.invalid_title'),
+                i18n.t('data.invalid_body').format(
+                    n=len(self.invalid_cells), lines='\n'.join(lines)))
             return
 
         if not (self.modified or self.new_rows or self.deleted_rows):
-            QMessageBox.information(self, i18n.t('msg.title.info'), "没有待提交的修改")
+            QMessageBox.information(self, i18n.t('msg.title.info'), i18n.t('data.no_changes'))
             return
 
         if not self.pk_cols:
             QMessageBox.warning(
                 self, i18n.t('msg.title.error'),
-                "该表没有主键，无法安全地修改/删除。\n请使用 SQL 编辑器手动操作。")
+                i18n.t('data.no_pk'))
             return
 
         stmts = self.build_pending_statements()
@@ -673,8 +674,9 @@ class DataEditor(QWidget):
             if len(stmts) > 15:
                 preview += f"\n... 还有 {len(stmts) - 15} 条"
             ret = QMessageBox.question(
-                self, "确认提交",
-                f"将在一个事务内执行 {len(stmts)} 条 SQL：\n\n{preview[:2000]}",
+                self, i18n.t('data.commit_title'),
+                i18n.t('data.commit_confirm').format(
+                    n=len(stmts), sql=preview[:2000]),
                 QMessageBox.Yes | QMessageBox.No)
             if ret != QMessageBox.Yes:
                 return {'ok': False, 'executed': 0, 'errors': [],
@@ -684,8 +686,9 @@ class DataEditor(QWidget):
         result['cancelled'] = False
         if result['ok']:
             QMessageBox.information(
-                self, "成功",
-                f"已在一个事务中提交 {result['executed']} 条 SQL")
+                self, i18n.t('data.commit_success_title'),
+                i18n.t('data.commit_success').format(
+                    n=result['executed']))
             try:
                 self.data_changed.emit()
             except Exception:
@@ -693,16 +696,16 @@ class DataEditor(QWidget):
         else:
             err_text = '\n'.join(result['errors'][:5])
             QMessageBox.critical(
-                self, "提交失败（已回滚）",
-                f"事务已 ROLLBACK，未留下半提交数据。\n"
-                f"已执行 {result['executed']} 条后失败：\n{err_text}")
+                self, i18n.t('data.commit_failed_title'),
+                i18n.t('data.commit_failed_body').format(
+                    n=result['executed'], error=err_text))
         self.reload()
         return result
 
     def _revert(self):
         if not (self.modified or self.new_rows or self.deleted_rows):
             return
-        ret = QMessageBox.question(self, i18n.t('msg.title.confirm'), "放弃所有未提交的修改？")
+        ret = QMessageBox.question(self, i18n.t('msg.title.confirm'), i18n.t('data.abandon_confirm'))
         if ret == QMessageBox.Yes:
             self.reload()
 
@@ -1042,9 +1045,9 @@ class DataGeneratorDialog(QDialog):
             self.status.setText(i18n.t('data_editor.test_empty'))
             return
         ret = QMessageBox.question(
-            self, '确认写入',
-            f"将向表 {self.table_name} 插入 {len(rows)} 行测试数据，"
-            '可能修改真实数据。是否继续？')
+            self, i18n.t('data.test_insert_title'),
+            i18n.t('data.test_insert_confirm').format(
+                table=self.table_name, n=len(rows)))
         if ret != QMessageBox.Yes:
             return
         self._progress = QProgressDialog('写入中...', '取消', 0, len(rows), self)

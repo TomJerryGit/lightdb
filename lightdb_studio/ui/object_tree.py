@@ -1204,12 +1204,14 @@ class ObjectTree(QWidget):
                 errors.append(f'{name}: {exc}')
         if errors:
             QMessageBox.warning(
-                self, '批量导出结果',
-                f'成功 {exported} 张，失败 {len(errors)} 张:\n'
-                + '\n'.join(errors[:20]))
+                self, i18n.t('tree.batch_export_title'),
+                i18n.t('tree.batch_export_summary').format(
+                    ok=exported, failed=len(errors),
+                    errors='\n'.join(errors[:20])))
         else:
             self.notified.emit(
-                f'已批量导出 {exported} 张表到 {directory}')
+                i18n.t('tree.batch_export_done').format(
+                    n=exported, dir=directory))
         return {'ok': not errors, 'exported': exported, 'errors': errors,
                 'directory': directory}
 
@@ -1218,9 +1220,9 @@ class ObjectTree(QWidget):
         if not names:
             return {'ok': False, 'error': '未选择表'}
         ret = QMessageBox.question(
-            self, '批量删除',
-            f'确定删除 {len(names)} 张表？此操作不可恢复！\n\n'
-            + '\n'.join(names[:30]))
+            self, i18n.t('tree.batch_drop_title'),
+            i18n.t('tree.batch_drop_confirm').format(
+                n=len(names), tables='\n'.join(names[:30])))
         if ret != QMessageBox.Yes:
             return {'ok': False, 'error': '用户取消', 'cancelled': True}
         conn = self._conn_for_meta({'conn': conn_name, 'db': db_name})
@@ -1244,16 +1246,17 @@ class ObjectTree(QWidget):
             pass
         if errors:
             QMessageBox.warning(
-                self, '批量删除结果',
-                f'成功 {dropped} 张，失败 {len(errors)} 张:\n'
-                + '\n'.join(errors[:20]))
+                self, i18n.t('tree.batch_drop_result_title'),
+                i18n.t('tree.batch_drop_summary').format(
+                    ok=dropped, failed=len(errors),
+                    errors='\n'.join(errors[:20])))
         else:
-            self.notified.emit(f'已批量删除 {dropped} 张表')
+            self.notified.emit(i18n.t('tree.batch_drop_done').format(n=dropped))
         return {'ok': not errors, 'dropped': dropped, 'errors': errors}
 
     def _drop_table(self, item, name):
         ret = QMessageBox.question(
-            self, i18n.t('msg.title.confirm'), f"确定要删除表 {name} 吗？此操作不可恢复！")
+            self, i18n.t('msg.title.confirm'), i18n.t('tree.drop_table_confirm').format(table=name))
         if ret != QMessageBox.Yes:
             return
         conn = self.get_current_connection()
@@ -1269,7 +1272,7 @@ class ObjectTree(QWidget):
             self._load_db_children(parent.parent())
 
     def _truncate_table(self, name):
-        ret = QMessageBox.question(self, i18n.t('msg.title.confirm'), f"确定要清空表 {name} 吗？")
+        ret = QMessageBox.question(self, i18n.t('msg.title.confirm'), i18n.t('tree.truncate_confirm').format(table=name))
         if ret != QMessageBox.Yes:
             return
         conn = self.get_current_connection()
@@ -1280,7 +1283,7 @@ class ObjectTree(QWidget):
             QMessageBox.critical(self, i18n.t('msg.title.error'), err)
 
     def _drop_procedure(self, name):
-        ret = QMessageBox.question(self, i18n.t('msg.title.confirm'), f"删除存储过程 {name}?")
+        ret = QMessageBox.question(self, i18n.t('msg.title.confirm'), i18n.t('tree.drop_proc_confirm').format(name=name))
         if ret != QMessageBox.Yes:
             return
         conn = self.get_current_connection()
@@ -1601,7 +1604,7 @@ class ObjectTree(QWidget):
             f"默认值: {meta.get('default')}",
             f"额外: {meta.get('extra', '')}",
         ])
-        QMessageBox.information(self, '列信息', text)
+        QMessageBox.information(self, i18n.t('tree.column_info_title'), text)
         return {'name': data[1], **meta, 'text': text}
 
     # ---------- UI 包装（对话框/确认） ----------

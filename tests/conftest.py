@@ -159,6 +159,18 @@ def _guarantee_resource_cleanup():
     shutdown_quietly(*pending)
 
 
+@pytest.fixture(autouse=True)
+def _restore_ui_language():
+    """语言是进程级全局状态；每个用例结束后恢复，避免顺序污染。"""
+    from lightdb_studio.utils.i18n import i18n
+    old = i18n.lang
+    yield
+    try:
+        i18n.set_lang(old)
+    except Exception:
+        pass
+
+
 # ==================== 目录清理兜底：safe_rmtree ====================
 # 正常情况下，上面的 track()+fixture 已经保证句柄全部释放，rmtree 一次
 # 成功。这里再做一层兜底：万一还有别的持有者（外部进程、杀毒软件、
