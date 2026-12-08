@@ -112,7 +112,8 @@ class ConnectionDialog(QDialog):
         self.type_combo = QComboBox()
         for kind in db_types.kinds():
             entry = db_types.DB_TYPES[kind]
-            self.type_combo.addItem(entry['display'], kind)
+            self.type_combo.addItem(
+                i18n.t(f'conn_dialog.dbtype.{kind}'), kind)
             tip = entry['reason']
             if not entry['supported']:
                 tip = i18n.t('conn_dialog.unsupported_tip').format(

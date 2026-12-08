@@ -20,9 +20,11 @@ MAIN = UI / 'main_window.py'
 MAIN_MAX_LINES = 4500
 UI_FILE_MAX_LINES = 2300
 DELEGATED = {'_build_menu', '_build_toolbar', '_build_statusbar'}
-# 静态 UI 已完成 key 化；只允许状态栏/快捷键标签保留 translate_text 兜底。
-FORBIDDEN_BRIDGE_CALLS = ('translate_widget_tree',)
-BRIDGE_TEXT_MAX = 2
+# P1 收口：运行时 ui_i18n 桥接层已删除，禁止任何重新引入。
+FORBIDDEN_BRIDGE_NAMES = (
+    'ui_i18n', 'translate_widget_tree', 'translate_text',
+    'install_ui_translator', 'install_dynamic_translator',
+)
 
 
 def _line_count(path: Path) -> int:
@@ -65,25 +67,23 @@ def analyze(root: Path = ROOT) -> dict:
             errors.append(
                 'MainWindow redefines delegated builders: '
                 + ', '.join(duplicated))
-    # 静态控件不再整树扫描；只允许少量 translate_text 兜底
-    bridge_text = 0
-    for path in sorted(ui.glob('*.py')):
+    # 静态控件全部 key 化；运行时桥接层不得回流
+    for path in sorted((root / 'lightdb_studio').rglob('*.py')):
         text = path.read_text(encoding='utf-8-sig', errors='replace')
-        for bad in FORBIDDEN_BRIDGE_CALLS:
+        for bad in FORBIDDEN_BRIDGE_NAMES:
             if bad in text:
-                errors.append(f'{path.name}: forbidden runtime bridge {bad}')
-        if 'translate_text' in text:
-            bridge_text += 1
-    if bridge_text > BRIDGE_TEXT_MAX:
-        errors.append(f'translate_text used in {bridge_text} UI files '
-                      f'> {BRIDGE_TEXT_MAX}')
+                errors.append(
+                    f'{path.relative_to(root)}: forbidden runtime bridge '
+                    f'{bad}')
+    if (root / 'lightdb_studio' / 'utils' / 'ui_i18n.py').exists():
+        errors.append('lightdb_studio/utils/ui_i18n.py must stay deleted')
     app = (root / 'lightdb_studio' / 'app.py').read_text(
         encoding='utf-8-sig', errors='replace')
     for bad in ('install_ui_translator', 'install_dynamic_translator'):
         if bad in app:
             errors.append(f'app.py: global translator {bad} must stay removed')
     return {'ok': not errors, 'errors': errors, 'files': files,
-            'main_lines': main_lines, 'bridge_text_files': bridge_text}
+            'main_lines': main_lines}
 
 
 def main(argv=None) -> int:

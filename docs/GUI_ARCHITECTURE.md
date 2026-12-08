@@ -46,16 +46,14 @@ CI 已接入该步骤。
 CI 校验 11 张 PNG 的尺寸/SHA256，防止“改了图没更新清单”；
 像素 diff 暂不做，因为 offscreen 渲染会随 Qt/字体版本变化。
 
-## 5. i18n 运行时桥接层的边界
+## 5. i18n 运行时桥接层已删除
 
 已移除：
 
+- `utils/ui_i18n.py` 模块本身；
 - `app.py` 的 `install_ui_translator` / `install_dynamic_translator` 全局安装；
-- `main_window` / `table_list` / `sql_editor` 里的 `translate_widget_tree` 整树扫描。
+- `main_window` / `table_list` / `sql_editor` 的 `translate_widget_tree` 整树扫描；
+- 状态栏/快捷键/工具箱/快照/连接类型提示的 `translate_text` 兜底。
 
-仍保留（最后收口项）：
-
-- `main_window_status.py` 的 `translate_text`：动态状态/错误句子兜底；
-- `settings_dialog.py` 的 `translate_text`：快捷键标签兜底。
-
-下一步应把这些动态句子也改成 `i18n.t` 模板，然后删除 `utils/ui_i18n.py`。
+现在英文界面完全依赖 `i18n.t(key)`；`scripts/check_gui_architecture.py`
+会阻止桥接层或相关符号回流。

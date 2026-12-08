@@ -358,9 +358,9 @@
   `CREATE TABLE`/`CREATE INDEX` 元数据落盘失败未回滚的问题。
 - **P1 GUI 收口**：`main_window.py` 5,017 → 4,208 行，菜单/Ribbon 与
   状态栏拆为 mixin；新增架构预算门禁、统一空/加载/错误状态组件；
-  移除全局 `install_*_translator` 与整树 `translate_widget_tree` 扫描，
-  只保留状态栏/快捷键的 `translate_text` 兜底；英文截图增加
-  manifest/SHA256 校验与人工 review 清单。
+  移除全局 `install_*_translator`、整树 `translate_widget_tree` 扫描与
+  `utils/ui_i18n.py` 运行时桥接层；英文截图增加 manifest/SHA256 校验
+  与人工 review 清单。
 - **动态页面 i18n 收尾**：分类页内容/表头/提示在渲染后自动翻译；分组
   下拉刷新后不再回到“全部分组”；表列表表头/状态、设置快捷键功能名、
   刷新状态接入 i18n；修复连接对话框重复“颜色”行。

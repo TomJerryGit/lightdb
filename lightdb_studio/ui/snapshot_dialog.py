@@ -236,17 +236,25 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
         try:
             due = self.mgr.due()
             last = cfg.get('last_run') or 0
-            last_text = (datetime.fromtimestamp(last).strftime('%Y-%m-%d %H:%M:%S')
-                         if last else '从未')
-            text = (f"定时: {'启用' if cfg.get('enabled') else '关闭'} | "
-                    f"到期: {'是' if due else '否'} | 上次: {last_text} | "
-                    f"间隔: {cfg.get('interval_minutes')} 分钟 | "
-                    f"保留: {cfg.get('keep_last')} / "
-                    f"{cfg.get('max_age_days')} 天")
+            last_text = (
+                datetime.fromtimestamp(last).strftime('%Y-%m-%d %H:%M:%S')
+                if last else i18n.t('snapshot.schedule.never'))
+            text = i18n.t('snapshot.schedule.status').format(
+                enabled=i18n.t(
+                    'snapshot.schedule.enabled' if cfg.get('enabled')
+                    else 'snapshot.schedule.disabled'),
+                due=i18n.t('snapshot.schedule.yes' if due
+                           else 'snapshot.schedule.no'),
+                last=last_text,
+                interval=cfg.get('interval_minutes'),
+                keep=cfg.get('keep_last'),
+                days=cfg.get('max_age_days'))
             if cfg.get('last_error'):
-                text += f" | ⚠ 上次错误: {cfg['last_error']}"
+                text += i18n.t('snapshot.schedule.last_error').format(
+                    error=cfg['last_error'])
         except Exception as exc:                      # noqa: BLE001
-            text = f'定时状态读取失败: {exc}'
+            text = i18n.t('snapshot.schedule.read_failed').format(
+                error=exc)
         self.strategy_status.setText(text)
 
     def save_strategy_settings(self) -> dict:
@@ -257,11 +265,15 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
     def _on_save_strategy(self):
         cfg = self.save_strategy_settings()
         QMessageBox.information(
-            self, '已保存',
-            f"保留策略/定时设置已保存到:\n{self.mgr._schedule_path()}\n\n"
-            f"定时: {'启用' if cfg['enabled'] else '关闭'}，"
-            f"每 {cfg['interval_minutes']} 分钟，"
-            f"保留 {cfg['keep_last']} 个 / {cfg['max_age_days']} 天")
+            self, i18n.t('snapshot.schedule.saved_title'),
+            i18n.t('snapshot.schedule.saved').format(
+                path=self.mgr._schedule_path(),
+                enabled=i18n.t(
+                    'snapshot.schedule.enabled' if cfg['enabled']
+                    else 'snapshot.schedule.disabled'),
+                interval=cfg['interval_minutes'],
+                keep=cfg['keep_last'],
+                days=cfg['max_age_days']))
 
     def prune_dry_run(self) -> dict:
         report = self.mgr.prune(

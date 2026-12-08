@@ -2,29 +2,6 @@
 from lightdb_studio.utils.i18n import i18n
 
 
-def test_runtime_translator_translates_new_dialog(qapp):
-    from PySide6.QtWidgets import QDialog, QPushButton
-    from lightdb_studio.utils.ui_i18n import install_ui_translator
-
-    old = i18n.lang
-    i18n.set_lang('en_US')
-    filt = install_ui_translator(qapp)
-    dialog = QDialog()
-    button = QPushButton('确定', dialog)
-    try:
-        dialog.show()
-        qapp.processEvents()
-        qapp.processEvents()
-        assert button.text() == 'OK'
-    finally:
-        dialog.close()
-        try:
-            qapp.removeEventFilter(filt)
-        except Exception:
-            pass
-        i18n.set_lang(old)
-
-
 def test_new_feature_english_labels(qapp):
     from lightdb_studio.ui.connection_dialog import ConnectionDialog
     from lightdb_studio.ui.param_query import ParameterizedQueryDialog
@@ -67,7 +44,5 @@ def test_new_feature_english_labels(qapp):
         assert category_display('连接') == 'Connect'
         assert i18n.t('history.all_connections') == 'All connections'
         assert i18n.t('ribbon.cat.backup') == 'Backup'
-        from lightdb_studio.utils.ui_i18n import translate_text
-        assert translate_text('新建连接...') == 'New Connection...'
     finally:
         i18n.set_lang(old)

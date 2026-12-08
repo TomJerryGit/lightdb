@@ -8,10 +8,10 @@
       "bytes": 49438
     },
     "connection": {
-      "sha256": "ae59d4d4c6000f4188b03944342b0701b69dd4342883ff44fa3609c7cfeb0c37",
+      "sha256": "a56ff8e38c31e7f0e4074395908d65e910c50daad18dc4fa684a8ad3f6d20b93",
       "width": 680,
       "height": 430,
-      "bytes": 25347
+      "bytes": 25353
     },
     "table_designer": {
       "sha256": "fefa1899d80d415266e7a6af75d3ad9a8d79b074f8cd186bfd450adcf24aab0e",
@@ -26,10 +26,10 @@
       "bytes": 24040
     },
     "snapshot": {
-      "sha256": "c296066f03e57cec50210b377ee0286df2384e8d69d8f38f09eeb9e6a1fcb0d7",
+      "sha256": "08de8f0f0d9ff2d459cf128ed6b63aaa3ae1a46a57524f9d7757884c20092321",
       "width": 646,
-      "height": 605,
-      "bytes": 42514
+      "height": 604,
+      "bytes": 42307
     },
     "ai_sql": {
       "sha256": "dd7848269a589f702a80fafe3afb438f6283a9179b490b1beb340559aeaba919",
@@ -38,16 +38,16 @@
       "bytes": 32598
     },
     "toolbox": {
-      "sha256": "127bbc756ffde0815efb7530216e697c03c85aa1a2d8db4a1cdb6f61942b761a",
+      "sha256": "aec6929bedfd6d8e19e49156ed219317fef4896c33459336e8ff6f09d54b3242",
       "width": 820,
       "height": 620,
-      "bytes": 13645
+      "bytes": 13794
     },
     "query_builder": {
-      "sha256": "a04b12dfb091287fb212d6e35a284537bc4fe0995b318daf18b438db1affa9ba",
+      "sha256": "5dd620f099e97166bbdc4e815426cfb147819d78aac0bd1d075e6def81d7b71f",
       "width": 900,
       "height": 700,
-      "bytes": 27846
+      "bytes": 25763
     },
     "chart": {
       "sha256": "49cd14c93cff773f8c76c8561f9647c34a3c1d103bd4ef20994f17e34677fe26",

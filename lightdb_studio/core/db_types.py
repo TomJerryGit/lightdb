@@ -216,14 +216,16 @@ def run_hint_text(kind: Optional[str], host: str, port: int,
     只有 LightDB 才说「本机服务端没起来就照抄这条命令」——MySQL/MariaDB/
     兼容引擎的启动方式不是本引擎的命令，绝不冒充；不支持的类型直接给原因。
     """
+    from ..utils.i18n import i18n
     if not is_supported(kind):
-        return '暂不支持：%s' % unsupported_reason(kind)
+        return i18n.t('conn_dialog.hint_unsupported').format(
+            reason=unsupported_reason(kind))
     if kind == 'lightdb':
-        return ('LightDB（本机）当前将连接 %s:%s；若本机服务端未运行，在项目目录'
-                '里照抄这条命令启动：%s' % (host, port, start_command))
-    return ('%s：将连接 %s:%s —— 目标端口没有服务端在监听时，会出现「连接被拒绝」；'
-            '本 Studio 不能替你启动它，请先确认远端服务端已在运行（%s）。'
-            % (display_name(kind), host, port, note(kind)))
+        return i18n.t('conn_dialog.hint_lightdb').format(
+            host=host, port=port, command=start_command)
+    return i18n.t('conn_dialog.hint_remote').format(
+        display=i18n.t(f'conn_dialog.dbtype.{kind}'), host=host,
+        port=port, note=note(kind))
 
 
 def validate_table() -> List[str]:

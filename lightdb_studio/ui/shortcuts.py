@@ -11,6 +11,8 @@ from collections import OrderedDict
 
 from PySide6.QtGui import QAction, QKeySequence
 
+from ..utils.i18n import i18n
+
 # id -> {'label': 显示名, 'key': 默认键, 'menu': 菜单 action 文本（可选）}
 DEFAULT_SHORTCUTS = OrderedDict([
     ('new_query', {'label': '新建查询', 'key': 'Ctrl+N',
@@ -161,7 +163,7 @@ def apply_to_window(window, mapping):
 
 def shortcuts_for_settings_page():
     """设置页用：[(id, label, default_key, editor_only)]。"""
-    return [(action_id, meta['label'], meta['key'],
+    return [(action_id, i18n.t(f'shortcut.{action_id}'), meta['key'],
              bool(meta.get('editor'))) for action_id, meta in
             DEFAULT_SHORTCUTS.items()]
 

@@ -36,7 +36,7 @@ VISIBLE_CALLS = {
 }
 
 # setText 等控件方法；QMessageBox 的标题/正文都算
-SKIP_FILES = {'ui_i18n.py'}
+SKIP_FILES = set()
 
 
 def _call_name(node: ast.AST) -> str:

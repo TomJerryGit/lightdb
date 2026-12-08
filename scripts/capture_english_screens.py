@@ -26,8 +26,6 @@ from PySide6.QtGui import QFont, QFontDatabase  # noqa: E402
 
 from lightdb_studio.config import Settings  # noqa: E402
 from lightdb_studio.utils.i18n import i18n  # noqa: E402
-from lightdb_studio.utils.ui_i18n import (  # noqa: E402
-    install_dynamic_translator, install_ui_translator)
 
 
 def _shot(app, name, widget, out_dir: Path):
@@ -87,8 +85,6 @@ def main() -> int:
             if path.exists():
                 QFontDatabase.addApplicationFont(str(path))
     app.setFont(QFont('Segoe UI', 10))
-    install_ui_translator(app)
-    install_dynamic_translator(app)
     i18n.set_lang('en_US')
 
     made = []

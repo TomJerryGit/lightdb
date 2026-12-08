@@ -163,8 +163,8 @@ class ToolboxDialog(QDialog):
                 output.setPlainText(f'错误: {exc}')
 
         layout.addLayout(self._buttons(self, output, [
-            ('格式化', lambda: run('format')),
-            ('压缩', lambda: run('minify')),
+            (i18n.t('toolbox.btn_format'), lambda: run('format')),
+            (i18n.t('toolbox.btn_minify'), lambda: run('minify')),
         ]))
         return page
 
@@ -185,8 +185,8 @@ class ToolboxDialog(QDialog):
                 output.setPlainText(f'错误: {exc}')
 
         layout.addLayout(self._buttons(self, output, [
-            ('编码', lambda: run('encode')),
-            ('解码', lambda: run('decode')),
+            (i18n.t('toolbox.btn_encode'), lambda: run('encode')),
+            (i18n.t('toolbox.btn_decode'), lambda: run('decode')),
         ]))
         return page
 
@@ -207,8 +207,8 @@ class ToolboxDialog(QDialog):
                 output.setPlainText(f'错误: {exc}')
 
         layout.addLayout(self._buttons(self, output, [
-            ('编码', lambda: run('encode')),
-            ('解码', lambda: run('decode')),
+            (i18n.t('toolbox.btn_encode'), lambda: run('encode')),
+            (i18n.t('toolbox.btn_decode'), lambda: run('decode')),
         ]))
         return page
 
@@ -236,7 +236,7 @@ class ToolboxDialog(QDialog):
             except Exception as exc:                  # noqa: BLE001
                 output.setPlainText(f'错误: {exc}')
 
-        layout.addLayout(self._buttons(self, output, [('计算', run)]))
+        layout.addLayout(self._buttons(self, output, [(i18n.t('toolbox.btn_hash'), run)]))
         return page
 
     def _time_tab(self):
@@ -296,8 +296,8 @@ class ToolboxDialog(QDialog):
                 output.setPlainText(f'错误: {exc}')
 
         layout.addLayout(self._buttons(self, output, [
-            ('转义', lambda: run('escape')),
-            ('反转义', lambda: run('unescape')),
+            (i18n.t('toolbox.btn_escape'), lambda: run('escape')),
+            (i18n.t('toolbox.btn_unescape'), lambda: run('unescape')),
         ]))
         return page
 
@@ -340,7 +340,7 @@ class ToolboxDialog(QDialog):
             except Exception as exc:                  # noqa: BLE001
                 output.setPlainText(f'错误: {exc}')
 
-        layout.addLayout(self._buttons(self, output, [('生成', run)]))
+        layout.addLayout(self._buttons(self, output, [(i18n.t('toolbox.btn_generate'), run)]))
         return page
 
     def _regex_tab(self):
@@ -384,7 +384,7 @@ class ToolboxDialog(QDialog):
             except Exception as exc:                  # noqa: BLE001
                 output.setPlainText(f'错误: {exc}')
 
-        layout.addLayout(self._buttons(self, output, [('测试匹配', run)]))
+        layout.addLayout(self._buttons(self, output, [(i18n.t('toolbox.btn_regex_test'), run)]))
         return page
 
     def _base_tab(self):
@@ -415,7 +415,7 @@ class ToolboxDialog(QDialog):
             except Exception as exc:                  # noqa: BLE001
                 output.setPlainText(f'错误: {exc}')
 
-        layout.addLayout(self._buttons(self, output, [('转换', run)]))
+        layout.addLayout(self._buttons(self, output, [(i18n.t('toolbox.btn_convert'), run)]))
         return page
 
     def _port_tab(self):
@@ -495,7 +495,7 @@ class ToolboxDialog(QDialog):
             except Exception as exc:                  # noqa: BLE001
                 output.setPlainText(f'错误: {exc}')
 
-        layout.addLayout(self._buttons(self, output, [('生成', run)]))
+        layout.addLayout(self._buttons(self, output, [(i18n.t('toolbox.btn_generate'), run)]))
         return page
 
 

@@ -1,12 +1,10 @@
 """主窗口状态栏 / 通知（从 main_window.py 拆出）。
 
-`_I18nStatusLineEdit` 仍保留运行时兜底翻译；它是后续移除 ui_i18n
-桥接层时最后要处理的一小块。
+运行时翻译桥接层已移除；状态文案一律走 `i18n.t`。
 """
 from PySide6.QtWidgets import QLabel, QLineEdit, QStatusBar
 
 from ..utils.i18n import i18n
-from ..utils.ui_i18n import translate_text
 from .theme import theme_color
 
 
@@ -27,15 +25,8 @@ def cursor_status_text(editor) -> str:
     return text
 
 
-class _I18nStatusLineEdit(QLineEdit):
-    """状态栏单行框：所有运行时状态在英文模式下统一走模板翻译。"""
-
-    def setText(self, text):                # noqa: N802 (Qt API)
-        try:
-            text = translate_text(text)
-        except Exception:
-            pass
-        super().setText(text)
+class StatusLineEdit(QLineEdit):
+    """状态栏单行框：完整错误文本可选中复制。"""
 
 
 class MainWindowStatusMixin:
@@ -48,7 +39,7 @@ class MainWindowStatusMixin:
             # 用只读 QLineEdit 而不是 QLabel：完整错误文本可以在状态栏里
             # 直接选中复制（以前是 `any_error[:80]` 静默截断，后面的诊断信息
             # 用户永远看不到）。用 QLineEdit 仍然保持单行高度与横向滚动。
-            self.status_label = _I18nStatusLineEdit(i18n.t('status.ready'))
+            self.status_label = StatusLineEdit(i18n.t('status.ready'))
             self.status_label.setReadOnly(True)
             self.status_label.setFrame(False)
             self.status_label.setStyleSheet(

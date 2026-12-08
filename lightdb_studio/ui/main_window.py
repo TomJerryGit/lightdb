@@ -48,7 +48,7 @@ from ..utils.history import QueryHistory
 from .theme import theme_color
 from .main_window_menu import MainWindowMenuMixin
 from .main_window_status import (
-    MainWindowStatusMixin, _I18nStatusLineEdit, cursor_status_text,
+    MainWindowStatusMixin, StatusLineEdit, cursor_status_text,
 )
 
 # ---------- DB 错误字段（errno / sqlstate / message，绝不丢） ----------

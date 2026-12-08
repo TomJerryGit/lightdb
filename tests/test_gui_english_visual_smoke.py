@@ -13,15 +13,12 @@ from PySide6.QtWidgets import (
 
 from lightdb_studio.config import Settings
 from lightdb_studio.utils.i18n import i18n
-from lightdb_studio.utils.ui_i18n import (
-    install_ui_translator, translate_widget_tree)
 
 CJK = re.compile(r'[\u4e00-\u9fff]')
 
 
 def _app():
     app = QApplication.instance() or QApplication([])
-    install_ui_translator(app)
     i18n.set_lang('en_US')
     return app
 
@@ -73,7 +70,6 @@ def test_connection_type_combo_shows_type_not_hint(qapp):
     try:
         dialog.show()
         app.processEvents()
-        translate_widget_tree(dialog)
         assert dialog.type_combo.currentText() == 'LightDB (local)'
     finally:
         dialog.close()
@@ -100,7 +96,6 @@ def test_english_dialog_has_no_static_chinese(qapp, name, dialog_factory):
         dialog.show()
         app.processEvents()
         app.processEvents()
-        translate_widget_tree(dialog)
         residual = _visible_texts(dialog)
         assert not residual, f'{name}: {residual[:20]}'
     finally:
