@@ -11,6 +11,7 @@
 > [RELEASE_NOTES](docs/RELEASE_NOTES_4.0.1.md) ·
 > [审计结项报告](docs/AUDIT_CLOSURE.md) ·
 > [嵌入式最小示例](examples/embedded/README.md) ·
+> [签名状态](docs/RELEASE_SIGNING.md) ·
 > [路线图完成项/backlog](docs/review/04_ROADMAP.md) ·
 > 安装包 `dist/installer/LightDB-Studio-Setup-4.0.1.exe`
 > （未签名，SHA256 见发布说明）。
@@ -21,6 +22,9 @@
 
 - **定位**：免费、轻量、本地优先的 MySQL 兼容数据库 + Studio/Web 管理工具；
   明确限制见 [LIMITS](docs/LIMITS.md) 与 [POSITIONING](docs/POSITIONING.md)。<!-- claim:C-00 -->
+
+> ⚠️ **生产边界**：本项目是 beta 级本地/单机工具，**不要用于资金、医疗、合规等
+> 关键业务**，也不承诺 HA、SLA、在线升级或热备份。关键数据请自行备份并先做恢复演练。
 - **持久性**：6 场景崩溃矩阵 **18/18 PASS**；显式 COMMIT fsync，autocommit
   掉电可丢尾部（[DURABILITY_MATRIX](docs/DURABILITY_MATRIX.md)）。<!-- claim:C-02 -->
 - **备份自动化**：每日备份+校验+保留、每周恢复演练；计划任务已实机验证
