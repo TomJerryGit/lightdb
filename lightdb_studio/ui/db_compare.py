@@ -678,7 +678,7 @@ class DBCompareDialog(QDialog):
         except SchemaCompareError as exc:
             QMessageBox.warning(self, i18n.t('msg.title.info'), str(exc))
         except Exception as exc:                      # noqa: BLE001
-            QMessageBox.critical(self, '对比失败', str(exc))
+            QMessageBox.critical(self, i18n.t('dbcompare.msg.compare_fail_title'), str(exc))
 
     # ---------- diff 文件 ----------
 
@@ -696,9 +696,11 @@ class DBCompareDialog(QDialog):
         try:
             out = self.save_diff_file(path)
         except Exception as exc:                      # noqa: BLE001
-            QMessageBox.critical(self, '保存失败', str(exc))
+            QMessageBox.critical(self, i18n.t('dbcompare.msg.save_fail_title'), str(exc))
             return
-        QMessageBox.information(self, '成功', f'diff SQL 已保存:\n{out}')
+        QMessageBox.information(
+            self, i18n.t('dbcompare.msg.saved_title'),
+            i18n.t('dbcompare.msg.saved_body').format(path=out))
 
     # ---------- 执行（二次确认，不静默） ----------
 
@@ -713,17 +715,16 @@ class DBCompareDialog(QDialog):
                     'executed': 0, 'errors': [], 'total': 0}
         if interactive:
             ret = QMessageBox.question(
-                self, '确认同步',
-                '将在**目标库**执行差异 SQL，可能修改数据库结构。\n'
-                '请确认已备份。是否继续？')
+                self, i18n.t('dbcompare.msg.confirm_sync_title'),
+                i18n.t('dbcompare.msg.confirm_sync_body'))
             if ret != QMessageBox.Yes:
                 return {'ok': False, 'cancelled': True, 'executed': 0,
                         'errors': [], 'total': 0, 'error': '用户取消'}
             if self.plan['summary']['high_risk']:
                 ret = QMessageBox.question(
-                    self, '高风险操作确认',
-                    f"计划包含 {self.plan['summary']['high_risk']} 条高风险 "
-                    f'DDL（如 DROP TABLE）。\n再次确认继续？')
+                    self, i18n.t('dbcompare.msg.high_risk_title'),
+                    i18n.t('dbcompare.msg.high_risk_body').format(
+                        n=self.plan['summary']['high_risk']))
                 if ret != QMessageBox.Yes:
                     return {'ok': False, 'cancelled': True, 'executed': 0,
                             'errors': [], 'total': 0, 'error': '用户取消高风险操作'}
@@ -731,13 +732,15 @@ class DBCompareDialog(QDialog):
         if result['errors']:
             lines = [f"{e['table']}: {e['error']}" for e in result['errors'][:6]]
             QMessageBox.critical(
-                self, '部分失败',
-                f"成功 {result['executed']} / 总 {result['total']} 条：\n"
-                + '\n'.join(lines))
+                self, i18n.t('dbcompare.msg.partial_title'),
+                i18n.t('dbcompare.msg.partial_body').format(
+                    ok=result['executed'], total=result['total'],
+                    lines='\n'.join(lines)))
         else:
             QMessageBox.information(
-                self, '执行完成',
-                f"执行成功 {result['executed']} 条 SQL")
+                self, i18n.t('dbcompare.msg.exec_done_title'),
+                i18n.t('dbcompare.msg.exec_done_body').format(
+                    n=result['executed']))
         return result
 
     def _sync(self):
@@ -755,11 +758,10 @@ class DBCompareDialog(QDialog):
             else plan_sql_text(self.plan)
         if interactive:
             ret = QMessageBox.question(
-                self, '安全同步预演',
-                f"将向目标库执行 {len(safe)} 条安全 DDL"
-                f"（CREATE TABLE / CREATE INDEX）；"
-                f"{len(blocked)} 条风险/不支持项不会执行。\n\n"
-                f"{preview[:1800]}\n\n是否继续？",
+                self, i18n.t('dbcompare.msg.safe_preview_title'),
+                i18n.t('dbcompare.msg.safe_preview_body').format(
+                    safe=len(safe), blocked=len(blocked),
+                    preview=preview[:1800]),
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
             if ret != QMessageBox.Yes:
                 return {'ok': False, 'cancelled': True,
@@ -768,9 +770,10 @@ class DBCompareDialog(QDialog):
         result = execute_plan_transactional(conn_b, self.plan)
         if result.get('ok'):
             QMessageBox.information(
-                self, '安全同步完成',
-                f"事务提交成功 {result.get('executed', 0)} 条；"
-                f"{len(result.get('blocked') or [])} 条因风险/不支持未执行。")
+                self, i18n.t('dbcompare.msg.safe_done_title'),
+                i18n.t('dbcompare.msg.safe_done_body').format(
+                    ok=result.get('executed', 0),
+                    blocked=len(result.get('blocked') or [])))
         else:
             detail = result.get('error') or ''
             failed = [e for e in result.get('results') or []
@@ -778,5 +781,5 @@ class DBCompareDialog(QDialog):
             if failed:
                 detail += '\n' + '\n'.join(
                     f"{e.get('table')}: {e.get('error')}" for e in failed[:6])
-            QMessageBox.critical(self, '安全同步失败', detail)
+            QMessageBox.critical(self, i18n.t('dbcompare.msg.safe_fail_title'), detail)
         return result

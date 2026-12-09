@@ -277,7 +277,7 @@ class TableDesigner(QDialog):
         rows = sorted({i.row() for i in self.table.selectedIndexes()},
                       reverse=True)
         if not rows:
-            QMessageBox.information(self, i18n.t('msg.title.info'), "请先选择要删除的列")
+            QMessageBox.information(self, i18n.t('msg.title.info'), i18n.t('designer.msg.delete_column_required'))
             return
         for r in rows:
             self.table.removeRow(r)
@@ -707,21 +707,23 @@ class TableDesigner(QDialog):
         sql = self._generate_sql()
         if not sql:
             QMessageBox.warning(
-                self, "无法创建表",
-                self.last_validation_error or "请填写表名和至少一列")
+                self, i18n.t('designer.msg.cannot_create'),
+                self.last_validation_error or i18n.t('designer.msg.fill_name_cols'))
             return
         try:
             _n, err = self.conn.execute(sql)
         except Exception as exc:                      # noqa: BLE001
             self.last_error = str(exc)
-            QMessageBox.critical(self, "创建失败", f"引擎错误: {exc}")
+            QMessageBox.critical(
+                self, i18n.t('designer.msg.create_failed'),
+                i18n.t('designer.msg.engine_error').format(error=exc))
             return
         if err:
             self.last_error = str(err)
-            QMessageBox.critical(self, "创建失败", str(err))
+            QMessageBox.critical(self, i18n.t('designer.msg.create_failed'), str(err))
             return
         self.last_error = ''
-        QMessageBox.information(self, "成功", "表已创建")
+        QMessageBox.information(self, i18n.t('designer.msg.created_title'), i18n.t('designer.msg.created_body'))
         self.accept()
 
     def _save_alter(self):
@@ -736,22 +738,20 @@ class TableDesigner(QDialog):
             if error == '没有可保存的修改':
                 # 兼容回显语义：不改结构时只提示，不执行任何 SQL
                 QMessageBox.information(
-                    self, '编辑模式',
-                    '没有可保存的修改；当前显示 SHOW CREATE / '
-                    'Auto_increment 回显信息。')
+                    self, i18n.t('designer.msg.edit_mode_title'),
+                    i18n.t('designer.msg.edit_mode_body'))
                 return False
-            QMessageBox.warning(self, '无法保存修改', error)
+            QMessageBox.warning(self, i18n.t('designer.msg.save_failed'), error)
             return False
         preview = '\n'.join(statements)
         has_drop = any(' DROP COLUMN ' in s.upper() for s in statements)
         warning = ''
         if has_drop:
-            warning = ('\n⚠ 包含 DROP COLUMN：删除列不可逆，现有数据将丢失！'
-                       '\n如列被索引/主键/CHECK 引用，引擎会拒绝并返回真实错误。')
+            warning = i18n.t('designer.msg.alter_warning_drop')
         ret = QMessageBox.question(
-            self, '确认执行 ALTER',
-            '即将在目标表上执行以下 ALTER（请确认已备份）：\n\n'
-            + preview[:1800] + warning + '\n\n是否继续？',
+            self, i18n.t('designer.msg.alter_confirm_title'),
+            i18n.t('designer.msg.alter_confirm_body').format(
+                preview=preview[:1800], warning=warning),
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         if ret != QMessageBox.Yes:
             self.last_error = '用户取消'
@@ -769,10 +769,10 @@ class TableDesigner(QDialog):
                 self.last_execution_results.append(result)
                 self.last_failure_index = idx
                 QMessageBox.critical(
-                    self, 'ALTER 失败',
-                    f'第 {idx + 1}/{total} 条失败（已执行 {idx} 条，'
-                    f'剩余 {total - idx - 1} 条未执行）：\n\n'
-                    f'{sql}\n\n引擎真实错误：\n{err}')
+                    self, i18n.t('designer.msg.alter_failed'),
+                    i18n.t('designer.msg.alter_failed_body').format(
+                        idx=idx + 1, total=total, done=idx,
+                        left=total - idx - 1, sql=sql, error=err))
                 return False
             result['ok'] = True
             self.last_execution_results.append(result)
@@ -781,8 +781,8 @@ class TableDesigner(QDialog):
         # accept 后刷新；失败路径不会 accept，对话框保留）
         self.load_existing_table(self.edit_table)
         QMessageBox.information(
-            self, '保存成功',
-            f'已执行 {total} 条 ALTER；SHOW CREATE/列回显/表状态已刷新。')
+            self, i18n.t('designer.msg.alter_saved_title'),
+            i18n.t('designer.msg.alter_saved_body').format(n=total))
         self.accept()
         return True
 

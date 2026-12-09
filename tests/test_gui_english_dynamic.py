@@ -64,3 +64,42 @@ def test_object_tree_context_menus_are_english(app):
             _assert_english(menu, f'object_tree.{node_type}')
     finally:
         tree.close()
+
+
+def test_object_tree_delete_messages_are_english(app, monkeypatch):
+    """真实调用删除/清空/删存储过程，捕获 QMessageBox 标题与正文。"""
+    from PySide6.QtWidgets import QMessageBox
+
+    from lightdb_studio.ui.object_tree import ObjectTree
+
+    class _Conn:
+        def execute(self, _sql):
+            return 0, None
+
+    captured = []
+
+    def _question(parent, title, text, *args, **kwargs):
+        captured.append((str(title), str(text)))
+        return QMessageBox.Yes
+
+    def _critical(parent, title, text, *args, **kwargs):
+        captured.append((str(title), str(text)))
+
+    monkeypatch.setattr(QMessageBox, 'question', _question)
+    monkeypatch.setattr(QMessageBox, 'critical', _critical)
+    class _Item:
+        def parent(self):
+            return None
+
+    tree = ObjectTree()
+    try:
+        monkeypatch.setattr(tree, 'get_current_connection', lambda: _Conn())
+        monkeypatch.setattr(tree, '_table_key', lambda _item: '')
+        tree._drop_table(_Item(), 'orders')
+        tree._truncate_table('orders')
+        tree._drop_procedure('proc')
+    finally:
+        tree.close()
+    assert captured, 'no QMessageBox captured'
+    residual = [f'{t}: {b}' for t, b in captured if CJK.search(t + b)]
+    assert not residual, residual

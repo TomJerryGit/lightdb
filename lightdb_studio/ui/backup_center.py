@@ -571,7 +571,8 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
             Path(root).expanduser().mkdir(parents=True, exist_ok=True)
         except Exception as exc:                      # noqa: BLE001
             QMessageBox.critical(
-                self, '创建失败', f'无法创建备份根目录:\n{root}\n\n{exc}')
+                self, '创建失败', i18n.t('backup.msg.create_root_failed').format(
+                root=root, error=exc))
             return
         self.root_edit.setText(root)
         save_backup_root(root)
@@ -657,7 +658,7 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
 
     def _start_worker(self, action, **kwargs):
         if self.worker is not None and self.worker.isRunning():
-            QMessageBox.information(self, i18n.t('msg.title.info'), '已有备份任务运行中')
+            QMessageBox.information(self, i18n.t('msg.title.info'), i18n.t('backup.msg.task_running'))
             return
         self.log_view.clear()
         self.restore_log.clear()
@@ -692,7 +693,7 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
                 i18n.t('backup.action_failed').format(
                     code=result.get('returncode'), error=msg))
             self.chain_status.setStyleSheet('color: #f48771;')
-            QMessageBox.warning(self, '备份链操作失败', msg)
+            QMessageBox.warning(self, i18n.t('backup.msg.chain_failed'), msg)
             return
         self.chain_status.setText(
             i18n.t('backup.action_success').format(
@@ -716,7 +717,8 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
             chain_dir = next_chain_dir(root)
         except Exception as exc:                      # noqa: BLE001
             QMessageBox.critical(
-                self, '创建失败', f'无法创建链目录:\n{root}\n\n{exc}')
+                self, '创建失败', i18n.t('backup.msg.create_chain_dir_failed').format(
+                root=root, error=exc))
             return
         self.root_edit.setText(str(Path(root).expanduser()))
         save_backup_root(str(Path(root).expanduser()))
@@ -742,7 +744,7 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
             if not chain_dir:
                 return
         if not data_dir:
-            QMessageBox.warning(self, '参数缺失', '需要 data-dir')
+            QMessageBox.warning(self, i18n.t('backup.msg.param_missing_title'), i18n.t('backup.msg.param_missing_data_dir'))
             return
         self._start_worker(action, data_dir=data_dir,
                            chain_dir=chain_dir)
@@ -774,7 +776,7 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
     def _run_prune(self):
         chain_dir = self.chain_combo.currentData()
         if not chain_dir:
-            QMessageBox.warning(self, i18n.t('msg.title.info'), '请先选择备份链')
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('backup.msg.select_chain'))
             return
         self._start_worker('prune', chain_dir=chain_dir,
                            keep=self.keep_spin.value())
@@ -782,7 +784,7 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
     def preview_restore(self):
         chain_dir = self.chain_combo.currentData()
         if not chain_dir:
-            QMessageBox.warning(self, i18n.t('msg.title.info'), '请先选择备份链')
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('backup.msg.select_chain'))
             return None
         to = self.segment_combo.currentData()
         res = preview_restore(chain_dir, to)
@@ -813,7 +815,7 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
         chain_dir = self.chain_combo.currentData()
         target = self.target_edit.text().strip()
         if not chain_dir or not target:
-            QMessageBox.warning(self, '恢复参数缺失', '需要备份链与目标目录')
+            QMessageBox.warning(self, i18n.t('backup.msg.restore_param_missing_title'), i18n.t('backup.msg.restore_param_missing_body'))
             return
         preview = self.preview_restore()
         if not preview or not preview.get('ok'):
@@ -823,7 +825,7 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
                f"涉及 {preview['preview']['tables_affected']} 表。\n"
                '目标目录非空会被覆盖；此操作不可逆，确认执行？')
         ret = QMessageBox.question(
-            self, '二次确认：恢复备份链', msg,
+            self, i18n.t('backup.msg.restore_confirm_title'), msg,
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         if ret != QMessageBox.Yes:
             self.restore_status.setText(i18n.t('backup.restore_cancelled'))

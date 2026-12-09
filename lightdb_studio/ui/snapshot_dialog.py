@@ -338,7 +338,7 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
             QMessageBox.information(self, i18n.t('snapshot.scheduled_done_title'), msg)
         elif report.get('ok'):
             QMessageBox.information(
-                self, i18n.t('snapshot.not_due_title'), report.get('reason') or '未到执行时间')
+                self, i18n.t('snapshot.not_due_title'), report.get('reason') or i18n.t('snapshot.not_due_reason'))
         else:
             QMessageBox.critical(
                 self, i18n.t('snapshot.scheduled_failed_title'), report.get('error') or report.get('reason') or '')
@@ -356,12 +356,11 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
         preview = self.preview_selected_restore()
         if not preview.get('ok'):
             QMessageBox.warning(self, i18n.t('snapshot.preview_failed_title'),
-                                preview.get('error') or '无法读取快照')
+                                preview.get('error') or i18n.t('snapshot.unreadable'))
             return
         QMessageBox.information(
             self, i18n.t('snapshot.restore_preview_title'),
-            preview['summary'] + '\n\n真实恢复前会自动创建紧急快照 '
-            'pre_restore_<ts>；恢复失败会尝试回滚并显式报告。')
+            preview['summary'] + i18n.t('snapshot.restore_preview_suffix'))
 
     def _create(self):
         conn = self.conn_getter()
@@ -409,14 +408,13 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
         actual_name = snap.name
         prefix = ""
         if actual_name != requested_name:
-            prefix = (f"同名快照「{requested_name}」已存在，"
-                      f"已自动命名为「{actual_name}」。\n\n")
+            prefix = i18n.t('snapshot.renamed_prefix').format(
+                old=requested_name, new=actual_name)
         QMessageBox.information(
             self, i18n.t('msg.title.success'),
-            prefix + f"快照已创建:\n{snap.file}\n"
-            f"名称: {actual_name}\n"
-            f"大小: {snap.size / 1024:.1f} KB\n"
-            f"表数: {len(snap.tables)}")
+            prefix + i18n.t('snapshot.snapshot_created_body').format(
+                file=snap.file, name=actual_name,
+                size=snap.size / 1024, tables=len(snap.tables)))
         self._refresh_list()
 
     def _restore(self):
@@ -433,14 +431,12 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
         preview = self.mgr.preview_restore(snap)
         if not preview.get('ok'):
             QMessageBox.critical(
-                self, "恢复预览失败", preview.get('error') or "快照不可读")
+                self, i18n.t('snapshot.restore_preview_failed_title'), preview.get('error') or i18n.t('snapshot.unreadable'))
             return
 
         ret = QMessageBox.question(
-            self, "确认恢复",
-            preview['summary']
-            + "\n\n恢复前会自动为当前库创建紧急快照 pre_restore_<ts>；"
-              "恢复失败会尝试用该快照回滚（不静默半恢复）。是否继续？")
+            self, i18n.t('snapshot.restore_confirm_title'),
+            preview['summary'] + i18n.t('snapshot.restore_confirm_body'))
         if ret != QMessageBox.Yes:
             return
 
@@ -476,7 +472,7 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
         if result.get('ok'):
             QMessageBox.information(self, i18n.t('msg.title.success'), msg)
         else:
-            QMessageBox.critical(self, "恢复未全部成功", msg)
+            QMessageBox.critical(self, i18n.t('snapshot.restore_not_all'), msg)
         self._refresh_list()
 
     def _delete(self):
@@ -485,24 +481,24 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
             return
         ret = QMessageBox.question(
             self, i18n.t('msg.title.confirm'),
-            f"删除快照 '{snap.name}'？\n（同名重复条目会被一并删除）")
+            i18n.t('snapshot.delete_confirm').format(name=snap.name))
         if ret == QMessageBox.Yes:
             removed = self.mgr.remove(snap.name)
             if not removed:
                 # remove 返回 False 可能是"没有该条目"，也可能是文件/索引写回失败；
                 # 具体原因在 mgr.index_warnings 里（界面尽量不静默）。
                 QMessageBox.warning(
-                    self, "删除未完全成功",
-                    "快照条目未全部删除或文件删除/索引写回失败，"
-                    "详情见程序 stderr 告警。\n"
-                    + "\n".join(self.mgr.index_warnings[-3:]))
+                    self, i18n.t('snapshot.delete_partial_title'),
+                    i18n.t('snapshot.delete_partial_body').format(
+                        errors='\n'.join(
+                            self.mgr.index_warnings[-3:])))
             self._refresh_list()
 
     def _clone(self):
         src_name = self.src_edit.text().strip()
         dst_name = self.dst_edit.text().strip()
         if not src_name or not dst_name:
-            QMessageBox.warning(self, i18n.t('msg.title.info'), "请填写源/目标连接名")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('snapshot.clone_required'))
             return
 
         # 用主窗口的连接表
@@ -512,13 +508,13 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
         src = parent.object_tree.connections.get(src_name)
         dst = parent.object_tree.connections.get(dst_name)
         if src is None or dst is None:
-            QMessageBox.warning(self, i18n.t('msg.title.info'), "连接不存在")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('snapshot.connection_missing'))
             return
 
         ret = QMessageBox.question(
             self, i18n.t('msg.title.confirm'),
-            f"将 '{src_name}' 的表克隆到 '{dst_name}'？\n"
-            "目标库同名表可能被覆盖！")
+            i18n.t('snapshot.clone_confirm').format(
+                src=src_name, dst=dst_name))
         if ret != QMessageBox.Yes:
             return
 
@@ -545,11 +541,12 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
             QMessageBox.critical(self, i18n.t('msg.title.failure'), str(e))
             return
 
-        msg = f"克隆 {result['cloned']} 表，失败 {result['failed']}"
+        msg = i18n.t('snapshot.clone_summary').format(
+            ok=result['cloned'], failed=result['failed'])
         if result.get('errors'):
-            msg += '\n\n错误清单:\n' + '\n'.join(
-                f"  - {e}" for e in result['errors'][:20])
+            msg += i18n.t('snapshot.error_list').format(
+                errors='\n'.join(result['errors'][:20]))
         if result.get('ok'):
             QMessageBox.information(self, i18n.t('msg.title.success'), msg)
         else:
-            QMessageBox.critical(self, "克隆未全部成功", msg)
+            QMessageBox.critical(self, i18n.t('snapshot.clone_not_all'), msg)

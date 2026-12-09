@@ -216,28 +216,31 @@ class PluginPanel(QDialog):
     def _on_enable(self):
         result = self.set_enabled_selected(True)
         if result.get('ok'):
-            QMessageBox.information(self, '已启用',
-                                    f"插件已启用: {result.get('info').name}")
+            QMessageBox.information(self, i18n.t('plugin.msg.enabled_title'),
+                                    i18n.t('plugin.msg.enabled_body').format(
+                                        name=result.get('info').name))
         else:
-            QMessageBox.critical(self, '启用失败',
+            QMessageBox.critical(self, i18n.t('plugin.msg.enable_failed'),
                                  result.get('error') or i18n.t('msg.unknown_error'))
 
     def _on_disable(self):
         result = self.set_enabled_selected(False)
         if result.get('ok'):
-            QMessageBox.information(self, '已禁用',
-                                    f"插件已禁用: {result.get('info').name}")
+            QMessageBox.information(self, i18n.t('plugin.msg.disabled_title'),
+                                    i18n.t('plugin.msg.disabled_body').format(
+                                        name=result.get('info').name))
         else:
-            QMessageBox.critical(self, '禁用失败',
+            QMessageBox.critical(self, i18n.t('plugin.msg.disable_failed'),
                                  result.get('error') or i18n.t('msg.unknown_error'))
 
     def _on_reload(self):
         result = self.reload_selected()
         if result.get('ok'):
-            QMessageBox.information(self, '重载完成',
-                                    f"插件已重载: {result.get('info').name}")
+            QMessageBox.information(self, i18n.t('plugin.msg.reloaded_title'),
+                                    i18n.t('plugin.msg.reloaded_body').format(
+                                        name=result.get('info').name))
         else:
-            QMessageBox.critical(self, '重载失败',
+            QMessageBox.critical(self, i18n.t('plugin.msg.reload_failed'),
                                  result.get('error') or i18n.t('msg.unknown_error'))
 
     def _on_refresh(self):
@@ -246,14 +249,16 @@ class PluginPanel(QDialog):
         key = info.key if info is not None else ''
         if key:
             self._select_key(key)
-        QMessageBox.information(self, '已刷新',
-                                f"共 {len(plugins)} 个插件（含失败/禁用）")
+        QMessageBox.information(self, i18n.t('plugin.msg.refreshed_title'),
+                                i18n.t('plugin.msg.refreshed_body').format(
+                                    n=len(plugins)))
 
     def _open_dir(self):
         result = self.open_plugin_dir()
         if not result.get('ok'):
             QMessageBox.warning(self, i18n.t('msg.title.info'),
-                                f"无法打开目录: {result.get('error')}")
+                                i18n.t('plugin.msg.open_dir_failed').format(
+                                    error=result.get('error')))
 
     def _install(self):
         paths, _ = QFileDialog.getOpenFileNames(
@@ -263,10 +268,11 @@ class PluginPanel(QDialog):
         result = self.install_plugin_files(paths)
         if result.get('errors'):
             QMessageBox.warning(
-                self, '部分失败',
+                self, i18n.t('plugin.msg.partial_title'),
                 '\n'.join(result['errors'][:10]))
         if result.get('installed'):
             QMessageBox.information(
                 self, i18n.t('msg.title.success'),
-                f"安装 {result['installed']} 个插件；已重新加载 " +
-                ', '.join(result.get('loaded') or []))
+                i18n.t('plugin.msg.install_summary').format(
+                    n=result['installed'],
+                    loaded=', '.join(result.get('loaded') or [])))
