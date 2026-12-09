@@ -83,7 +83,7 @@ class ParamInputDialog(QDialog):
     def validate(self):
         """返回 (ok, error)；空文本框视为未提供该参数。"""
         if self.req['style'] == 'mixed':
-            return False, 'SQL 不能混用 :name 与 ? 占位符'
+            return False, i18n.t('msg.mixed_placeholders')
         if self.req['style'] == 'none':
             return True, ''
         if self.req['style'] == 'named':
@@ -101,7 +101,7 @@ class ParamInputDialog(QDialog):
     def _accept(self):
         ok, err = self.validate()
         if not ok:
-            QMessageBox.warning(self, '参数错误', err)
+            QMessageBox.warning(self, i18n.t('msg.param_error_title'), err)
             return
         self.accept()
 
@@ -358,8 +358,8 @@ class ReportBuilder(QDialog):
         if req['style'] == 'none':
             return {}
         if req['style'] == 'mixed':
-            QMessageBox.warning(self, '参数错误',
-                                'SQL 不能混用 :name 与 ? 占位符')
+            QMessageBox.warning(self, i18n.t('msg.param_error_title'),
+                                i18n.t('msg.mixed_placeholders'))
             return None
         dlg = ParamInputDialog(sql, defaults=self._params_defaults,
                                parent=self)
@@ -398,7 +398,7 @@ class ReportBuilder(QDialog):
                 limit if limit is not None else self._current_limit())
         except ReportParameterError as exc:
             self.last_error = str(exc)
-            self._warn('参数错误', self.last_error)
+            self._warn(i18n.t('msg.param_error_title'), self.last_error)
             return {'ok': False, 'error': self.last_error}
         except Exception as exc:                      # noqa: BLE001
             self.last_error = str(exc)
@@ -467,7 +467,7 @@ class ReportBuilder(QDialog):
         except Exception as exc:                      # noqa: BLE001
             self._critical('保存失败', str(exc))
             return
-        QMessageBox.information(self, i18n.t('msg.title.success'), '报表已保存')
+        QMessageBox.information(self, i18n.t('msg.title.success'), i18n.t('msg.report_saved'))
 
     def _select_name(self, name):
         for i in range(self.list_widget.count()):
@@ -507,7 +507,7 @@ class ReportBuilder(QDialog):
         if not name:
             return False
         if ask:
-            ret = QMessageBox.question(self, i18n.t('msg.title.confirm'), f"删除报表 '{name}'？")
+            ret = QMessageBox.question(self, i18n.t('msg.title.confirm'), i18n.t('msg.delete_report_confirm').format(name=name))
             if ret != QMessageBox.Yes:
                 return False
         ok = self.engine.remove_by_name(name)
@@ -558,7 +558,7 @@ class ReportBuilder(QDialog):
             return
         dlg.exec()
         self.set_chart_config(dlg.config())
-        QMessageBox.information(self, i18n.t('msg.title.success'), '图表配置已应用到模板')
+        QMessageBox.information(self, i18n.t('msg.title.success'), i18n.t('msg.chart_config_applied'))
 
     # ==================== 导出 ====================
 
@@ -613,7 +613,7 @@ class ReportBuilder(QDialog):
                                     title=title)
         except Exception as exc:                      # noqa: BLE001
             self.last_error = str(exc)
-            self._critical('导出失败', self.last_error)
+            self._critical(i18n.t('msg.export_failed_title'), self.last_error)
             return {'ok': False, 'error': self.last_error}
         self.last_export = {'format': fmt_norm, 'path': str(path),
                             'rows': len(rows), 'columns': list(cols)}
@@ -625,7 +625,7 @@ class ReportBuilder(QDialog):
             fmt=self.format_combo.currentText(), path=None)
         if result.get('ok'):
             QMessageBox.information(
-                self, '成功', f"已导出:\n{result.get('path')}")
+                self, i18n.t('msg.title.success'), i18n.t('msg.exported_to').format(path=result.get('path')))
 
     def _open_output_dir(self):
         import subprocess

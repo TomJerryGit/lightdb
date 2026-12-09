@@ -223,7 +223,7 @@ class CollaborationPanel(QWidget):
         try:
             self.store.import_session(path)
             self.refresh()
-            QMessageBox.information(self, i18n.t('msg.title.success'), "已导入")
+            QMessageBox.information(self, i18n.t('msg.title.success'), i18n.t('msg.imported'))
         except Exception as e:
             QMessageBox.critical(self, i18n.t('msg.title.failure'), str(e))
 
@@ -246,10 +246,10 @@ class CollaborationPanel(QWidget):
                 self, "导出", f"{s.name}.json", "JSON (*.json)")
             if path:
                 self.store.export_session(sid, path)
-                QMessageBox.information(self, i18n.t('msg.title.success'), f"已导出: {path}")
+                QMessageBox.information(self, i18n.t('msg.title.success'), i18n.t('msg.exported_to_path').format(path=path))
         elif action == a_delete:
             ret = QMessageBox.question(
-                self, i18n.t('msg.title.confirm'), f"删除会话 '{s.name}'？")
+                self, i18n.t('msg.title.confirm'), i18n.t('msg.delete_session_confirm').format(name=s.name))
             if ret == QMessageBox.Yes:
                 self.store.delete(sid)
                 self.refresh()

@@ -130,7 +130,7 @@ class AuditViewer(QDialog):
             cols, rows = conn.query("SHOW AUDIT LOG")
         except Exception as e:
             QMessageBox.warning(self, i18n.t('msg.title.info'),
-                                f"审计日志不可用: {e}")
+                                i18n.t('msg.audit_unavailable').format(error=e))
             return
 
         # 转换
@@ -260,7 +260,7 @@ class AuditViewer(QDialog):
                     w.writerow([rec['ts'], rec['user'], rec['cmd'],
                                 rec['elapsed'], rec['success'],
                                 rec['sql'], rec['error']])
-            QMessageBox.information(self, i18n.t('msg.title.success'), f"已导出 {len(self.filtered)} 条")
+            QMessageBox.information(self, i18n.t('msg.title.success'), i18n.t('msg.exported_count').format(n=len(self.filtered)))
         except Exception as e:
             QMessageBox.critical(self, i18n.t('msg.title.failure'), str(e))
 
@@ -280,6 +280,6 @@ class AuditViewer(QDialog):
                          rec['sql'], rec['error']])
         try:
             engine.export_html(cols, rows, path, title="审计日志报告")
-            QMessageBox.information(self, i18n.t('msg.title.success'), f"已导出:\n{path}")
+            QMessageBox.information(self, i18n.t('msg.title.success'), i18n.t('msg.exported_to').format(path=path))
         except Exception as e:
             QMessageBox.critical(self, i18n.t('msg.title.failure'), str(e))

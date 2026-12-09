@@ -341,11 +341,11 @@ class AddRelationDialog(QDialog):
     def _accept(self):
         vals = self.values()
         if not all(vals.values()):
-            QMessageBox.warning(self, i18n.t('msg.title.info'), '请选择两端的表和列')
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.select_endpoints'))
             return
         if (vals['from_table'] == vals['to_table'] and
                 vals['from_col'] == vals['to_col']):
-            QMessageBox.warning(self, i18n.t('msg.title.info'), '关系两端不能是同一列')
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.same_column'))
             return
         self.accept()
 
@@ -470,7 +470,7 @@ class ERDiagramDialog(QDialog):
 
     def _on_add_relation(self):
         if not self.tables_info:
-            QMessageBox.information(self, i18n.t('msg.title.info'), '没有可登记关系的表')
+            QMessageBox.information(self, i18n.t('msg.title.info'), i18n.t('msg.no_rel_tables'))
             return
         dlg = AddRelationDialog(self.tables_info, self)
         if dlg.exec() == QDialog.Accepted:
@@ -483,7 +483,7 @@ class ERDiagramDialog(QDialog):
     def _on_delete_relation(self):
         rels = self.manual_relations()
         if not rels:
-            QMessageBox.information(self, i18n.t('msg.title.info'), '没有手工登记的关系')
+            QMessageBox.information(self, i18n.t('msg.title.info'), i18n.t('msg.no_manual_relations'))
             return
         labels = [f"{r['from_table']}.{r['from_col']} → "
                   f"{r['to_table']}.{r['to_col']}" for r in rels]
@@ -692,11 +692,13 @@ class ERDiagramDialog(QDialog):
         if check.isNull() or check.width() <= 0:
             raise ERExportError(f'PNG 文件无法解析: {path}')
         if not quiet:
-            QMessageBox.information(self, '成功', f'已导出:\n{path}')
+            QMessageBox.information(
+                self, i18n.t('msg.title.success'),
+                i18n.t('msg.exported_to').format(path=path))
         return str(path)
 
     def _on_export_png(self):
         try:
             self.export_png()
         except ERExportError as exc:
-            QMessageBox.critical(self, '导出失败', str(exc))
+            QMessageBox.critical(self, i18n.t('msg.export_failed_title'), str(exc))

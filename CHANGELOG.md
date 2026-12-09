@@ -385,6 +385,8 @@
   空/加载/错误状态组件补充 accessibleName；新增动态 QMessageBox ratchet。
 - **动态消息第四批**：134 → 84；snapshot/db_compare/plugin/table_designer/
   backup 动态正文 key 化；新增真实删除操作的 QMessageBox 捕获测试。
+- **动态消息清零 + 焦点专项**：QMessageBox 中文正文 84 → **0**；扫描器
+  排除 logging.warning 误报；新增对话框焦点链无重复/可达测试。
 - **动态页面 i18n 收尾**：分类页内容/表头/提示在渲染后自动翻译；分组
   下拉刷新后不再回到“全部分组”；表列表表头/状态、设置快捷键功能名、
   刷新状态接入 i18n；修复连接对话框重复“颜色”行。

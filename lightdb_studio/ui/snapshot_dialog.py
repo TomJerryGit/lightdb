@@ -399,8 +399,10 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
         if not getattr(result, 'ok', True):
             QMessageBox.critical(
                 self, i18n.t('snapshot.snapshot_failed_title'),
-                f"快照未创建（未落盘、未进索引）：\n{result.error}\n\n"
-                + (result.summary() if hasattr(result, 'summary') else ''))
+                i18n.t('snapshot.snapshot_failed_body').format(
+                    error=result.error,
+                    summary=result.summary()
+                    if hasattr(result, 'summary') else ''))
             return
 
         snap = result.snapshot

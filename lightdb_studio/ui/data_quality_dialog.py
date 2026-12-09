@@ -216,6 +216,6 @@ class DataQualityDialog(QDialog):
             report = self.checker.generate_report(self.summary)
             with open(path, 'w', encoding='utf-8') as f:
                 f.write(report)
-            QMessageBox.information(self, i18n.t('msg.title.success'), f"已导出: {path}")
+            QMessageBox.information(self, i18n.t('msg.title.success'), i18n.t('msg.exported_to_path').format(path=path))
         except Exception as e:
             QMessageBox.critical(self, i18n.t('msg.title.failure'), str(e))

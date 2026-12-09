@@ -125,7 +125,7 @@ class ProfilerView(QWidget):
             result = profiler.profile(sql, execute=True)
             self._display(result)
         except Exception as e:
-            QMessageBox.critical(self, "分析失败", str(e))
+            QMessageBox.critical(self, i18n.t('msg.analysis_failed_title'), str(e))
 
     def _display(self, result):
         # 评分

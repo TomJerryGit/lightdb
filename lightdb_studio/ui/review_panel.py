@@ -275,7 +275,7 @@ class ReviewPanel(QWidget):
             return
 
         if self.workflow.approve(req_id, 'admin', comment):
-            QMessageBox.information(self, i18n.t('msg.title.success'), "已批准")
+            QMessageBox.information(self, i18n.t('msg.title.success'), i18n.t('msg.approved'))
             self.refresh()
 
     def _reject(self):
@@ -289,7 +289,7 @@ class ReviewPanel(QWidget):
             return
 
         if self.workflow.reject(req_id, 'admin', comment):
-            QMessageBox.information(self, i18n.t('msg.title.success'), "已拒绝")
+            QMessageBox.information(self, i18n.t('msg.title.success'), i18n.t('msg.rejected'))
             self.refresh()
 
     def _ask_comment(self, title):
@@ -320,13 +320,13 @@ class ReviewPanel(QWidget):
 
         conn = self.conn_getter() if self.conn_getter else None
         if conn is None:
-            QMessageBox.warning(self, i18n.t('msg.title.info'), "无可用连接")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.no_connection'))
             return
 
         ret = QMessageBox.question(
-            self, "确认执行",
-            f"将在连接 '{req.connection}' 上执行:\n\n{req.sql[:300]}\n\n"
-            "确定吗？")
+            self, i18n.t('msg.title.confirm'),
+            i18n.t('msg.execute_review_confirm').format(
+                conn=req.connection, sql=req.sql[:300]))
         if ret != QMessageBox.Yes:
             return
 
@@ -335,13 +335,15 @@ class ReviewPanel(QWidget):
             if up.startswith(('SELECT', 'SHOW', 'DESC', 'EXPLAIN', 'WITH')):
                 cols, rows = conn.query(req.sql)
                 QMessageBox.information(
-                    self, i18n.t('msg.title.success'), f"查询返回 {len(rows)} 行")
+                    self, i18n.t('msg.title.success'),
+                    i18n.t('msg.query_returned_rows').format(n=len(rows)))
             else:
                 rows, err = conn.execute(req.sql)
                 if err:
                     raise RuntimeError(err)
                 QMessageBox.information(
-                    self, i18n.t('msg.title.success'), f"影响 {rows} 行")
+                    self, i18n.t('msg.title.success'),
+                    i18n.t('msg.affected_rows').format(n=rows))
 
             self.workflow.mark_executed(req_id, True)
             self.refresh()

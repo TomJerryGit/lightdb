@@ -132,16 +132,17 @@ class CloudSyncDialog(FitToScreenMixin, QDialog):
         path = self.exp_path.text().strip()
         pwd = self.exp_pwd.text()
         if not path or not pwd:
-            QMessageBox.warning(self, i18n.t('msg.title.info'), "请填写路径和密码")
+            QMessageBox.warning(self, i18n.t('msg.title.info'),
+                                i18n.t('msg.need_path_password'))
             return
         try:
             result = self.sync.export_all(
                 path, pwd, include_passwords=self.exp_inc_pwd.isChecked())
             QMessageBox.information(
                 self, i18n.t('msg.title.success'),
-                f"已导出:\n{result['output']}\n"
-                f"包含 {len(result['files'])} 个文件\n"
-                f"大小: {result['size']} 字节")
+                i18n.t('msg.export_details').format(
+                    path=result['output'], files=len(result['files']),
+                    size=result['size']))
         except Exception as e:
             QMessageBox.critical(self, i18n.t('msg.title.failure'), str(e))
 
@@ -149,12 +150,13 @@ class CloudSyncDialog(FitToScreenMixin, QDialog):
         path = self.imp_path.text().strip()
         pwd = self.imp_pwd.text()
         if not path or not pwd:
-            QMessageBox.warning(self, i18n.t('msg.title.info'), "请填写路径和密码")
+            QMessageBox.warning(self, i18n.t('msg.title.info'),
+                                i18n.t('msg.need_path_password'))
             return
 
         ret = QMessageBox.question(
             self, i18n.t('msg.title.confirm'),
-            "导入会覆盖当前配置（会先自动备份），是否继续？")
+            i18n.t('msg.confirm_import_config'))
         if ret != QMessageBox.Yes:
             return
 
@@ -164,9 +166,9 @@ class CloudSyncDialog(FitToScreenMixin, QDialog):
             if result.get('ok'):
                 QMessageBox.information(
                     self, i18n.t('msg.title.success'),
-                    f"已恢复 {len(result['restored'])} 个文件\n"
-                    f"备份目录: {result['backup_dir']}\n\n"
-                    "请重启应用以加载新配置。")
+                    i18n.t('msg.restored_details').format(
+                        n=len(result['restored']),
+                        backup_dir=result['backup_dir']))
                 self._refresh_backups()
             else:
                 QMessageBox.critical(self, i18n.t('msg.title.failure'), result.get('error', ''))
@@ -190,12 +192,15 @@ class CloudSyncDialog(FitToScreenMixin, QDialog):
             return
         path = item.data(Qt.UserRole)
         ret = QMessageBox.question(
-            self, i18n.t('msg.title.confirm'), f"恢复到备份？\n{path}")
+            self, i18n.t('msg.title.confirm'),
+            i18n.t('msg.confirm_restore_backup').format(path=path))
         if ret != QMessageBox.Yes:
             return
         result = self.sync.restore_backup(path)
         if result.get('ok'):
-            QMessageBox.information(self, i18n.t('msg.title.success'),
-                                    f"已恢复 {len(result['restored'])} 文件")
+            QMessageBox.information(
+                self, i18n.t('msg.title.success'),
+                i18n.t('msg.restored_count').format(
+                    n=len(result['restored'])))
         else:
             QMessageBox.critical(self, i18n.t('msg.title.failure'), result.get('error', ''))

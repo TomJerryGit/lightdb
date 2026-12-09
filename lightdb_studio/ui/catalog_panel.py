@@ -388,7 +388,7 @@ class CatalogPanel(QWidget):
             self.catalog.update_table_meta(
                 meta.database, meta.name, **data)
             self.refresh()
-            QMessageBox.information(self, i18n.t('msg.title.success'), "元数据已保存")
+            QMessageBox.information(self, i18n.t('msg.title.success'), i18n.t('msg.metadata_saved'))
 
     def _jump_to_table(self):
         if not self._current_meta:
@@ -425,7 +425,7 @@ class CatalogPanel(QWidget):
             db = conn.config.database or 'default'
             tables = conn.get_tables()
         except Exception as e:
-            QMessageBox.critical(self, "扫描失败", str(e))
+            QMessageBox.critical(self, i18n.t('msg.scan_failed_title'), str(e))
             return
 
         n = 0
@@ -450,4 +450,4 @@ class CatalogPanel(QWidget):
 
         self.refresh()
         QMessageBox.information(
-            self, i18n.t('msg.title.success'), f"已扫描 {n} 张表")
+            self, i18n.t('msg.title.success'), i18n.t('msg.scanned_tables').format(n=n))

@@ -261,7 +261,7 @@ class EnvironmentManageDialog(FitToScreenMixin, QDialog):
         if not item:
             return
         name = item.data(Qt.UserRole)
-        ret = QMessageBox.question(self, i18n.t('msg.title.confirm'), f"删除环境 '{name}'？")
+        ret = QMessageBox.question(self, i18n.t('msg.title.confirm'), i18n.t('msg.delete_env_confirm').format(name=name))
         if ret == QMessageBox.Yes:
             self.env_mgr.remove(name)
             self._refresh_list()

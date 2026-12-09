@@ -128,7 +128,7 @@ class QueryHistoryPanel(QWidget):
             self.sql_selected.emit(sql)
         elif action == act_fav:
             self.history.add_favorite(sql)
-            QMessageBox.information(self, "已收藏", "已添加到收藏夹")
+            QMessageBox.information(self, i18n.t('msg.favorite_title'), i18n.t('msg.favorite_added'))
         elif action == act_copy:
             QApplication.clipboard().setText(sql)
 

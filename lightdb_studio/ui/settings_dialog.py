@@ -295,8 +295,9 @@ class SettingsDialog(FitToScreenMixin, QDialog):
                 lines.append(f"{c['key']}: " + ' / '.join(c['labels']))
             lines.extend(validation['errors'])
             QMessageBox.warning(
-                self, '快捷键冲突', '存在重复/非法快捷键，未保存：\n'
-                + '\n'.join(lines[:10]))
+                self, i18n.t('msg.shortcut_conflict_title'),
+                i18n.t('msg.shortcut_conflict_body').format(
+                    lines='\n'.join(lines[:10])))
             return {'ok': False, 'language': s.language,
                     'conflicts': validation['conflicts'],
                     'errors': validation['errors']}

@@ -117,7 +117,7 @@ class LineageDialog(QDialog):
             if direction in ('双向', '只看下游'):
                 self.downstream = self.store.downstream(table, depth)
         except Exception as e:
-            QMessageBox.warning(self, "查询失败", str(e))
+            QMessageBox.warning(self, i18n.t('msg.query_failed_title'), str(e))
             return
 
         self._draw_graph()
@@ -252,7 +252,7 @@ class LineageDialog(QDialog):
                               source=rect)
             painter.end()
             img.save(path)
-            QMessageBox.information(self, i18n.t('msg.title.success'), f"已导出:\n{path}")
+            QMessageBox.information(self, i18n.t('msg.title.success'), i18n.t('msg.exported_to').format(path=path))
         except Exception as e:
             QMessageBox.critical(self, i18n.t('msg.title.failure'), str(e))
 

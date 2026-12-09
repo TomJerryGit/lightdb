@@ -857,10 +857,10 @@ class ChartDialog(QDialog):
             out = export_chart_png(self.chart, path)
         except ChartError as exc:
             if not quiet:
-                QMessageBox.critical(self, '导出失败', str(exc))
+                QMessageBox.critical(self, i18n.t('msg.export_failed_title'), str(exc))
             raise
         if not quiet:
-            QMessageBox.information(self, '成功', f'已保存 PNG:\n{out}')
+            QMessageBox.information(self, i18n.t('msg.title.success'), i18n.t('msg.saved_png').format(path=out))
         return out
 
     def export_svg(self, path=None, quiet=False) -> str:
@@ -873,10 +873,10 @@ class ChartDialog(QDialog):
             out = export_chart_svg(self.chart, path)
         except ChartError as exc:
             if not quiet:
-                QMessageBox.critical(self, '导出失败', str(exc))
+                QMessageBox.critical(self, i18n.t('msg.export_failed_title'), str(exc))
             raise
         if not quiet:
-            QMessageBox.information(self, '成功', f'已保存 SVG:\n{out}')
+            QMessageBox.information(self, i18n.t('msg.title.success'), i18n.t('msg.saved_svg').format(path=out))
         return out
 
     def _on_export_png(self):
@@ -915,11 +915,11 @@ class ChartDialog(QDialog):
     def _on_save_config(self):
         path = self.save_config()
         if path:
-            QMessageBox.information(self, '成功', f'配置已保存:\n{path}')
+            QMessageBox.information(self, i18n.t('msg.title.success'), i18n.t('msg.config_saved').format(path=path))
 
     def _on_load_config(self):
         cfg = self.load_config()
         if cfg:
             QMessageBox.information(
-                self, '成功',
-                f"已加载配置: X={cfg.get('x')} Y={cfg.get('y')}")
+                self, i18n.t('msg.title.success'),
+                i18n.t('msg.config_loaded').format(x=cfg.get('x'), y=cfg.get('y')))

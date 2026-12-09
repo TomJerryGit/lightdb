@@ -328,7 +328,7 @@ class QualityV2Dialog(QDialog):
 
         dist = self.engine.distribution(table, col)
         if dist is None:
-            QMessageBox.warning(self, i18n.t('msg.title.info'), "无法分析")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.cannot_analyze'))
             return
 
         lines = [
@@ -368,7 +368,7 @@ class QualityV2Dialog(QDialog):
             md = self.engine.generate_report(self.summary)
             with open(path, 'w', encoding='utf-8') as f:
                 f.write(md)
-            QMessageBox.information(self, i18n.t('msg.title.success'), f"已导出:\n{path}")
+            QMessageBox.information(self, i18n.t('msg.title.success'), i18n.t('msg.exported_to').format(path=path))
         except Exception as e:
             QMessageBox.critical(self, i18n.t('msg.title.failure'), str(e))
 
@@ -444,7 +444,7 @@ class RuleManagerDialog(QDialog):
         n = self.engine.auto_setup_rules()
         self._refresh()
         QMessageBox.information(
-            self, i18n.t('msg.title.success'), f"自动添加了 {n} 条规则")
+            self, i18n.t('msg.title.success'), i18n.t('msg.auto_added_rules').format(n=n))
 
     def _delete(self):
         r = self.table.currentRow()

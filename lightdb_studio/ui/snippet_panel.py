@@ -170,7 +170,7 @@ class SnippetPanel(QWidget):
         if dlg.exec() == SnippetEditorDialog.Accepted:
             s = dlg.get_snippet()
             if not s.name:
-                QMessageBox.warning(self, i18n.t('msg.title.info'), "请填写名称")
+                QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.name_required'))
                 return
             self.mgr.add(s)
             self.refresh()
@@ -185,19 +185,19 @@ class SnippetPanel(QWidget):
                     self.mgr.update(i, dlg.get_snippet())
                     self.refresh()
                 return
-        QMessageBox.information(self, i18n.t('msg.title.info'), "内置片段无法编辑，请另存为新片段")
+        QMessageBox.information(self, i18n.t('msg.title.info'), i18n.t('msg.builtin_no_edit'))
 
     def _delete_snippet(self, item):
         sql = item.data(Qt.UserRole)
         for s in self.mgr.user_snippets:
             if s.sql == sql:
                 ret = QMessageBox.question(
-                    self, i18n.t('msg.title.confirm'), f"删除片段 '{s.name}'？")
+                    self, i18n.t('msg.title.confirm'), i18n.t('msg.delete_snippet_confirm').format(name=s.name))
                 if ret == QMessageBox.Yes:
                     self.mgr.remove(s)
                     self.refresh()
                 return
-        QMessageBox.information(self, i18n.t('msg.title.info'), "内置片段无法删除")
+        QMessageBox.information(self, i18n.t('msg.title.info'), i18n.t('msg.builtin_no_delete'))
 
     def _show_menu(self, pos):
         item = self.list_widget.itemAt(pos)
@@ -241,7 +241,7 @@ class SnippetPanel(QWidget):
                 self.mgr.save_as_team_snippet(s, name.strip())
                 QMessageBox.information(
                     self, i18n.t('msg.title.success'),
-                    f"已保存到团队片段: {name}")
+                    i18n.t('msg.saved_team_snippet').format(name=name))
                 self.refresh()
                 return
 
@@ -252,7 +252,7 @@ class SnippetPanel(QWidget):
             return
         try:
             n = self.mgr.import_from_file(path)
-            QMessageBox.information(self, i18n.t('msg.title.success'), f"导入 {n} 个片段")
+            QMessageBox.information(self, i18n.t('msg.title.success'), i18n.t('msg.imported_snippets').format(n=n))
             self.refresh()
         except Exception as e:
             QMessageBox.critical(self, i18n.t('msg.title.error'), str(e))
@@ -264,6 +264,6 @@ class SnippetPanel(QWidget):
             return
         try:
             self.mgr.export_to_file(path)
-            QMessageBox.information(self, i18n.t('msg.title.success'), f"已导出到:\n{path}")
+            QMessageBox.information(self, i18n.t('msg.title.success'), i18n.t('msg.exported_to').format(path=path))
         except Exception as e:
             QMessageBox.critical(self, i18n.t('msg.title.error'), str(e))

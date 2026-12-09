@@ -571,7 +571,7 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
             Path(root).expanduser().mkdir(parents=True, exist_ok=True)
         except Exception as exc:                      # noqa: BLE001
             QMessageBox.critical(
-                self, '创建失败', i18n.t('backup.msg.create_root_failed').format(
+                self, i18n.t('msg.create_failed_title'), i18n.t('backup.msg.create_root_failed').format(
                 root=root, error=exc))
             return
         self.root_edit.setText(root)
@@ -717,7 +717,7 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
             chain_dir = next_chain_dir(root)
         except Exception as exc:                      # noqa: BLE001
             QMessageBox.critical(
-                self, '创建失败', i18n.t('backup.msg.create_chain_dir_failed').format(
+                self, i18n.t('msg.create_failed_title'), i18n.t('backup.msg.create_chain_dir_failed').format(
                 root=root, error=exc))
             return
         self.root_edit.setText(str(Path(root).expanduser()))

@@ -286,7 +286,7 @@ class AIChatPanel(QWidget):
         if not self.client.is_enabled():
             QMessageBox.warning(
                 self, i18n.t('msg.title.info'),
-                "AI 未配置。请点击右上角 ⚙ 配置 API。")
+                i18n.t('msg.ai_not_configured'))
             return
 
         self.input_edit.clear()
@@ -373,7 +373,7 @@ class AIChatPanel(QWidget):
     def _quick_explain(self):
         sql = self._get_editor_sql()
         if not sql:
-            QMessageBox.information(self, i18n.t('msg.title.info'), "编辑器无 SQL")
+            QMessageBox.information(self, i18n.t('msg.title.info'), i18n.t('msg.ai_no_sql'))
             return
         self.input_edit.setPlainText(render_prompt('explain', sql))
         self._send()

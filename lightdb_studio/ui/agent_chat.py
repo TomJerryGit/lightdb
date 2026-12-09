@@ -274,7 +274,7 @@ class AgentChatPanel(QWidget):
     def _recommend(self):
         table = self.table_edit.text().strip()
         if not table:
-            QMessageBox.information(self, i18n.t('msg.title.info'), "请输入表名")
+            QMessageBox.information(self, i18n.t('msg.title.info'), i18n.t('msg.enter_table_name'))
             return
 
         self.rec_list.clear()

@@ -1520,7 +1520,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             count = write_export_chunked(
                 path, columns, rows, fmt=fmt, table_name='query_result')
         except Exception as exc:                      # noqa: BLE001
-            QMessageBox.critical(self, '导出失败', str(exc))
+            QMessageBox.critical(self, i18n.t('msg.export_failed_title'), str(exc))
             return {'ok': False, 'error': str(exc)}
         QMessageBox.information(self, i18n.t('msg.title.success'), i18n.t('main.exported_rows').format(n=count, path=path))
         return {'ok': True, 'rows': count, 'path': path}
@@ -2746,7 +2746,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             Path(root).expanduser().mkdir(parents=True, exist_ok=True)
         except Exception as exc:                      # noqa: BLE001
             QMessageBox.critical(
-                self, '创建失败', i18n.t('main.backup_root_failed').format(root=root, error=exc))
+                self, i18n.t('msg.create_failed_title'), i18n.t('main.backup_root_failed').format(root=root, error=exc))
             return False
         saved = save_backup_root(root)
         self._toast(

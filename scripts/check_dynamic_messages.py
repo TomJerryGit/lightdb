@@ -39,7 +39,11 @@ def scan(root: Path = ROOT) -> dict:
             name = getattr(node.func, 'attr', None)
             if name not in METHODS:
                 continue
-            if CJK.search(ast.get_source_segment(src, node) or ''):
+            segment = ast.get_source_segment(src, node) or ''
+            # logging.getLogger(...).warning 不是 UI 弹窗
+            if 'logging.' in segment or '.getLogger(' in segment:
+                continue
+            if CJK.search(segment):
                 count += 1
         if count:
             files[path.name] = count

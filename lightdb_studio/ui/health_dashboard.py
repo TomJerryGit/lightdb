@@ -173,7 +173,7 @@ class HealthDashboard(QDialog):
 
     def _export(self):
         if not self.report:
-            QMessageBox.warning(self, i18n.t('msg.title.info'), "请先运行体检")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.run_health_check'))
             return
         path, _ = QFileDialog.getSaveFileName(
             self, "导出报告", "health_report.md", "Markdown (*.md)")
@@ -184,6 +184,6 @@ class HealthDashboard(QDialog):
             md = scorer.generate_report(self.report)
             with open(path, 'w', encoding='utf-8') as f:
                 f.write(md)
-            QMessageBox.information(self, i18n.t('msg.title.success'), f"已导出:\n{path}")
+            QMessageBox.information(self, i18n.t('msg.title.success'), i18n.t('msg.exported_to').format(path=path))
         except Exception as e:
             QMessageBox.critical(self, i18n.t('msg.title.failure'), str(e))
