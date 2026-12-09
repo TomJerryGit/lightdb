@@ -297,4 +297,4 @@ class EnvironmentManageDialog(FitToScreenMixin, QDialog):
 
         self.env_mgr.update(env.name, env)
         self._refresh_list()
-        QMessageBox.information(self, i18n.t('msg.title.success'), "已保存")
+        QMessageBox.information(self, i18n.t('msg.title.success'), i18n.t('msg.saved'))

@@ -24,6 +24,9 @@ def test_state_labels_have_stable_object_names():
     assert error.objectName() == 'error_state'
     assert empty.text() == 'nothing here'
     assert error.styleSheet()
+    assert empty.accessibleName()
+    assert loading.accessibleName()
+    assert error.accessibleName()
 
 
 def test_set_controls_enabled_is_defensive():

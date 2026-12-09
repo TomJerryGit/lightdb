@@ -123,7 +123,7 @@ class AuditViewer(QDialog):
     def _load(self):
         conn = self.conn_getter()
         if conn is None:
-            QMessageBox.warning(self, i18n.t('msg.title.info'), "请先选择连接")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.select_connection'))
             return
 
         try:

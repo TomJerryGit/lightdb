@@ -109,12 +109,12 @@ class ProfilerView(QWidget):
     def _analyze(self):
         sql = self.sql_edit.toPlainText().strip().rstrip(';')
         if not sql:
-            QMessageBox.information(self, i18n.t('msg.title.info'), "请输入 SQL")
+            QMessageBox.information(self, i18n.t('msg.title.info'), i18n.t('msg.enter_sql'))
             return
 
         conn = self.conn_getter()
         if conn is None:
-            QMessageBox.warning(self, i18n.t('msg.title.info'), "请先选择连接")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.select_connection'))
             return
 
         self.score_bar.setValue(0)
@@ -182,4 +182,4 @@ class ProfilerView(QWidget):
         if text:
             from PySide6.QtWidgets import QApplication
             QApplication.clipboard().setText(text)
-            QMessageBox.information(self, i18n.t('msg.title.success'), "已复制")
+            QMessageBox.information(self, i18n.t('msg.title.success'), i18n.t('msg.copied'))

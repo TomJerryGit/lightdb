@@ -125,7 +125,7 @@ class TeamConfigDialog(QDialog):
     def _do_export(self):
         path = self.exp_path.text().strip()
         if not path:
-            QMessageBox.warning(self, i18n.t('msg.title.info'), "请选择文件")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.select_file'))
             return
         try:
             n = self.mgr.export_connections(
@@ -139,7 +139,7 @@ class TeamConfigDialog(QDialog):
     def _do_import(self):
         path = self.imp_path.text().strip()
         if not path:
-            QMessageBox.warning(self, i18n.t('msg.title.info'), "请选择文件")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.select_file'))
             return
         try:
             conns = self.mgr.import_connections(path, self.imp_key.text())

@@ -16,6 +16,7 @@ class EmptyStateLabel(QLabel):
         self.setAlignment(Qt.AlignCenter)
         self.setWordWrap(True)
         self.setTextFormat(Qt.RichText)
+        self.setAccessibleName(text or 'Empty state')
 
 
 class LoadingStateLabel(QLabel):
@@ -25,6 +26,7 @@ class LoadingStateLabel(QLabel):
         super().__init__(text, parent)
         self.setObjectName('loading_state')
         self.setAlignment(Qt.AlignCenter)
+        self.setAccessibleName(text or 'Loading')
 
 
 class ErrorStateLabel(QLabel):
@@ -35,6 +37,7 @@ class ErrorStateLabel(QLabel):
         self.setObjectName('error_state')
         self.setWordWrap(True)
         self.setStyleSheet('color: #f48771;')
+        self.setAccessibleName(text or 'Error')
 
 
 def set_controls_enabled(controls, enabled: bool) -> None:

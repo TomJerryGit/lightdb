@@ -418,7 +418,7 @@ class CatalogPanel(QWidget):
         if hasattr(win, '_get_current_conn'):
             conn = win._get_current_conn()
         if conn is None:
-            QMessageBox.warning(self, i18n.t('msg.title.info'), "请先选择连接")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.select_connection'))
             return
 
         try:

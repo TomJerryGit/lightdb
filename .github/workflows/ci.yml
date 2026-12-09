@@ -126,6 +126,9 @@ jobs:
       - name: UI i18n ratchet (no new hardcoded Chinese widget text)
         run: python scripts/check_ui_i18n.py
 
+      - name: Dynamic QMessageBox Chinese ratchet
+        run: python scripts/check_dynamic_messages.py
+
       - name: GUI architecture budget (main window split / file size)
         run: python scripts/check_gui_architecture.py
 

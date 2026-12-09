@@ -220,7 +220,7 @@ class PluginPanel(QDialog):
                                     f"插件已启用: {result.get('info').name}")
         else:
             QMessageBox.critical(self, '启用失败',
-                                 result.get('error') or '未知错误')
+                                 result.get('error') or i18n.t('msg.unknown_error'))
 
     def _on_disable(self):
         result = self.set_enabled_selected(False)
@@ -229,7 +229,7 @@ class PluginPanel(QDialog):
                                     f"插件已禁用: {result.get('info').name}")
         else:
             QMessageBox.critical(self, '禁用失败',
-                                 result.get('error') or '未知错误')
+                                 result.get('error') or i18n.t('msg.unknown_error'))
 
     def _on_reload(self):
         result = self.reload_selected()
@@ -238,7 +238,7 @@ class PluginPanel(QDialog):
                                     f"插件已重载: {result.get('info').name}")
         else:
             QMessageBox.critical(self, '重载失败',
-                                 result.get('error') or '未知错误')
+                                 result.get('error') or i18n.t('msg.unknown_error'))
 
     def _on_refresh(self):
         plugins = self.refresh_plugins()

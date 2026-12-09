@@ -300,13 +300,13 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
 
     def _on_prune_preview(self):
         report = self.prune_dry_run()
-        QMessageBox.information(self, '清理预览', self.strategy_status.text())
+        QMessageBox.information(self, i18n.t('snapshot.clean_preview_title'), self.strategy_status.text())
         return report
 
     def _on_prune_apply(self):
         ret = QMessageBox.question(
-            self, '确认清理',
-            '将按保留策略删除快照文件与索引，是否继续？')
+            self, i18n.t('snapshot.clean_confirm_title'),
+            i18n.t('snapshot.clean_confirm_body'))
         if ret != QMessageBox.Yes:
             return
         report = self.prune_apply()
@@ -314,14 +314,14 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
         if report.get('errors'):
             msg += '\n\n错误（未静默）:\n' + '\n'.join(report['errors'][:10])
         if report.get('ok'):
-            QMessageBox.information(self, '清理完成', msg)
+            QMessageBox.information(self, i18n.t('snapshot.clean_done_title'), msg)
         else:
-            QMessageBox.warning(self, '清理未完全成功', msg)
+            QMessageBox.warning(self, i18n.t('snapshot.clean_partial_title'), msg)
 
     def run_due_now(self) -> dict:
         conn = self.conn_getter() if callable(self.conn_getter) else None
         if conn is None:
-            QMessageBox.warning(self, i18n.t('msg.title.info'), '请先选择连接')
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.select_connection'))
             return {'ok': False, 'created': False, 'error': '无可用连接'}
         report = self.mgr.run_due(conn)
         self._refresh_list()
@@ -335,18 +335,18 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
                    f"文件: {report.get('file')}")
             if report.get('prune'):
                 msg += '\n\n清理: ' + report['prune'].get('message', '')
-            QMessageBox.information(self, '定时快照完成', msg)
+            QMessageBox.information(self, i18n.t('snapshot.scheduled_done_title'), msg)
         elif report.get('ok'):
             QMessageBox.information(
-                self, '未到期', report.get('reason') or '未到执行时间')
+                self, i18n.t('snapshot.not_due_title'), report.get('reason') or '未到执行时间')
         else:
             QMessageBox.critical(
-                self, '定时快照失败', report.get('error') or report.get('reason') or '')
+                self, i18n.t('snapshot.scheduled_failed_title'), report.get('error') or report.get('reason') or '')
 
     def preview_selected_restore(self) -> dict:
         snap = self._get_selected_snapshot()
         if not snap:
-            QMessageBox.warning(self, i18n.t('msg.title.info'), '请先选择一个快照')
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('snapshot.select_snapshot'))
             return {'ok': False, 'error': '未选择快照'}
         preview = self.mgr.preview_restore(snap)
         self.strategy_status.setText(preview.get('summary') or preview.get('error'))
@@ -355,18 +355,18 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
     def _on_preview_restore(self):
         preview = self.preview_selected_restore()
         if not preview.get('ok'):
-            QMessageBox.warning(self, '预览失败',
+            QMessageBox.warning(self, i18n.t('snapshot.preview_failed_title'),
                                 preview.get('error') or '无法读取快照')
             return
         QMessageBox.information(
-            self, '恢复预览',
+            self, i18n.t('snapshot.restore_preview_title'),
             preview['summary'] + '\n\n真实恢复前会自动创建紧急快照 '
             'pre_restore_<ts>；恢复失败会尝试回滚并显式报告。')
 
     def _create(self):
         conn = self.conn_getter()
         if conn is None:
-            QMessageBox.warning(self, i18n.t('msg.title.info'), "请先选择连接")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.select_connection'))
             return
 
         # 询问名称
@@ -399,7 +399,7 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
         # 而是把失败清单（表名 / 语句 / 错误原文）完整展示出来。
         if not getattr(result, 'ok', True):
             QMessageBox.critical(
-                self, "快照失败",
+                self, i18n.t('snapshot.snapshot_failed_title'),
                 f"快照未创建（未落盘、未进索引）：\n{result.error}\n\n"
                 + (result.summary() if hasattr(result, 'summary') else ''))
             return
@@ -426,7 +426,7 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
 
         conn = self.conn_getter()
         if conn is None:
-            QMessageBox.warning(self, i18n.t('msg.title.info'), "请先选择连接")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.select_connection'))
             return
 
         # P2-5：先预览（语句/表/风险），再确认；真实恢复自带紧急快照与回滚

@@ -106,7 +106,7 @@ class DataQualityDialog(QDialog):
     def _run(self):
         conn = self.conn_getter()
         if conn is None:
-            QMessageBox.warning(self, i18n.t('msg.title.info'), "请先选择连接")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.select_connection'))
             return
 
         self.checker = DataQualityChecker(conn)
@@ -123,7 +123,7 @@ class DataQualityDialog(QDialog):
                 if hasattr(win, '_current_table'):
                     table = win._current_table()
                 if not table:
-                    QMessageBox.information(self, i18n.t('msg.title.info'), "请先选中表")
+                    QMessageBox.information(self, i18n.t('msg.title.info'), i18n.t('msg.select_table'))
                     return
                 issues = self.checker.check_table(table)
                 self.summary = {
@@ -206,7 +206,7 @@ class DataQualityDialog(QDialog):
 
     def _export(self):
         if not self.summary:
-            QMessageBox.warning(self, i18n.t('msg.title.info'), "请先运行检查")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.run_check'))
             return
         path, _ = QFileDialog.getSaveFileName(
             self, "导出报告", "data_quality.md", "Markdown (*.md)")

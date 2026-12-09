@@ -198,7 +198,7 @@ class QualityV2Dialog(QDialog):
     def _get_conn(self):
         conn = self.conn_getter()
         if conn is None:
-            QMessageBox.warning(self, i18n.t('msg.title.info'), "请先选择连接")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.select_connection'))
             return None
         self.engine.set_connection(conn)
         return conn
@@ -221,7 +221,7 @@ class QualityV2Dialog(QDialog):
                 if hasattr(win, '_current_table'):
                     table = win._current_table()
                 if not table:
-                    QMessageBox.information(self, i18n.t('msg.title.info'), "请先选中表")
+                    QMessageBox.information(self, i18n.t('msg.title.info'), i18n.t('msg.select_table'))
                     return
                 issues = self.engine.check_table(table)
                 self.summary = {
@@ -309,7 +309,7 @@ class QualityV2Dialog(QDialog):
         if hasattr(win, '_current_table'):
             table = win._current_table()
         if not table:
-            QMessageBox.information(self, i18n.t('msg.title.info'), "请先选中表")
+            QMessageBox.information(self, i18n.t('msg.title.info'), i18n.t('msg.select_table'))
             return
 
         # 让用户选择列
@@ -358,7 +358,7 @@ class QualityV2Dialog(QDialog):
 
     def _export(self):
         if not self.summary:
-            QMessageBox.warning(self, i18n.t('msg.title.info'), "请先运行检查")
+            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.run_check'))
             return
         path, _ = QFileDialog.getSaveFileName(
             self, "导出报告", "quality_report.md", "Markdown (*.md)")

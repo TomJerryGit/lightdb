@@ -204,7 +204,7 @@ class MigrationWizard(QWizard):
 
             if not preview.get('ok'):
                 QMessageBox.critical(
-                    self, i18n.t('msg.title.error'), preview.get('error', '未知错误'))
+                    self, i18n.t('msg.title.error'), preview.get('error', i18n.t('msg.unknown_error')))
                 self.back()
                 return
 
