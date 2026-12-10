@@ -1,4 +1,4 @@
-﻿"""审计日志查看器"""
+"""审计日志查看器"""
 import time
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QTableWidget, QTableWidgetItem,
@@ -10,7 +10,7 @@ from PySide6.QtCore import Qt, QDateTime
 from PySide6.QtGui import QColor, QFont
 from datetime import datetime
 from ..utils.i18n import i18n
-from .state_views import EmptyStateLabel
+from .state_views import EmptyStateLabel, ErrorStateLabel
 from .a11y import apply_form_accessible_names
 
 
@@ -110,6 +110,9 @@ class AuditViewer(QDialog):
         self.empty_hint = EmptyStateLabel(i18n.t('audit.empty'))
         self.empty_hint.setVisible(False)
         table_layout.addWidget(self.empty_hint)
+        self.error_hint = ErrorStateLabel('')
+        self.error_hint.setVisible(False)
+        table_layout.addWidget(self.error_hint)
         splitter.addWidget(table_wrap)
 
         # 详情
@@ -133,15 +136,16 @@ class AuditViewer(QDialog):
     def _load(self):
         conn = self.conn_getter()
         if conn is None:
-            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.select_connection'))
+            self._show_error(i18n.t('msg.select_connection'))
             return
 
         try:
             cols, rows = conn.query("SHOW AUDIT LOG")
         except Exception as e:
-            QMessageBox.warning(self, i18n.t('msg.title.info'),
-                                i18n.t('msg.audit_unavailable').format(error=e))
+            self._show_error(
+                i18n.t('msg.audit_unavailable').format(error=e))
             return
+        self.error_hint.setVisible(False)
 
         # 转换
         self.records = []
@@ -165,6 +169,14 @@ class AuditViewer(QDialog):
         self.user_combo.addItems(users)
 
         self._apply_filter()
+
+    def _show_error(self, text: str):
+        """加载失败内嵌显示，不弹 QMessageBox；错误可被读屏/测试读取。"""
+        self.error_hint.setText(text)
+        self.error_hint.setAccessibleName(
+            text or i18n.t('msg.unknown_error'))
+        self.error_hint.setVisible(True)
+        self.empty_hint.setVisible(False)
 
     def _apply_filter(self):
         user = self.user_combo.currentText().strip()

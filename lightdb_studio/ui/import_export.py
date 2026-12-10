@@ -49,7 +49,7 @@ def load_import_file(path, skip_header=True):
     if ext == '.csv':
         try:
             try:
-                with open(p, 'r', encoding='utf-8', newline='') as f:
+                with open(p, 'r', encoding='utf-8-sig', newline='') as f:
                     all_rows = list(csv.reader(f))
             except UnicodeDecodeError:
                 with open(p, 'r', encoding='gbk', newline='') as f:

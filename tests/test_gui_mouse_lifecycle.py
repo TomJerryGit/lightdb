@@ -83,6 +83,110 @@ def test_splitter_real_mouse_drag_changes_sizes():
     splitter.close()
 
 
+def test_result_table_header_drag_resizes_column():
+    from lightdb_studio.ui.result_table import ResultTable
+
+    app = _app()
+    table = ResultTable()
+    try:
+        table.show_result(['id', 'name'], [[1, 'a'], [2, 'b']])
+        table.resize(520, 260)
+        table.show()
+        app.processEvents()
+        header = table.table.horizontalHeader()
+        before = header.sectionSize(0)
+        x = header.sectionViewportPosition(0) + before
+        y = header.height() // 2
+        pos = QPoint(x, y)
+        QTest.mousePress(header.viewport(), Qt.LeftButton, pos=pos)
+        QTest.mouseMove(header.viewport(), pos + QPoint(28, 0), 40)
+        QTest.mouseRelease(header.viewport(), Qt.LeftButton,
+                           pos=pos + QPoint(28, 0))
+        app.processEvents()
+        assert header.sectionSize(0) != before, (
+            before, header.sectionSize(0))
+    finally:
+        table.close()
+        app.processEvents()
+
+
+def test_main_window_internal_splitter_drag_changes_sizes(tmp_path,
+                                                          monkeypatch):
+    from lightdb_studio.ui.main_window import MainWindow
+    import lightdb_studio.config as cfg_mod
+
+    app = _app()
+    monkeypatch.setattr(cfg_mod, 'CONFIG_DIR', tmp_path)
+    monkeypatch.setattr(cfg_mod, 'CONFIG_FILE', tmp_path / 'connections.json')
+    monkeypatch.setattr(cfg_mod, 'SETTINGS_FILE', tmp_path / 'settings.json')
+    cfg = cfg_mod.AppConfig()
+    cfg.settings.auto_connect = False
+    win = MainWindow(cfg)
+    try:
+        win.do_startup_restore = lambda: None
+        win.resize(1100, 760)
+        win.show()
+        app.processEvents()
+        splitters = [s for s in win.findChildren(QSplitter)
+                     if s.isVisible() and len(s.sizes()) > 1
+                     and s.height() > 40]
+        assert splitters, 'no visible splitter in MainWindow'
+        splitter = splitters[0]
+        before = splitter.sizes()
+        handle = splitter.handle(1)
+        assert handle is not None
+        start = QPoint(handle.width() // 2, 4)
+        QTest.mousePress(handle, Qt.LeftButton, pos=start)
+        QTest.mouseMove(handle, start + QPoint(0, 25), 30)
+        QTest.mouseRelease(handle, Qt.LeftButton,
+                           pos=start + QPoint(0, 25))
+        app.processEvents()
+        assert splitter.sizes() != before, (before, splitter.sizes())
+    finally:
+        win.close()
+        win.deleteLater()
+        app.processEvents()
+
+
+def test_object_tree_drag_mime_payload(monkeypatch):
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QTreeWidgetItem
+
+    from lightdb_studio.ui import object_tree as ot
+
+    app = _app()
+    tree = ot.ObjectTree()
+    captured = {}
+
+    class _FakeDrag:
+        def __init__(self, _parent):
+            pass
+
+        def setMimeData(self, mime):
+            captured['mime'] = mime
+
+        def exec(self, _action):
+            return None
+
+    monkeypatch.setattr(ot, 'QDrag', _FakeDrag)
+    try:
+        tree.show()
+        app.processEvents()
+        item = QTreeWidgetItem(tree.tree)
+        item.setData(0, Qt.UserRole, (ot.NODE_TABLE, 'orders'))
+        item.setData(0, Qt.UserRole + 1,
+                     {'conn': 'demo', 'db': 'demo'})
+        tree.tree.setCurrentItem(item)
+        tree.tree.startDrag(Qt.CopyAction)
+        mime = captured.get('mime')
+        assert mime is not None
+        assert mime.hasFormat(tree.DRAG_MIME)
+        assert 'orders' in mime.text()
+    finally:
+        tree.close()
+        app.processEvents()
+
+
 def test_dialog_close_and_reopen_lifecycle():
     from lightdb_studio.ui.connection_dialog import ConnectionDialog
 

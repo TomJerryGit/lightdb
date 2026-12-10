@@ -54,3 +54,32 @@ def test_audit_viewer_shows_accessible_empty_state():
     finally:
         i18n.set_lang(old)
 
+
+def test_audit_viewer_shows_inline_error_without_dialog(monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+
+    from lightdb_studio.ui.audit_viewer import AuditViewer
+
+    app = QApplication.instance() or QApplication([])
+    old = i18n.lang
+    i18n.set_lang('en_US')
+    try:
+        viewer = AuditViewer(lambda: None)
+        viewer.show()
+        app.processEvents()
+        monkeypatch.setattr(
+            QMessageBox, 'warning',
+            lambda *a, **k: (_ for _ in ()).throw(
+                AssertionError('audit error must be inline')))
+        try:
+            viewer._load()
+            app.processEvents()
+            assert viewer.error_hint.isVisible()
+            assert viewer.error_hint.text()
+            assert viewer.error_hint.accessibleName()
+            assert not viewer.empty_hint.isVisible()
+        finally:
+            viewer.close()
+    finally:
+        i18n.set_lang(old)
+
