@@ -19,6 +19,7 @@ from ..utils.i18n import i18n
 from .a11y import (
     apply_form_accessible_names, schedule_first_focus, schedule_focus,
 )
+from .state_views import ErrorStateLabel
 
 from .ui_fit import FitToScreenMixin
 
@@ -37,6 +38,9 @@ class SettingsDialog(FitToScreenMixin, QDialog):
 
     def _build_ui(self):
         layout = QVBoxLayout(self)
+        self.error_hint = ErrorStateLabel('')
+        self.error_hint.setVisible(False)
+        layout.addWidget(self.error_hint)
         self.tabs = QTabWidget()
         self.tabs.setAccessibleName(i18n.t('a11y.settings'))
         self._build_general_tab()
@@ -300,13 +304,15 @@ class SettingsDialog(FitToScreenMixin, QDialog):
             for c in validation['conflicts']:
                 lines.append(f"{c['key']}: " + ' / '.join(c['labels']))
             lines.extend(validation['errors'])
-            QMessageBox.warning(
-                self, i18n.t('msg.shortcut_conflict_title'),
+            self.error_hint.setText(
                 i18n.t('msg.shortcut_conflict_body').format(
                     lines='\n'.join(lines[:10])))
+            self.error_hint.setAccessibleName(self.error_hint.text())
+            self.error_hint.setVisible(True)
             return {'ok': False, 'language': s.language,
                     'conflicts': validation['conflicts'],
                     'errors': validation['errors']}
+        self.error_hint.setVisible(False)
         s.save()
         changed = i18n.set_lang(s.language)
         # 自身文案也刷新（保持打开时不再显示旧语言）

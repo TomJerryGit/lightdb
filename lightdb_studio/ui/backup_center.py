@@ -404,6 +404,7 @@ def run_chain_cli(action, chain_dir='', data_dir='', target='', to=None,
 
 
 from ..utils.i18n import i18n
+from .state_views import ErrorStateLabel
 from .ui_fit import FitToScreenMixin
 class ChainWorker(QThread):
     log = Signal(str)
@@ -482,6 +483,9 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
         self.chain_status = QLabel('')
         self.chain_status.setWordWrap(True)
         ct.addWidget(self.chain_status)
+        self.error_hint = ErrorStateLabel('')
+        self.error_hint.setVisible(False)
+        ct.addWidget(self.error_hint)
         ops = QHBoxLayout()
         self.init_btn = QPushButton(i18n.t('backup.init_base'))
         self.init_btn.clicked.connect(lambda: self._run_action('init'))
@@ -596,11 +600,15 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
         self.chain_combo.clear()
         self.current_chain = None
         if not res.get('ok'):
-            self.chain_status.setText(
-                i18n.t('backup.read_failed_hint').format(
-                    error=res.get('error')))
+            text = i18n.t('backup.read_failed_hint').format(
+                error=res.get('error'))
+            self.chain_status.setText(text)
             self.chain_status.setStyleSheet('color: #f48771;')
+            self.error_hint.setText(text)
+            self.error_hint.setAccessibleName(text)
+            self.error_hint.setVisible(True)
             return res
+        self.error_hint.setVisible(False)
         chains = res.get('chains') or []
         if not chains:
             self.chain_status.setText(i18n.t('backup.no_chains'))

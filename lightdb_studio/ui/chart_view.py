@@ -810,6 +810,7 @@ class ChartDialog(QDialog):
             self.chart.empty_text = str(exc)
             self.chart.set_series([], [], cfg['title'], cfg['type'])
             self.info_label.setText(f'⚠ {exc}')
+            self.info_label.setAccessibleName(str(exc))
             self.info_label.setStyleSheet(
                 'color: #f48771; padding: 4px; background: %s;'
                 % theme_color('panel'))
@@ -833,6 +834,7 @@ class ChartDialog(QDialog):
             i18n.t('chart.summary').format(
                 x=cfg['x'], y=', '.join(cfg['y']), agg=cfg['agg'],
                 categories=len(data['labels']), points=total_points))
+        self.info_label.setAccessibleName(self.info_label.text())
         self.png_btn.setEnabled(True)
         self.svg_btn.setEnabled(True)
         self._emit_config(cfg)

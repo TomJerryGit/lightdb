@@ -83,3 +83,43 @@ def test_audit_viewer_shows_inline_error_without_dialog(monkeypatch):
     finally:
         i18n.set_lang(old)
 
+
+
+def test_backup_center_inline_error_hint(monkeypatch):
+    app = QApplication.instance() or QApplication([])
+    old = i18n.lang
+    i18n.set_lang('en_US')
+    try:
+        from lightdb_studio.ui import backup_center as bc
+        monkeypatch.setattr(
+            bc, 'list_chains',
+            lambda _root: {'ok': False, 'error': 'permission denied'})
+        dlg = bc.BackupCenterDialog()
+        try:
+            dlg.root_edit.setText('/not/readable')
+            dlg.refresh_chains()
+            dlg.show()
+            app.processEvents()
+            assert dlg.error_hint.isVisible()
+            assert 'permission denied' in dlg.error_hint.text()
+            assert dlg.error_hint.accessibleName()
+        finally:
+            dlg.close()
+    finally:
+        i18n.set_lang(old)
+
+
+def test_chart_error_label_is_accessible():
+    app = QApplication.instance() or QApplication([])
+    old = i18n.lang
+    i18n.set_lang('en_US')
+    try:
+        from lightdb_studio.ui.chart_view import ChartDialog
+        dlg = ChartDialog(['cat', 'note'], [('a', 'x'), ('b', 'y')])
+        try:
+            assert dlg.last_error()
+            assert dlg.info_label.accessibleName()
+        finally:
+            dlg.close()
+    finally:
+        i18n.set_lang(old)

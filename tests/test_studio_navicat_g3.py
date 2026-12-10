@@ -280,15 +280,19 @@ def test_shortcut_settings_dialog_persists(home, tmp_path, monkeypatch):
         assert result['ok'] is True
         assert settings.shortcuts['find'] == 'Ctrl+Shift+F'
         assert Settings.load().shortcuts['find'] == 'Ctrl+Shift+F'
-        # 冲突显式阻止保存
+        # 冲突显式阻止保存，并显示在面板内（不再弹 QMessageBox）
         seen = []
         monkeypatch.setattr(QMessageBox, 'warning',
-                            staticmethod(lambda *a, **k: seen.append(a[2])))
+                            staticmethod(lambda *a, **k: seen.append(a)))
         idx2 = dlg._shortcut_ids.index('replace')
         dlg.shortcut_table.item(idx2, 1).setText('Ctrl+Shift+F')
+        dlg.show()
         bad = dlg.apply_settings()
         assert bad['ok'] is False and bad['conflicts']
-        assert seen and '重复/非法' in seen[0]
+        assert not seen, 'shortcut conflict must be inline'
+        assert dlg.error_hint.isVisible()
+        assert '重复/非法' in dlg.error_hint.text()
+        assert dlg.error_hint.accessibleName()
         # 恢复默认
         dlg._reset_shortcuts()
         assert dlg.shortcut_table.item(idx, 1).text() == 'Ctrl+F'
