@@ -1,4 +1,4 @@
-"""审计日志查看器"""
+﻿"""审计日志查看器"""
 import time
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QTableWidget, QTableWidgetItem,
@@ -10,6 +10,7 @@ from PySide6.QtCore import Qt, QDateTime
 from PySide6.QtGui import QColor, QFont
 from datetime import datetime
 from ..utils.i18n import i18n
+from .state_views import EmptyStateLabel
 from .a11y import apply_form_accessible_names
 
 
@@ -102,7 +103,14 @@ class AuditViewer(QDialog):
         self.table.setColumnWidth(5, 400)
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.itemSelectionChanged.connect(self._on_select)
-        splitter.addWidget(self.table)
+        table_wrap = QWidget()
+        table_layout = QVBoxLayout(table_wrap)
+        table_layout.setContentsMargins(0, 0, 0, 0)
+        table_layout.addWidget(self.table)
+        self.empty_hint = EmptyStateLabel(i18n.t('audit.empty'))
+        self.empty_hint.setVisible(False)
+        table_layout.addWidget(self.empty_hint)
+        splitter.addWidget(table_wrap)
 
         # 详情
         detail_w = QWidget()
@@ -192,6 +200,7 @@ class AuditViewer(QDialog):
 
     def _refresh_table(self):
         self.table.setRowCount(len(self.filtered))
+        self.empty_hint.setVisible(not self.filtered)
         for r, rec in enumerate(self.filtered):
             # 时间
             ts = rec['ts']

@@ -33,3 +33,24 @@ def test_snippet_panel_shows_accessible_empty_state():
             panel.close()
     finally:
         i18n.set_lang(old)
+
+
+def test_audit_viewer_shows_accessible_empty_state():
+    app = QApplication.instance() or QApplication([])
+    old = i18n.lang
+    i18n.set_lang('en_US')
+    try:
+        from lightdb_studio.ui.audit_viewer import AuditViewer
+        viewer = AuditViewer(lambda: None)
+        try:
+            viewer._refresh_table()
+            viewer.show()
+            app.processEvents()
+            assert viewer.empty_hint.isVisible()
+            assert viewer.empty_hint.accessibleName()
+            assert viewer.empty_hint.objectName() == 'empty_state'
+        finally:
+            viewer.close()
+    finally:
+        i18n.set_lang(old)
+
