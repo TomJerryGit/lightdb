@@ -10,6 +10,7 @@ from PySide6.QtGui import QFont
 
 from ..core.snippets import SnippetManager, Snippet
 from ..utils.i18n import i18n
+from .state_views import EmptyStateLabel
 
 
 class SnippetEditorDialog(QDialog):
@@ -133,10 +134,14 @@ class SnippetPanel(QWidget):
         self.list_widget.setContextMenuPolicy(Qt.CustomContextMenu)
         self.list_widget.customContextMenuRequested.connect(self._show_menu)
         layout.addWidget(self.list_widget)
+        self.empty_hint = EmptyStateLabel(i18n.t('snippet.empty'))
+        self.empty_hint.setVisible(False)
+        layout.addWidget(self.empty_hint)
 
     def refresh(self, keyword: str = ''):
         self.list_widget.clear()
         snippets = self.mgr.search(keyword)
+        self.empty_hint.setVisible(not snippets)
 
         # 按分类分组
         by_cat = {}

@@ -10,6 +10,7 @@ from PySide6.QtCore import Qt, QDateTime
 from PySide6.QtGui import QColor, QFont
 from datetime import datetime
 from ..utils.i18n import i18n
+from .a11y import apply_form_accessible_names
 
 
 class AuditViewer(QDialog):
@@ -21,6 +22,7 @@ class AuditViewer(QDialog):
         self.setWindowTitle(i18n.t('audit.title'))
         self.resize(1100, 720)
         self._build_ui()
+        apply_form_accessible_names(self)
 
     def _build_ui(self):
         layout = QVBoxLayout(self)

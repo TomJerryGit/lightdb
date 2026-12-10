@@ -103,3 +103,56 @@ def test_object_tree_delete_messages_are_english(app, monkeypatch):
     assert captured, 'no QMessageBox captured'
     residual = [f'{t}: {b}' for t, b in captured if CJK.search(t + b)]
     assert not residual, residual
+
+
+def test_snapshot_prune_messages_are_english(app, monkeypatch):
+    """真实点击“执行清理”路径：确认框与完成提示均不得含中文。"""
+    from PySide6.QtWidgets import QMessageBox
+
+    from lightdb_studio.ui.snapshot_dialog import SnapshotDialog
+
+    captured = []
+
+    def _question(parent, title, text, *args, **kwargs):
+        captured.append((str(title), str(text)))
+        return QMessageBox.Yes
+
+    def _information(parent, title, text, *args, **kwargs):
+        captured.append((str(title), str(text)))
+
+    monkeypatch.setattr(QMessageBox, 'question', _question)
+    monkeypatch.setattr(QMessageBox, 'information', _information)
+    dialog = SnapshotDialog(None)
+    try:
+        monkeypatch.setattr(dialog, 'prune_apply', lambda: {
+            'ok': True, 'message': 'cleaned 1 snapshot'})
+        dialog._on_prune_apply()
+    finally:
+        dialog.close()
+        app.processEvents()
+    assert captured, 'no QMessageBox captured'
+    residual = [f'{t}: {b}' for t, b in captured if CJK.search(t + b)]
+    assert not residual, residual
+
+
+def test_table_designer_validation_message_is_english(app, monkeypatch):
+    """真实点击“创建表”（空表单）路径：校验提示不得含中文。"""
+    from PySide6.QtWidgets import QMessageBox
+
+    from lightdb_studio.ui.table_designer import TableDesigner
+
+    captured = []
+
+    def _warning(parent, title, text, *args, **kwargs):
+        captured.append((str(title), str(text)))
+
+    monkeypatch.setattr(QMessageBox, 'warning', _warning)
+    dialog = TableDesigner(None)
+    try:
+        dialog._on_accept()
+    finally:
+        dialog.close()
+        app.processEvents()
+    assert captured, 'no QMessageBox captured'
+    residual = [f'{t}: {b}' for t, b in captured if CJK.search(t + b)]
+    assert not residual, residual

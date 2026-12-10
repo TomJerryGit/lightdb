@@ -20,6 +20,7 @@ from ..core.ai_sql_assistant import (
 from . import ai_examples
 from .theme import theme_color
 from ..utils.i18n import i18n
+from .a11y import apply_form_accessible_names
 
 
 class AISQLDialog(QDialog):
@@ -35,6 +36,7 @@ class AISQLDialog(QDialog):
         self.setWindowTitle(i18n.t('ai_sql.title'))
         self.resize(980, 760)
         self._build_ui()
+        apply_form_accessible_names(self)
         self._refresh_context()
 
     # ---------- UI ----------

@@ -25,6 +25,7 @@ from PySide6.QtGui import (
     QPainter, QColor, QPen, QBrush, QFont, QFontMetrics, QImage,
 )
 from ..utils.i18n import i18n
+from .a11y import apply_form_accessible_names
 from .theme import theme_color
 
 CHART_TYPES = ('bar', 'line', 'pie', 'scatter')
@@ -632,6 +633,7 @@ class ChartDialog(QDialog):
         self.setWindowTitle(i18n.t('chart.title'))
         self.resize(980, 700)
         self._build_ui()
+        apply_form_accessible_names(self)
         self.refresh()
 
     # ---------- UI ----------

@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
     QCheckBox, QTableWidget, QTableWidgetItem, QComboBox,
 )
 from ..utils.i18n import i18n
+from .a11y import apply_form_accessible_names
 
 DEFAULT_BATCH_SIZE = 500
 
@@ -529,6 +530,7 @@ class ImportCSVDialog(QDialog):
             table=table_name))
         self.resize(760, 560)
         self._build_ui()
+        apply_form_accessible_names(self)
 
     def _build_ui(self):
         layout = QVBoxLayout(self)

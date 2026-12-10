@@ -9,6 +9,7 @@ from PySide6.QtGui import QColor, QFont
 
 from ..core.health_score import HealthScorer
 from ..utils.i18n import i18n
+from .a11y import apply_form_accessible_names
 
 
 class HealthDashboard(QDialog):
@@ -19,6 +20,7 @@ class HealthDashboard(QDialog):
         self.setWindowTitle(i18n.t('health.title'))
         self.resize(940, 680)
         self._build_ui()
+        apply_form_accessible_names(self)
 
     def _build_ui(self):
         layout = QVBoxLayout(self)
