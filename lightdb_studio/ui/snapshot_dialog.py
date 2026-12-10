@@ -11,6 +11,9 @@ from datetime import datetime
 
 from ..core.snapshot import SnapshotManager
 from ..utils.i18n import i18n
+from .a11y import (
+    apply_form_accessible_names, schedule_first_focus, schedule_focus,
+)
 
 
 from .ui_fit import FitToScreenMixin
@@ -22,6 +25,13 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
         self.setWindowTitle(i18n.t('snapshot.title'))
         self.resize(1000, 720)
         self._build_ui()
+        apply_form_accessible_names(self)
+        self.keep_last_spin.setAccessibleName(i18n.t('snapshot.keep_last'))
+        self.max_age_spin.setAccessibleName(i18n.t('snapshot.max_age'))
+        self.interval_spin.setAccessibleName(i18n.t('snapshot.interval'))
+        self.prefix_edit.setAccessibleName(i18n.t('snapshot.prefix'))
+        schedule_first_focus(self)
+        schedule_focus(self.list_widget)
         self._refresh_list()
         self.load_strategy_settings()
 

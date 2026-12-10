@@ -35,6 +35,9 @@ from ..core import db_types
 from ..core.db_errors import server_start_command
 from ..db.connection import DBConnection
 from ..utils.i18n import i18n
+from .a11y import (
+    apply_form_accessible_names, schedule_first_focus,
+)
 from .error_prompts import show_connection_error
 
 
@@ -90,6 +93,8 @@ class ConnectionDialog(QDialog):
             self._kind = db_types.DEFAULT_KIND
 
         self._build_ui()
+        apply_form_accessible_names(self)
+        schedule_first_focus(self)
         self._fill_fields()
 
     # ---------- UI ----------

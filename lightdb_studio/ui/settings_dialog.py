@@ -16,6 +16,9 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence
 
 from ..utils.i18n import i18n
+from .a11y import (
+    apply_form_accessible_names, schedule_first_focus, schedule_focus,
+)
 
 from .ui_fit import FitToScreenMixin
 
@@ -27,6 +30,9 @@ class SettingsDialog(FitToScreenMixin, QDialog):
         self.setAccessibleName(i18n.t('a11y.settings'))
         self.resize(720, 600)
         self._build_ui()
+        apply_form_accessible_names(self)
+        schedule_first_focus(self)
+        schedule_focus(self.theme_combo)
         self._load_values()
 
     def _build_ui(self):

@@ -16,6 +16,9 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
 from ..utils.i18n import i18n
+from .a11y import (
+    apply_form_accessible_names, schedule_first_focus, schedule_focus,
+)
 
 
 OP_OPTIONS = ['=', '!=', '>', '>=', '<', '<=', 'LIKE', 'IN', 'IS NULL', 'IS NOT NULL']
@@ -34,6 +37,14 @@ class QueryBuilderDialog(QDialog):
             table=table_name))
         self.resize(900, 700)
         self._build_ui()
+        apply_form_accessible_names(self)
+        self.cols_list.setAccessibleName(i18n.t('qbuilder.select_cols'))
+        self.cond_table.setAccessibleName(i18n.t('qbuilder.where'))
+        self.order_col.setAccessibleName(i18n.t('qbuilder.order_by'))
+        self.order_dir.setAccessibleName(i18n.t('qbuilder.order_dir'))
+        self.limit_spin.setAccessibleName(i18n.t('qbuilder.limit'))
+        schedule_first_focus(self)
+        schedule_focus(self.cols_list)
         self._rebuild_sql()
 
     def _build_ui(self):

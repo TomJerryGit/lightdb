@@ -44,6 +44,9 @@ def is_integer_type(ctype):
 
 from .theme import theme_color
 from ..utils.i18n import i18n
+from .a11y import (
+    apply_form_accessible_names, schedule_first_focus,
+)
 
 class TableDesigner(QDialog):
     """新建/编辑表设计器（AUTO_INCREMENT 复选框仅合法时可用）。"""
@@ -66,6 +69,8 @@ class TableDesigner(QDialog):
             if self.is_edit else i18n.t('table_designer.title_new'))
         self.resize(1000, 780)
         self._build_ui()
+        apply_form_accessible_names(self)
+        schedule_first_focus(self)
         if self.is_edit:
             self.load_existing_table(self.edit_table)
         else:

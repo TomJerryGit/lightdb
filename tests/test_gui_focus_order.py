@@ -50,11 +50,41 @@ def test_dialog_focus_chain_has_no_duplicates(name, factory):
     try:
         dialog.show()
         app.processEvents()
+        app.processEvents()
         order = _focus_chain(dialog)
         assert len(order) > 3, f'{name}: focus chain too short'
         ids = [id(w) for w in order]
         assert len(ids) == len(set(ids)), f'{name}: duplicate focus widgets'
         assert dialog.focusWidget() is not None, f'{name}: no initial focus'
+        if name in ('connection', 'settings', 'snapshot', 'query_builder'):
+            from PySide6.QtWidgets import (
+                QComboBox, QLineEdit, QListWidget, QSpinBox, QTableWidget)
+            assert isinstance(dialog.focusWidget(), (
+                QLineEdit, QComboBox, QSpinBox, QListWidget,
+                QTableWidget)), (
+                name, type(dialog.focusWidget()).__name__)
+    finally:
+        dialog.close()
+        app.processEvents()
+
+
+@pytest.mark.parametrize('name,factory', _dialog_factories())
+def test_dialog_key_controls_have_accessible_names(name, factory):
+    app = _app()
+    dialog = factory()
+    try:
+        dialog.show()
+        app.processEvents()
+        expected = {
+            'connection': ('name_edit', 'host_edit'),
+            'settings': ('theme_combo', 'lang_combo'),
+            'snapshot': ('prefix_edit', 'keep_last_spin'),
+            'query_builder': ('cols_list', 'order_col', 'limit_spin'),
+        }.get(name, ())
+        for attr in expected:
+            widget = getattr(dialog, attr, None)
+            assert widget is not None, f'{name}: missing {attr}'
+            assert widget.accessibleName(), f'{name}: {attr} has no name'
     finally:
         dialog.close()
         app.processEvents()
