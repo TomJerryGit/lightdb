@@ -182,6 +182,24 @@ def test_object_tree_drag_mime_payload(monkeypatch):
         assert mime is not None
         assert mime.hasFormat(tree.DRAG_MIME)
         assert 'orders' in mime.text()
+
+        # 把同一 MIME 真正投放到 SQL 编辑器（走 dropEvent）
+        from PySide6.QtCore import QPointF
+        from PySide6.QtGui import QDropEvent
+
+        from lightdb_studio.ui.sql_editor import SQLEditor
+        editor = SQLEditor()
+        try:
+            editor.show()
+            app.processEvents()
+            event = QDropEvent(
+                QPointF(10, 10), Qt.CopyAction, mime,
+                Qt.LeftButton, Qt.NoModifier)
+            editor.dropEvent(event)
+            assert 'SELECT * FROM `orders` LIMIT 200;' in editor.toPlainText()
+        finally:
+            editor.close()
+            app.processEvents()
     finally:
         tree.close()
         app.processEvents()
