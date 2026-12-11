@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont
 from ..utils.i18n import i18n
+from .state_views import ErrorStateLabel
 
 from ..core.plugin_manager import PluginManager
 
@@ -43,6 +44,9 @@ class PluginPanel(QDialog):
         info.setAlignment(Qt.AlignLeft)
         info.setStyleSheet("color: #969696; padding: 4px;")
         layout.addWidget(info)
+        self.error_hint = ErrorStateLabel('')
+        self.error_hint.setVisible(False)
+        layout.addWidget(self.error_hint)
 
         self.table = QTableWidget()
         self.table.setColumnCount(5)
@@ -213,35 +217,47 @@ class PluginPanel(QDialog):
 
     # ---------- UI 包装（显式提示） ----------
 
+    def _show_error(self, text: str):
+        self.error_hint.setText(str(text or ''))
+        self.error_hint.setAccessibleName(
+            str(text or '') or i18n.t('msg.unknown_error'))
+        self.error_hint.setVisible(True)
+
+    def _clear_error(self):
+        self.error_hint.setVisible(False)
+
     def _on_enable(self):
         result = self.set_enabled_selected(True)
         if result.get('ok'):
+            self._clear_error()
             QMessageBox.information(self, i18n.t('plugin.msg.enabled_title'),
                                     i18n.t('plugin.msg.enabled_body').format(
                                         name=result.get('info').name))
         else:
-            QMessageBox.critical(self, i18n.t('plugin.msg.enable_failed'),
-                                 result.get('error') or i18n.t('msg.unknown_error'))
+            self._show_error(
+                result.get('error') or i18n.t('msg.unknown_error'))
 
     def _on_disable(self):
         result = self.set_enabled_selected(False)
         if result.get('ok'):
+            self._clear_error()
             QMessageBox.information(self, i18n.t('plugin.msg.disabled_title'),
                                     i18n.t('plugin.msg.disabled_body').format(
                                         name=result.get('info').name))
         else:
-            QMessageBox.critical(self, i18n.t('plugin.msg.disable_failed'),
-                                 result.get('error') or i18n.t('msg.unknown_error'))
+            self._show_error(
+                result.get('error') or i18n.t('msg.unknown_error'))
 
     def _on_reload(self):
         result = self.reload_selected()
         if result.get('ok'):
+            self._clear_error()
             QMessageBox.information(self, i18n.t('plugin.msg.reloaded_title'),
                                     i18n.t('plugin.msg.reloaded_body').format(
                                         name=result.get('info').name))
         else:
-            QMessageBox.critical(self, i18n.t('plugin.msg.reload_failed'),
-                                 result.get('error') or i18n.t('msg.unknown_error'))
+            self._show_error(
+                result.get('error') or i18n.t('msg.unknown_error'))
 
     def _on_refresh(self):
         plugins = self.refresh_plugins()
@@ -256,9 +272,8 @@ class PluginPanel(QDialog):
     def _open_dir(self):
         result = self.open_plugin_dir()
         if not result.get('ok'):
-            QMessageBox.warning(self, i18n.t('msg.title.info'),
-                                i18n.t('plugin.msg.open_dir_failed').format(
-                                    error=result.get('error')))
+            self._show_error(i18n.t('plugin.msg.open_dir_failed').format(
+                error=result.get('error')))
 
     def _install(self):
         paths, _ = QFileDialog.getOpenFileNames(
@@ -267,9 +282,9 @@ class PluginPanel(QDialog):
             return
         result = self.install_plugin_files(paths)
         if result.get('errors'):
-            QMessageBox.warning(
-                self, i18n.t('plugin.msg.partial_title'),
-                '\n'.join(result['errors'][:10]))
+            self._show_error('\n'.join(result['errors'][:10]))
+        else:
+            self._clear_error()
         if result.get('installed'):
             QMessageBox.information(
                 self, i18n.t('msg.title.success'),

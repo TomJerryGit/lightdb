@@ -701,8 +701,9 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
                 i18n.t('backup.action_failed').format(
                     code=result.get('returncode'), error=msg))
             self.chain_status.setStyleSheet('color: #f48771;')
-            QMessageBox.warning(self, i18n.t('backup.msg.chain_failed'), msg)
+            self._show_error(msg)
             return
+        self._clear_error()
         self.chain_status.setText(
             i18n.t('backup.action_success').format(
                 code=result.get('returncode'),
@@ -711,6 +712,15 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
         if result.get('action') == 'restore':
             self._show_verify(result)
         self.refresh_chains()
+
+    def _show_error(self, text: str):
+        self.error_hint.setText(str(text or ''))
+        self.error_hint.setAccessibleName(
+            str(text or '') or i18n.t('msg.unknown_error'))
+        self.error_hint.setVisible(True)
+
+    def _clear_error(self):
+        self.error_hint.setVisible(False)
 
     def _quick_init(self):
         """快捷初始化：只选一次 data 目录，链目录自动建在根目录下。"""
@@ -724,9 +734,9 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
         try:
             chain_dir = next_chain_dir(root)
         except Exception as exc:                      # noqa: BLE001
-            QMessageBox.critical(
-                self, i18n.t('msg.create_failed_title'), i18n.t('backup.msg.create_chain_dir_failed').format(
-                root=root, error=exc))
+            self._show_error(
+                i18n.t('backup.msg.create_chain_dir_failed').format(
+                    root=root, error=exc))
             return
         self.root_edit.setText(str(Path(root).expanduser()))
         save_backup_root(str(Path(root).expanduser()))

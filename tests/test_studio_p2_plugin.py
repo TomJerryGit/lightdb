@@ -441,6 +441,19 @@ def test_plugin_panel_install_can_load_bad_plugin_visible(tmp_path, msgbox):
     panel.close()
 
 
+def test_plugin_panel_error_is_inline(tmp_path, msgbox, monkeypatch):
+    panel, _mgr, _pdir = _make_panel(tmp_path)
+    try:
+        panel.set_enabled_selected = lambda _enabled: {
+            'ok': False, 'error': 'enable boom'}
+        panel._on_enable()
+        assert panel.error_hint.isVisible()
+        assert 'enable boom' in panel.error_hint.text()
+        assert panel.error_hint.accessibleName()
+    finally:
+        panel.close()
+
+
 # ==================== P2-8：主窗口启动时安装插件 action ====================
 
 def test_main_window_installs_plugin_actions_on_startup():

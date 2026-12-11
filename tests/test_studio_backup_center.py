@@ -234,7 +234,10 @@ def test_backup_center_dialog_confirm_and_verify(home, tmp_path,
         dlg._on_done({'ok': False, 'returncode': 2,
                       'error': '链不存在', 'report': {}})
         assert '失败' in dlg.chain_status.text()
-        assert warnings and '链不存在' in warnings[0]
+        assert not warnings, 'backup failure must be inline'
+        assert not dlg.error_hint.isHidden()
+        assert '链不存在' in dlg.error_hint.text()
+        assert dlg.error_hint.accessibleName()
     finally:
         dlg.close()
 

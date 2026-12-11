@@ -11,6 +11,7 @@ from datetime import datetime
 
 from ..core.snapshot import SnapshotManager
 from ..utils.i18n import i18n
+from .state_views import ErrorStateLabel
 from .a11y import (
     apply_form_accessible_names, schedule_first_focus, schedule_focus,
 )
@@ -37,6 +38,9 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
 
     def _build_ui(self):
         layout = QVBoxLayout(self)
+        self.error_hint = ErrorStateLabel('')
+        self.error_hint.setVisible(False)
+        layout.addWidget(self.error_hint)
 
         tabs = QTabWidget()
 
@@ -180,6 +184,15 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
         close_btn = QDialogButtonBox(QDialogButtonBox.Close)
         close_btn.rejected.connect(self.reject)
         layout.addWidget(close_btn)
+
+    def _show_error(self, text: str):
+        self.error_hint.setText(str(text or ''))
+        self.error_hint.setAccessibleName(
+            str(text or '') or i18n.t('msg.unknown_error'))
+        self.error_hint.setVisible(True)
+
+    def _clear_error(self):
+        self.error_hint.setVisible(False)
 
     def _refresh_list(self):
         snaps = self.mgr.list_all()
@@ -326,7 +339,7 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
         if report.get('ok'):
             QMessageBox.information(self, i18n.t('snapshot.clean_done_title'), msg)
         else:
-            QMessageBox.warning(self, i18n.t('snapshot.clean_partial_title'), msg)
+            self._show_error(msg)
 
     def run_due_now(self) -> dict:
         conn = self.conn_getter() if callable(self.conn_getter) else None
@@ -365,8 +378,8 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
     def _on_preview_restore(self):
         preview = self.preview_selected_restore()
         if not preview.get('ok'):
-            QMessageBox.warning(self, i18n.t('snapshot.preview_failed_title'),
-                                preview.get('error') or i18n.t('snapshot.unreadable'))
+            self._show_error(
+                preview.get('error') or i18n.t('snapshot.unreadable'))
             return
         QMessageBox.information(
             self, i18n.t('snapshot.restore_preview_title'),
@@ -401,14 +414,13 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
             progress.close()
         except Exception as e:
             progress.close()
-            QMessageBox.critical(self, i18n.t('msg.title.failure'), str(e))
+            self._show_error(str(e))
             return
 
         # create_snapshot 现在返回 SnapshotResult：失败时绝不弹「完成」，
         # 而是把失败清单（表名 / 语句 / 错误原文）完整展示出来。
         if not getattr(result, 'ok', True):
-            QMessageBox.critical(
-                self, i18n.t('snapshot.snapshot_failed_title'),
+            self._show_error(
                 i18n.t('snapshot.snapshot_failed_body').format(
                     error=result.error,
                     summary=result.summary()
@@ -442,8 +454,8 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
         # P2-5：先预览（语句/表/风险），再确认；真实恢复自带紧急快照与回滚
         preview = self.mgr.preview_restore(snap)
         if not preview.get('ok'):
-            QMessageBox.critical(
-                self, i18n.t('snapshot.restore_preview_failed_title'), preview.get('error') or i18n.t('snapshot.unreadable'))
+            self._show_error(
+                preview.get('error') or i18n.t('snapshot.unreadable'))
             return
 
         ret = QMessageBox.question(
@@ -467,7 +479,7 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
             progress.close()
         except Exception as e:
             progress.close()
-            QMessageBox.critical(self, i18n.t('msg.title.failure'), str(e))
+            self._show_error(str(e))
             return
 
         msg = (f"执行 {result.get('executed', 0)} 条 SQL\n"
@@ -484,7 +496,7 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
         if result.get('ok'):
             QMessageBox.information(self, i18n.t('msg.title.success'), msg)
         else:
-            QMessageBox.critical(self, i18n.t('snapshot.restore_not_all'), msg)
+            self._show_error(msg)
         self._refresh_list()
 
     def _delete(self):
@@ -499,8 +511,7 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
             if not removed:
                 # remove 返回 False 可能是"没有该条目"，也可能是文件/索引写回失败；
                 # 具体原因在 mgr.index_warnings 里（界面尽量不静默）。
-                QMessageBox.warning(
-                    self, i18n.t('snapshot.delete_partial_title'),
+                self._show_error(
                     i18n.t('snapshot.delete_partial_body').format(
                         errors='\n'.join(
                             self.mgr.index_warnings[-3:])))
@@ -510,7 +521,7 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
         src_name = self.src_edit.text().strip()
         dst_name = self.dst_edit.text().strip()
         if not src_name or not dst_name:
-            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('snapshot.clone_required'))
+            self._show_error(i18n.t('snapshot.clone_required'))
             return
 
         # 用主窗口的连接表
@@ -520,7 +531,7 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
         src = parent.object_tree.connections.get(src_name)
         dst = parent.object_tree.connections.get(dst_name)
         if src is None or dst is None:
-            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('snapshot.connection_missing'))
+            self._show_error(i18n.t('snapshot.connection_missing'))
             return
 
         ret = QMessageBox.question(
@@ -550,7 +561,7 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
             progress.close()
         except Exception as e:
             progress.close()
-            QMessageBox.critical(self, i18n.t('msg.title.failure'), str(e))
+            self._show_error(str(e))
             return
 
         msg = i18n.t('snapshot.clone_summary').format(
@@ -561,4 +572,4 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
         if result.get('ok'):
             QMessageBox.information(self, i18n.t('msg.title.success'), msg)
         else:
-            QMessageBox.critical(self, i18n.t('snapshot.clone_not_all'), msg)
+            self._show_error(msg)

@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
     QCheckBox, QTableWidget, QTableWidgetItem, QComboBox,
 )
 from ..utils.i18n import i18n
+from .state_views import ErrorStateLabel
 from .a11y import apply_form_accessible_names
 
 DEFAULT_BATCH_SIZE = 500
@@ -534,6 +535,9 @@ class ImportCSVDialog(QDialog):
 
     def _build_ui(self):
         layout = QVBoxLayout(self)
+        self.error_hint = ErrorStateLabel('')
+        self.error_hint.setVisible(False)
+        layout.addWidget(self.error_hint)
 
         # 文件行
         file_row = QHBoxLayout()
@@ -598,6 +602,15 @@ class ImportCSVDialog(QDialog):
         self.load_file(path)
         self._reload_preview()
 
+    def _show_error(self, text: str):
+        self.error_hint.setText(str(text or ''))
+        self.error_hint.setAccessibleName(
+            str(text or '') or i18n.t('msg.unknown_error'))
+        self.error_hint.setVisible(True)
+
+    def _clear_error(self):
+        self.error_hint.setVisible(False)
+
     def load_file(self, path):
         """载入 CSV/XLSX/JSON；格式错误/空数据显式返回 False 并记录错误。"""
         try:
@@ -605,9 +618,10 @@ class ImportCSVDialog(QDialog):
         except Exception as exc:                      # noqa: BLE001
             self.last_error = str(exc)
             self.headers, self.rows = [], []
-            QMessageBox.critical(self, i18n.t('impexp.read_failed'), str(exc))
+            self._show_error(str(exc))
             return False
         self.last_error = ''
+        self._clear_error()
         self.file_kind = data['kind']
         self.csv_path = path
         self.headers = data['headers']
@@ -640,7 +654,7 @@ class ImportCSVDialog(QDialog):
                 self.headers = [f"col{i+1}" for i in range(len(all_rows[0]))]
                 self.rows = all_rows
         except Exception as e:
-            QMessageBox.critical(self, i18n.t('impexp.read_failed'), str(e))
+            self._show_error(str(e))
 
     def _reload_preview(self):
         if not self.rows:
@@ -673,7 +687,7 @@ class ImportCSVDialog(QDialog):
 
     def _do_import(self):
         if not self.rows:
-            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('impexp.no_data'))
+            self._show_error(i18n.t('impexp.no_data'))
             return
         if self._worker is not None:
             return
@@ -748,7 +762,7 @@ class ImportCSVDialog(QDialog):
     def _on_import_failed(self, error):
         self._close_progress()
         self._worker = None
-        QMessageBox.critical(self, i18n.t('impexp.import_failed'), str(error))
+        self._show_error(str(error))
 
     def _close_progress(self):
         if self._progress is not None:
@@ -798,6 +812,9 @@ class ExportCSVDialog(QDialog):
         self.resize(560, 340)
 
         layout = QVBoxLayout(self)
+        self.error_hint = ErrorStateLabel('')
+        self.error_hint.setVisible(False)
+        layout.addWidget(self.error_hint)
         layout.addWidget(QLabel(i18n.t('impexp.total').format(
             rows=len(rows), cols=len(columns))))
 
@@ -870,7 +887,7 @@ class ExportCSVDialog(QDialog):
     def _do_export(self):
         path = self.path_edit.text().strip()
         if not path:
-            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('impexp.need_save_path'))
+            self._show_error(i18n.t('impexp.need_save_path'))
             return
         if self._worker is not None:
             return
@@ -901,6 +918,15 @@ class ExportCSVDialog(QDialog):
         self._progress.canceled.connect(worker.cancel)
         self._pool.start(worker)
 
+    def _show_error(self, text: str):
+        self.error_hint.setText(str(text or ''))
+        self.error_hint.setAccessibleName(
+            str(text or '') or i18n.t('msg.unknown_error'))
+        self.error_hint.setVisible(True)
+
+    def _clear_error(self):
+        self.error_hint.setVisible(False)
+
     def _on_export_progress(self, done, total):
         if self._progress is not None:
             self._progress.setMaximum(int(total) or 1)
@@ -925,8 +951,7 @@ class ExportCSVDialog(QDialog):
     def _on_export_failed(self, error):
         self._close_progress()
         self._worker = None
-        QMessageBox.critical(
-            self, i18n.t('msg.title.failure'),
+        self._show_error(
             i18n.t('impexp.export_failed_body').format(error=error))
 
     def _close_progress(self):
