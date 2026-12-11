@@ -710,7 +710,7 @@ class ImportCSVDialog(QDialog):
                 return
             _, err = self.conn.execute(f"TRUNCATE TABLE `{self.table_name}`")
             if err:
-                QMessageBox.critical(self, i18n.t('msg.title.error'), err)
+                self._show_error(str(err))
                 return
 
         sql = self.build_import_sql()

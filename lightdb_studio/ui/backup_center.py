@@ -574,8 +574,7 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
         try:
             Path(root).expanduser().mkdir(parents=True, exist_ok=True)
         except Exception as exc:                      # noqa: BLE001
-            QMessageBox.critical(
-                self, i18n.t('msg.create_failed_title'), i18n.t('backup.msg.create_root_failed').format(
+            self._show_error(i18n.t('backup.msg.create_root_failed').format(
                 root=root, error=exc))
             return
         self.root_edit.setText(root)
@@ -762,7 +761,7 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
             if not chain_dir:
                 return
         if not data_dir:
-            QMessageBox.warning(self, i18n.t('backup.msg.param_missing_title'), i18n.t('backup.msg.param_missing_data_dir'))
+            self._show_error(i18n.t('backup.msg.param_missing_data_dir'))
             return
         self._start_worker(action, data_dir=data_dir,
                            chain_dir=chain_dir)
@@ -780,8 +779,7 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
             protect.append(current)
         result = prune_old_chains(root, keep, protect=protect)
         if result.get('errors'):
-            QMessageBox.warning(
-                self, i18n.t('backup.keep_chains_title'),
+            self._show_error(
                 i18n.t('backup.cleanup_failed') + '\n'
                 + '\n'.join(result['errors']))
         else:
@@ -794,7 +792,7 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
     def _run_prune(self):
         chain_dir = self.chain_combo.currentData()
         if not chain_dir:
-            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('backup.msg.select_chain'))
+            self._show_error(i18n.t('backup.msg.select_chain'))
             return
         self._start_worker('prune', chain_dir=chain_dir,
                            keep=self.keep_spin.value())
@@ -802,7 +800,7 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
     def preview_restore(self):
         chain_dir = self.chain_combo.currentData()
         if not chain_dir:
-            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('backup.msg.select_chain'))
+            self._show_error(i18n.t('backup.msg.select_chain'))
             return None
         to = self.segment_combo.currentData()
         res = preview_restore(chain_dir, to)
@@ -833,7 +831,7 @@ class BackupCenterDialog(FitToScreenMixin, QDialog):
         chain_dir = self.chain_combo.currentData()
         target = self.target_edit.text().strip()
         if not chain_dir or not target:
-            QMessageBox.warning(self, i18n.t('backup.msg.restore_param_missing_title'), i18n.t('backup.msg.restore_param_missing_body'))
+            self._show_error(i18n.t('backup.msg.restore_param_missing_body'))
             return
         preview = self.preview_restore()
         if not preview or not preview.get('ok'):

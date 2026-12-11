@@ -71,3 +71,36 @@ def test_export_failure_is_inline(monkeypatch):
         assert dlg.error_hint.accessibleName()
     finally:
         dlg.close()
+
+
+def test_backup_validation_is_inline(monkeypatch):
+    from lightdb_studio.ui.backup_center import BackupCenterDialog
+
+    app = _app()
+    _forbid_box(monkeypatch, 'warning')
+    dlg = BackupCenterDialog()
+    try:
+        dlg.chain_combo.clear()
+        dlg.show()
+        app.processEvents()
+        dlg.preview_restore()
+        assert not dlg.error_hint.isHidden()
+        assert dlg.error_hint.accessibleName()
+    finally:
+        dlg.close()
+
+
+def test_snapshot_validation_is_inline(monkeypatch):
+    from lightdb_studio.ui.snapshot_dialog import SnapshotDialog
+
+    app = _app()
+    _forbid_box(monkeypatch, 'warning')
+    dlg = SnapshotDialog(None)
+    try:
+        dlg.show()
+        app.processEvents()
+        dlg.preview_selected_restore()
+        assert not dlg.error_hint.isHidden()
+        assert dlg.error_hint.accessibleName()
+    finally:
+        dlg.close()

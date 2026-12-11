@@ -344,7 +344,7 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
     def run_due_now(self) -> dict:
         conn = self.conn_getter() if callable(self.conn_getter) else None
         if conn is None:
-            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.select_connection'))
+            self._show_error(i18n.t('msg.select_connection'))
             return {'ok': False, 'created': False, 'error': '无可用连接'}
         report = self.mgr.run_due(conn)
         self._refresh_list()
@@ -363,13 +363,13 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
             QMessageBox.information(
                 self, i18n.t('snapshot.not_due_title'), report.get('reason') or i18n.t('snapshot.not_due_reason'))
         else:
-            QMessageBox.critical(
-                self, i18n.t('snapshot.scheduled_failed_title'), report.get('error') or report.get('reason') or '')
+            self._show_error(
+                report.get('error') or report.get('reason') or '')
 
     def preview_selected_restore(self) -> dict:
         snap = self._get_selected_snapshot()
         if not snap:
-            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('snapshot.select_snapshot'))
+            self._show_error(i18n.t('snapshot.select_snapshot'))
             return {'ok': False, 'error': '未选择快照'}
         preview = self.mgr.preview_restore(snap)
         self.strategy_status.setText(preview.get('summary') or preview.get('error'))
@@ -388,7 +388,7 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
     def _create(self):
         conn = self.conn_getter()
         if conn is None:
-            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.select_connection'))
+            self._show_error(i18n.t('msg.select_connection'))
             return
 
         # 询问名称
@@ -448,7 +448,7 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
 
         conn = self.conn_getter()
         if conn is None:
-            QMessageBox.warning(self, i18n.t('msg.title.info'), i18n.t('msg.select_connection'))
+            self._show_error(i18n.t('msg.select_connection'))
             return
 
         # P2-5：先预览（语句/表/风险），再确认；真实恢复自带紧急快照与回滚
