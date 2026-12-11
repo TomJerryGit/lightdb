@@ -15,7 +15,7 @@
 
 - 当前组合：Python 3.11.9、PySide6 6.6.0、shiboken6 6.6.0、NumPy 2.4.6；
 - `QApplication` 与 GUI 窗口可启动，窗口标题 `LightDB Studio v4.0.1`；
-- 全量测试在该组合下通过：`2257 passed`；
+- 全量测试在该组合下通过：`2259 passed`；
 - NumPy 1.26.4 的独立环境本轮未完成安装/验证，因此不能声称
   “1.26 下已全量通过”。
 
