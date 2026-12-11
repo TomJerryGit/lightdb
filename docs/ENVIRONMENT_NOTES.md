@@ -44,4 +44,6 @@ python -m lightdb_studio.app
 ## 边界
 
 - 容量长跑需要独立大磁盘；当前环境未执行 10M 行 / 20GB。
+- 2026-12-11：100k × 2KB 完成，1M 尝试在约 198.5k 行中止；
+  结果与边界见 [CAPACITY_CALIBRATION_2026-12-11](CAPACITY_CALIBRATION_2026-12-11.md)。
 - 代码签名需要证书；当前安装包未签名。

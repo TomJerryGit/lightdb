@@ -46,3 +46,7 @@ python scripts/capacity_benchmark.py --profile limits --dry-run
 本次会话**未执行** limits 档：需要专门的大磁盘与长时窗口，且 50k 行的
 range scan 已达 4.5–5.7 s，不能据此宣称 10M 行仍满足 LIMITS。
 执行前必须确认剩余磁盘 ≥ 30 GB，并在独立数据目录运行。
+
+2026-12-11 更新：100k × 2KB 完成，1M 尝试在约 198.5k 行中止；
+结果、实际磁盘增长与 20GB 边界见
+[CAPACITY_CALIBRATION_2026-12-11](CAPACITY_CALIBRATION_2026-12-11.md)。
