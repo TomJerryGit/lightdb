@@ -594,7 +594,10 @@ def test_import_dialog_loads_xlsx_json(home, tmp_path, monkeypatch):
     bad = tmp_path / 'bad.xlsx'
     bad.write_text('not xlsx', encoding='utf-8')
     assert dlg.load_file(str(bad)) is False
-    assert 'XLSX 读取失败' in dlg.last_error and seen
+    assert 'XLSX 读取失败' in dlg.last_error
+    assert not seen, 'read failure must be inline'
+    assert not dlg.error_hint.isHidden()
+    assert dlg.error_hint.accessibleName()
 
 
 # ==================== 6. 主窗口接线（菜单 / 信号） ====================
