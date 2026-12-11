@@ -1,4 +1,4 @@
-"""容量/并发基准：支持 20 GB、1000 万行、10 写入者的计划与缩放实测。
+﻿"""容量/并发基准：支持 20 GB、1000 万行、10 写入者的计划与缩放实测。
 
 安全默认：smoke 档只写 1 万行左右，几分钟内完成。
 真正接近文档上限需要大量磁盘与时间，先 dry-run 看计划：
@@ -85,6 +85,14 @@ def _disk_bytes(path: Path) -> int:
     return total
 
 
+def _rss_mb():
+    try:
+        import psutil
+        return psutil.Process().memory_info().rss / (1024 * 1024)
+    except Exception:
+        return 0.0
+
+
 def _result_ok(result) -> bool:
     return isinstance(result, dict) and result.get('type') != 'error'
 
@@ -101,7 +109,8 @@ def run_capacity(plan: dict, data_dir: Path) -> dict:
     payload = _payload(plan['payload_bytes'])
     rows = plan['rows']
     batch = plan['batch_size']
-    result = {'plan': plan, 'errors': [], 'rows_inserted': 0}
+    result = {'plan': plan, 'errors': [], 'rows_inserted': 0,
+              'rss_peak_mb': 0.0}
     started = time.perf_counter()
     try:
         created = ex.execute_sql(
@@ -121,6 +130,10 @@ def run_capacity(plan: dict, data_dir: Path) -> dict:
                 result['errors'].append(f'insert batch {start}: {r}')
                 break
             result['rows_inserted'] = end
+            result['rss_peak_mb'] = max(result['rss_peak_mb'], _rss_mb())
+            if (start // batch) % 50 == 0:
+                print(f'[capacity] loaded {end:,}/{rows:,} '
+                      f'rss={result["rss_peak_mb"]:.0f}MB', flush=True)
         load_s = time.perf_counter() - t0
         result['load_seconds'] = load_s
         result['load_rows_s'] = rows / load_s if load_s else 0.0
@@ -257,6 +270,7 @@ def render_markdown(result: dict) -> str:
         f"{result.get('range_p99_ms', 0):.3f} ms",
         f"- concurrent writes: {result.get('write_qps', 0):,.1f} rows/s, "
         f"errors={result.get('write_errors', 0)}",
+        f"- rss peak: {result.get('rss_peak_mb', 0):.0f} MB",
         '', '## Gate', '',
     ]
     for c in gate['checks']:
