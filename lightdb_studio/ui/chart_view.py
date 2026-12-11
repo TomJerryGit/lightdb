@@ -25,6 +25,7 @@ from PySide6.QtGui import (
     QPainter, QColor, QPen, QBrush, QFont, QFontMetrics, QImage,
 )
 from ..utils.i18n import i18n
+from .toast import show_toast
 from .a11y import apply_form_accessible_names
 from .theme import theme_color
 
@@ -864,7 +865,7 @@ class ChartDialog(QDialog):
                 QMessageBox.critical(self, i18n.t('msg.export_failed_title'), str(exc))
             raise
         if not quiet:
-            QMessageBox.information(self, i18n.t('msg.title.success'), i18n.t('msg.saved_png').format(path=out))
+            show_toast(self, i18n.t('msg.saved_png').format(path=out))
         return out
 
     def export_svg(self, path=None, quiet=False) -> str:
@@ -880,7 +881,7 @@ class ChartDialog(QDialog):
                 QMessageBox.critical(self, i18n.t('msg.export_failed_title'), str(exc))
             raise
         if not quiet:
-            QMessageBox.information(self, i18n.t('msg.title.success'), i18n.t('msg.saved_svg').format(path=out))
+            show_toast(self, i18n.t('msg.saved_svg').format(path=out))
         return out
 
     def _on_export_png(self):
@@ -919,11 +920,10 @@ class ChartDialog(QDialog):
     def _on_save_config(self):
         path = self.save_config()
         if path:
-            QMessageBox.information(self, i18n.t('msg.title.success'), i18n.t('msg.config_saved').format(path=path))
+            show_toast(self, i18n.t('msg.config_saved').format(path=path))
 
     def _on_load_config(self):
         cfg = self.load_config()
         if cfg:
-            QMessageBox.information(
-                self, i18n.t('msg.title.success'),
-                i18n.t('msg.config_loaded').format(x=cfg.get('x'), y=cfg.get('y')))
+            show_toast(self, i18n.t('msg.config_loaded').format(
+                x=cfg.get('x'), y=cfg.get('y')))

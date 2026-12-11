@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont
 from ..utils.i18n import i18n
+from .toast import show_toast
 from .state_views import ErrorStateLabel
 
 from ..core.plugin_manager import PluginManager
@@ -230,9 +231,8 @@ class PluginPanel(QDialog):
         result = self.set_enabled_selected(True)
         if result.get('ok'):
             self._clear_error()
-            QMessageBox.information(self, i18n.t('plugin.msg.enabled_title'),
-                                    i18n.t('plugin.msg.enabled_body').format(
-                                        name=result.get('info').name))
+            show_toast(self, i18n.t('plugin.msg.enabled_body').format(
+                name=result.get('info').name))
         else:
             self._show_error(
                 result.get('error') or i18n.t('msg.unknown_error'))
@@ -241,9 +241,8 @@ class PluginPanel(QDialog):
         result = self.set_enabled_selected(False)
         if result.get('ok'):
             self._clear_error()
-            QMessageBox.information(self, i18n.t('plugin.msg.disabled_title'),
-                                    i18n.t('plugin.msg.disabled_body').format(
-                                        name=result.get('info').name))
+            show_toast(self, i18n.t('plugin.msg.disabled_body').format(
+                name=result.get('info').name))
         else:
             self._show_error(
                 result.get('error') or i18n.t('msg.unknown_error'))
@@ -252,9 +251,8 @@ class PluginPanel(QDialog):
         result = self.reload_selected()
         if result.get('ok'):
             self._clear_error()
-            QMessageBox.information(self, i18n.t('plugin.msg.reloaded_title'),
-                                    i18n.t('plugin.msg.reloaded_body').format(
-                                        name=result.get('info').name))
+            show_toast(self, i18n.t('plugin.msg.reloaded_body').format(
+                name=result.get('info').name))
         else:
             self._show_error(
                 result.get('error') or i18n.t('msg.unknown_error'))
@@ -265,9 +263,8 @@ class PluginPanel(QDialog):
         key = info.key if info is not None else ''
         if key:
             self._select_key(key)
-        QMessageBox.information(self, i18n.t('plugin.msg.refreshed_title'),
-                                i18n.t('plugin.msg.refreshed_body').format(
-                                    n=len(plugins)))
+        show_toast(self, i18n.t('plugin.msg.refreshed_body').format(
+            n=len(plugins)))
 
     def _open_dir(self):
         result = self.open_plugin_dir()
@@ -286,8 +283,6 @@ class PluginPanel(QDialog):
         else:
             self._clear_error()
         if result.get('installed'):
-            QMessageBox.information(
-                self, i18n.t('msg.title.success'),
-                i18n.t('plugin.msg.install_summary').format(
-                    n=result['installed'],
-                    loaded=', '.join(result.get('loaded') or [])))
+            show_toast(self, i18n.t('plugin.msg.install_summary').format(
+                n=result['installed'],
+                loaded=', '.join(result.get('loaded') or [])))
