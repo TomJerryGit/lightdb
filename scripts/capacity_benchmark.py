@@ -42,7 +42,8 @@ def percentile(values, p: float) -> float:
 
 
 def build_plan(profile='smoke', rows=None, payload_bytes=None, writers=None,
-               seconds=None, batch_size=None) -> dict:
+               seconds=None, batch_size=None,
+               index_v=False) -> dict:
     base = dict(PROFILES[profile])
     if rows is not None:
         base['rows'] = int(rows)
@@ -63,6 +64,7 @@ def build_plan(profile='smoke', rows=None, payload_bytes=None, writers=None,
     base['estimated_disk_bytes'] = ordered
     base['estimated_disk_gb'] = ordered / 1e9
     base['target_gb'] = 20.0
+    base['index_v'] = bool(index_v)
     return base
 
 
@@ -143,6 +145,25 @@ def run_capacity(plan: dict, data_dir: Path) -> dict:
         result['disk_bytes'] = _disk_bytes(data_dir)
         result['disk_gb'] = result['disk_bytes'] / 1e9
 
+        # 可选：为 v 建二级索引，单独计时；后续范围扫描走索引
+        result['index_v'] = bool(plan.get('index_v'))
+        result['index_build_seconds'] = 0.0
+        result['index_ok'] = False
+        if result['index_v']:
+            it0 = time.perf_counter()
+            idx = ex.execute_sql(
+                'CREATE INDEX idx_cap_v ON cap (v)', {})
+            result['index_build_seconds'] = time.perf_counter() - it0
+            result['index_ok'] = _result_ok(idx)
+            if not result['index_ok']:
+                result['errors'].append(f'create index v: {idx}')
+            # 本引擎二级索引首次查询才真正建映射；单独计时，避免把
+            # 0.03s 的 CREATE INDEX 误当成索引构建成本。
+            wt0 = time.perf_counter()
+            ex.execute_sql('SELECT COUNT(*) FROM cap WHERE v = -1', {})
+            result['index_warm_seconds'] = time.perf_counter() - wt0
+            result['disk_after_index_gb'] = _disk_bytes(data_dir) / 1e9
+
         # 点查 / 范围扫描 P50/P99
         rng = random.Random(20261208)
         ids = [rng.randint(0, max(0, result['rows_inserted'] - 1))
@@ -169,6 +190,20 @@ def run_capacity(plan: dict, data_dir: Path) -> dict:
                 break
         result['range_p50_ms'] = percentile(rlat, 0.50)
         result['range_p99_ms'] = percentile(rlat, 0.99)
+
+        # 窄范围（约 1% 行）：索引应显著优于全表扫描。
+        slat = []
+        for _ in range(5):
+            q0 = time.perf_counter()
+            r = ex.execute_sql(
+                'SELECT COUNT(*) FROM cap WHERE v BETWEEN 400 AND 410', {})
+            slat.append((time.perf_counter() - q0) * 1000)
+            if not _result_ok(r):
+                result['errors'].append(f'selective range: {r}')
+                break
+        result['range_selective_n'] = len(slat)
+        result['range_selective_p50_ms'] = percentile(slat, 0.50)
+        result['range_selective_p99_ms'] = percentile(slat, 0.99)
 
         # 并发写入窗口
         writers = plan['writers']
@@ -271,6 +306,14 @@ def render_markdown(result: dict) -> str:
         f"- concurrent writes: {result.get('write_qps', 0):,.1f} rows/s, "
         f"errors={result.get('write_errors', 0)}",
         f"- rss peak: {result.get('rss_peak_mb', 0):.0f} MB",
+        f"- index v: {result.get('index_v', False)}" +
+        (f" (create {result.get('index_build_seconds', 0):.2f}s, "
+         f"first-query warm {result.get('index_warm_seconds', 0):.2f}s)"
+         if result.get('index_v') else ""),
+        f"- selective range P50/P99: "
+        f"{result.get('range_selective_p50_ms', 0):.3f} / "
+        f"{result.get('range_selective_p99_ms', 0):.3f} ms "
+        f"(n={result.get('range_selective_n', 0)})",
         '', '## Gate', '',
     ]
     for c in gate['checks']:
@@ -293,6 +336,8 @@ def main(argv=None) -> int:
     ap.add_argument('--writers', type=int)
     ap.add_argument('--seconds', type=float)
     ap.add_argument('--batch-size', type=int)
+    ap.add_argument('--index-v', action='store_true',
+                    help='为 cap.v 建二级索引后测范围扫描')
     ap.add_argument('--out', default='_analysis_tmp/capacity_report.json')
     ap.add_argument('--md', default='')
     ap.add_argument('--data-dir', default='')
@@ -301,7 +346,8 @@ def main(argv=None) -> int:
                     help='确认执行 limits 档（默认只允许 dry-run）')
     args = ap.parse_args(argv)
     plan = build_plan(args.profile, args.rows, args.payload_bytes,
-                      args.writers, args.seconds, args.batch_size)
+                      args.writers, args.seconds, args.batch_size,
+                      index_v=args.index_v)
     plan['profile'] = args.profile
     print(json.dumps(plan, ensure_ascii=False, indent=2))
     if args.dry_run:

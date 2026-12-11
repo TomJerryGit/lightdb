@@ -39,3 +39,18 @@ def test_small_capacity_run(tmp_path):
     md = render_markdown(result)
     assert '容量/并发验证报告' in md
     assert 'rows: **200**' in md
+
+
+def test_index_v_plan_and_selective_metrics(tmp_path):
+    plan = build_plan('smoke', rows=500, payload_bytes=128, writers=2,
+                      seconds=0.1, batch_size=100, index_v=True)
+    result = run_capacity(plan, tmp_path / 'data_idx')
+    assert result['rows_inserted'] == 500
+    assert result['index_v'] is True
+    assert result['index_ok'] is True
+    assert result['index_warm_seconds'] >= 0
+    assert result['range_selective_n'] == 5
+    assert result['range_selective_p99_ms'] >= 0
+    md = render_markdown(result)
+    assert 'index v: True' in md
+    assert 'selective range' in md
