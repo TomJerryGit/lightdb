@@ -1,10 +1,10 @@
-; ============================================================================
+﻿; ============================================================================
 ; LightDB Studio — Inno Setup 安装包脚本（P6 发布工程）
 ;
 ; 本机未安装 Inno Setup，因此**此脚本未在本机用 ISCC 实际编译过**；
 ; 它由 scripts/build_installer.py 在检测到 ISCC.exe 后以 /D 宏方式调用：
 ;
-;   ISCC.exe /DAppVersion=4.0.1 ^
+;   ISCC.exe /DAppVersion=4.0.2 ^
 ;            /DSourceDir="<repo>\dist\studio\LightDB-Studio" ^
 ;            /DOutputDir="<repo>\dist\installer" ^
 ;            /DOutputBaseFilename="LightDB-Studio-Setup-4.0.0" ^
@@ -29,7 +29,7 @@
 #ifndef AppVersion
   ; 仅默认值：构建脚本会以 /DAppVersion=<lightdb.__version__> 覆盖。
   ; scripts/check_docs.py 会校验这里与 lightdb/__init__.py 一致。
-  #define AppVersion "4.0.1"
+  #define AppVersion "4.0.2"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\dist\studio\LightDB-Studio"

@@ -1,5 +1,28 @@
 # Changelog
 
+## v4.0.2（2026-12-14）— i18n/UX 收尾、索引-only COUNT、容量标定
+
+### Added
+
+- 索引-only `COUNT(*)`：简单覆盖 WHERE + 无写事务时直接统计索引候选，
+  200k×2KB 宽范围 P99 5.54ms。
+- 动态英文回归：右键菜单/表头菜单、真实删除/清理/表设计校验。
+- 表单 accessibleName、首焦点与 Tab 链测试。
+- 容量 100k/150k/200k/1M 标定与 1M 点查失败记录。
+
+### Fixed
+
+- 自动提交只读快照不再注册 `active_txns`，避免只增不减。
+- 容量基准显式使用仓库根 `lightdb`，避免加载旧副本。
+- 备份/插件/快照/导入导出操作失败改为内嵌错误态。
+- 同秒备份目录冲突、CSV BOM 表头、TLS 测试固定端口等。
+
+### Verified
+
+- 2268 passed, 50 skipped, 1 xfailed。
+- 1M×2KB：366.6 rows/s、6.465GB、RSS 1273MB；点查 P99 145ms **FAIL**。
+- 打包版 `--smoke` PASS；安装包已构建但静默安装冒烟 FAIL，未签名。
+
 ## Unreleased（2026-12-01 审计整改）
 
 ### Security

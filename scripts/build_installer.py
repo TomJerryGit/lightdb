@@ -375,8 +375,8 @@ def build_installer(version: str = '', source=None, out=None, tool: str = 'auto'
         return report
     report['version'] = version
 
-    source = Path(source or DEFAULT_SOURCE)
-    out = Path(out or DEFAULT_OUT)
+    source = Path(source or DEFAULT_SOURCE).resolve()
+    out = Path(out or DEFAULT_OUT).resolve()
     report['source'] = str(source)
     report['out_dir'] = str(out)
 
