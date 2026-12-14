@@ -47,6 +47,6 @@ python scripts/capacity_benchmark.py --profile limits --dry-run
 range scan 已达 4.5–5.7 s，不能据此宣称 10M 行仍满足 LIMITS。
 执行前必须确认剩余磁盘 ≥ 30 GB，并在独立数据目录运行。
 
-2026-12-11 更新：100k/150k/200k × 2KB 完成（200k RSS 336MB、range P99 94.5s），
-1M 尝试在约 198.5k 行中止；结果、实际磁盘增长与 20GB 边界见
-[CAPACITY_CALIBRATION_2026-12-11](CAPACITY_CALIBRATION_2026-12-11.md)。
+2026-12-14 更新：1M×2KB 已完成写入（6.465GB、366.6 rows/s、RSS 1273MB），
+但点查 P99 145ms 未达 10ms Gate，1M 不算通过；200k 索引-only COUNT P99
+5.54ms。详见 [CAPACITY_CALIBRATION_2026-12-11](CAPACITY_CALIBRATION_2026-12-11.md)。

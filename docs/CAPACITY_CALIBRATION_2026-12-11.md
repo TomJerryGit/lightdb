@@ -13,12 +13,34 @@
 
 三次 Gate（行数、点查 P99、写入错误）均 PASS；但 **limits 档仍未通过**。
 
-## 1M 尝试：未完成
+## 1M / 2KB / 10 writers（有 v 索引）：完成，但点查 Gate 失败
 
-- 进程在约 **198,500 行**后消失，未生成 `1m.json`；
-- 已写入约 1.34 GB；
-- 200k 已稳定完成且 RSS 峰值仅 336 MB，因此**不能把 1M 中止简单归因于内存耗尽**；
-- 原因尚未确认，不把 1M 算作通过。
+| 指标 | 结果 |
+|---|---:|
+| rows | 1,000,000 |
+| load | **366.6 rows/s** |
+| 点查 P50/P99 | **45.58 / 145.44 ms** |
+| 宽范围 COUNT P50/P99 | 21.56 / **22.82 ms** |
+| 窄范围 COUNT P50/P99 | 1.19 / **1.90 ms** |
+| 并发写 | 267.2 rows/s，errors=0 |
+| 实际磁盘 | **6.465 GB** |
+| 总耗时 | **3272 s（54.5 min）** |
+| RSS 峰值 | **1273 MB** |
+| 索引首次映射 | 517 s |
+
+Gate：
+
+```text
+PASS rows_inserted
+PASS no_errors
+FAIL point_p99_ms<=10（145.44 ms）
+PASS write_errors==0
+```
+
+**1M 不算通过**：写入、并发写、索引-only 范围 COUNT 通过，但点查 P99
+从 200k 的 1.1ms 恶化到 **145ms**。持久化后冷点查在 slowlog 中甚至记录到
+5.4s，说明 1M / 6.5GB 数据集下的主键随机读是新的瓶颈（缓存/磁盘 I/O 或
+页访问路径），尚未定位。
 
 ## 4KB payload 探针：超出支持范围
 
@@ -36,6 +58,8 @@
 - 点查 P99 0.97–1.22 ms；
 - 并发写 250–364 rows/s，errors=0；
 - RSS 峰值 260–336 MB。
+
+但 1M 时点查 P99 恶化到 145ms，**点查稳定性不能从 200k 外推**。
 
 ### 2. 范围扫描明显恶化
 
@@ -57,8 +81,8 @@
 
 - 100k 计划 0.21 GB，实际 0.663 GB（3.1×）；
 - 200k 计划 0.43 GB，实际 1.316 GB（3.1×）；
-- 10M × 2KB 表数据按 4.28 KB/行外推约 **42.8 GB**；
-- 加 binlog 后目录约 **66–69 GB**。
+- **1M 实际 6.465 GB**（约 6.47 KB/行）；
+- 10M × 2KB 目录按此线性外推约 **64.7 GB**。
 
 因此 **20 GB 不能覆盖 10M × 2KB**，旧 limits 计划中的 21.44 GB 也不成立。
 
@@ -113,12 +137,11 @@
 ## 结论
 
 - 本机已验证的合理上限：**200k × 2KB / 10 writers**（RSS 336 MB）；
-- 索引-only COUNT 让 200k 宽范围 COUNT P99 从 94.5s 降到 **5.54ms**，
-  但只适用于 `COUNT(*)` + 简单覆盖 WHERE；
-- 200k 宽范围 P99 原为 94.5s；加普通索引后宽范围仍 9.9s；索引-only COUNT
-  才降到 5.54ms；
-- 1M/10M 仍未验证，不能外推；
-- 10M 的主要风险是磁盘（约 66–69 GB）和真实长跑时间；
+- 1M×2KB 写入完成（366.6 rows/s、6.465GB、RSS 1273MB），但 **点查 P99
+  145ms 失败**，不能宣称 1M 通过；
+- 索引-only COUNT 让 200k 宽范围 COUNT P99 从 94.5s 降到 **5.54ms**；
+  1M 宽范围 COUNT 为 22.8ms，但点查是真正瓶颈；
+- 10M 未验证；按 1M 实际磁盘外推约 **64.7 GB**；
 - 要验证 20 GB，应使用与 20 GB 表数据匹配的规模，而不是 10M × 2KB。
 
 ## 产物
@@ -126,5 +149,7 @@
 - `D:\lightdb_capacity\results\100k.json`
 - `D:\lightdb_capacity\results\150k_2k.json`
 - `D:\lightdb_capacity\results\200k_2k.json`
+- `D:\lightdb_capacity\results\200k_2k_pathfix.json`
+- `D:\lightdb_capacity\results\1m_fixed.json`
 - `D:\lightdb_capacity\results\100k_4k_b100.json`（失败探针）
-- 1M 部分数据：`D:\lightdb_capacity\data_1m`
+- 1M 数据：`D:\lightdb_capacity\data_1m_fixed`
