@@ -142,6 +142,14 @@ def run_capacity(plan: dict, data_dir: Path) -> dict:
         result['load_payload_bytes_s'] = (
             result['rows_inserted'] * plan['payload_bytes'] / load_s
             if load_s else 0.0)
+        try:
+            result['active_after_load'] = len(db.mvcc.active_txns)
+            result['active_ids_after_load'] = list(db.mvcc.active_txns)[:10]
+            result['undo_after_load'] = sorted(
+                db.mvcc.physical_undo.keys())[:10]
+        except Exception as exc:
+            result['active_load_error'] = str(exc)
+
         result['disk_bytes'] = _disk_bytes(data_dir)
         result['disk_gb'] = result['disk_bytes'] / 1e9
 
@@ -157,11 +165,25 @@ def run_capacity(plan: dict, data_dir: Path) -> dict:
             result['index_ok'] = _result_ok(idx)
             if not result['index_ok']:
                 result['errors'].append(f'create index v: {idx}')
+            try:
+                result['active_after_index_create'] = len(
+                    db.mvcc.active_txns)
+                result['active_ids_after_index_create'] = list(
+                    db.mvcc.active_txns)[:10]
+                result['undo_after_index_create'] = sorted(
+                    db.mvcc.physical_undo.keys())[:10]
+            except Exception as exc:
+                result['active_index_create_error'] = str(exc)
             # 本引擎二级索引首次查询才真正建映射；单独计时，避免把
             # 0.03s 的 CREATE INDEX 误当成索引构建成本。
             wt0 = time.perf_counter()
             ex.execute_sql('SELECT COUNT(*) FROM cap WHERE v = -1', {})
             result['index_warm_seconds'] = time.perf_counter() - wt0
+            result['active_after_warm'] = len(db.mvcc.active_txns)
+            result['active_ids_after_warm'] = list(
+                db.mvcc.active_txns)[:10]
+            result['undo_after_warm'] = sorted(
+                db.mvcc.physical_undo.keys())[:10]
             result['disk_after_index_gb'] = _disk_bytes(data_dir) / 1e9
             try:
                 _tbl = db.get_table('cap')
