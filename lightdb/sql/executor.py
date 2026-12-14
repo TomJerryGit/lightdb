@@ -3129,6 +3129,21 @@ class Executor:
         self._check_strict_group_by(p)
         table = p['table']
 
+        # ★ 索引-only COUNT(*)：简单 WHERE 完全被二级索引覆盖且无活跃事务时，
+        # 直接统计候选主键数，不把行取出来。必须放在 OLAP 分派之前，否则
+        # 聚合会先走列存/全表扫描路径。
+        if self._is_index_count_eligible(p):
+            try:
+                tbl = self.db.get_table(table)
+                where_idx = self._pushdown_simple_between(
+                    p.get('where'), tbl)
+                n = tbl.count_index_only(where_idx)
+                if n is not None:
+                    return self._rs(
+                        [str(c) for c in p['columns']], [(n,)])
+            except Exception:
+                pass
+
         # ★ 决策 2 / 4A.2：OLAP 向量化**显式分派**（默认关闭）。
         #   只对白名单语法（单表聚合/分组 + 简单 WHERE/ORDER BY/LIMIT）
         #   尝试派发；`try_vectorized_select` 返回 None 表示「不派发」，
@@ -3265,7 +3280,9 @@ class Executor:
             rv = txn['read_view']
         else:
             tid = self.db.mvcc.next_txn_id()
-            rv = self.db.mvcc.create_readview(tid)
+            # 自动提交只读快照不进入 active_txns：它不会写入，也不应让
+            # 事务列表随每次 SELECT 增长（否则索引-only COUNT 会被永久禁用）。
+            rv = self.db.mvcc.create_readview(tid, register=False)
 
         if correlated:
             return self._select_correlated(p, s, tbl, rv, table)
@@ -3479,6 +3496,22 @@ class Executor:
                 logger.warn(f"初始化并行执行器失败（回退串行）: {e}")
                 self.parallel_enabled = False
         return self._parallel
+
+    def _is_index_count_eligible(self, p) -> bool:
+        """`SELECT COUNT(*) FROM t WHERE <simple indexed>` 的快速路径门。"""
+        if p.get('joins') or p.get('group_by') or p.get('having') \
+                or p.get('distinct') or p.get('windows'):
+            return False
+        if p.get('order_by') or p.get('limit') is not None \
+                or p.get('offset'):
+            return False
+        cols = p.get('columns') or []
+        if len(cols) != 1:
+            return False
+        col = self._split_alias(str(cols[0]))[0].strip()
+        if not re.fullmatch(r'COUNT\s*\(\s*\*\s*\)', col, re.IGNORECASE):
+            return False
+        return bool(p.get('where'))
 
     def _is_plain_count(self, p, where) -> bool:
         """该查询是否是"单表裸 COUNT"（能安全交给并行分片聚合的形态）
@@ -5950,7 +5983,7 @@ class Executor:
         if txn:
             return txn['read_view']
         tid = self.db.mvcc.next_txn_id()
-        return self.db.mvcc.create_readview(tid)
+        return self.db.mvcc.create_readview(tid, register=False)
 
     # ==================== 字面量 IN 列表（三值逻辑） ====================
 
@@ -7730,7 +7763,7 @@ class Executor:
             rv = txn['read_view']
         else:
             tid = self.db.mvcc.next_txn_id()
-            rv = self.db.mvcc.create_readview(tid)
+            rv = self.db.mvcc.create_readview(tid, register=False)
 
         if self.optimizer is None:
             return self._err(1105, "优化器未初始化")

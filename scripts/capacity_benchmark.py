@@ -163,6 +163,15 @@ def run_capacity(plan: dict, data_dir: Path) -> dict:
             ex.execute_sql('SELECT COUNT(*) FROM cap WHERE v = -1', {})
             result['index_warm_seconds'] = time.perf_counter() - wt0
             result['disk_after_index_gb'] = _disk_bytes(data_dir) / 1e9
+            try:
+                _tbl = db.get_table('cap')
+                result['active_txns_after_index'] = len(db.mvcc.active_txns)
+                result['read_views_after_index'] = len(
+                    getattr(_tbl, '_read_views', {}))
+                result['index_map_ready_after_warm'] = not bool(
+                    getattr(_tbl, '_secondary_dirty', True))
+            except Exception as exc:
+                result['index_state_error'] = str(exc)
 
         # 点查 / 范围扫描 P50/P99
         rng = random.Random(20261208)

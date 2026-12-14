@@ -168,7 +168,8 @@ class MVCCManager:
                 self._next_txn_id = tid
             return self._next_txn_id
 
-    def create_readview(self, txn_id: int) -> ReadView:
+    def create_readview(self, txn_id: int,
+                        register: bool = True) -> ReadView:
         with self.lock:
             active = set(self.active_txns.keys())
             min_id = min(active) if active else txn_id
@@ -176,7 +177,8 @@ class MVCCManager:
             rv = ReadView(
                 txn_id, active, min_id, max_id,
                 aborted_ids=self.aborted_txns)
-            self.active_txns[txn_id] = rv
+            if register:
+                self.active_txns[txn_id] = rv
             return rv
 
     def release(self, txn_id: int, committed: bool = True):

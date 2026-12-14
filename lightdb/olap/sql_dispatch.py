@@ -474,7 +474,7 @@ def _execute_plan(executor, parsed, session, plan) -> Dict:
         read_view = txn['read_view']
     else:
         tid = executor.db.mvcc.next_txn_id()
-        read_view = executor.db.mvcc.create_readview(tid)
+        read_view = executor.db.mvcc.create_readview(tid, register=False)
     where = executor._normalize_where(plan['where'])
     workers = int(getattr(executor, 'olap_parallel_workers', 0) or 0)
 

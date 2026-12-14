@@ -2825,6 +2825,40 @@ class Table:
             return False
         return True
 
+    def count_index_only(self, where):
+        """索引-only COUNT(*)：不读行，仅统计索引候选主键数。
+
+        仅在没有未提交事务、WHERE 的每个条件都被二级索引覆盖时可用；
+        否则返回 None，由调用方回退到真实取数。这不是通用优化：它依赖
+        ``_live_rows`` 的当前存活集合，因此有活跃事务时必须回退。
+        """
+        if not isinstance(where, dict):
+            return None
+        if getattr(self, '_read_views', None):
+            if any(not is_implicit_commit_tid(tid)
+                   for tid in self._read_views):
+                return None
+        # active_txns 里既有显式写事务，也有只读语句留下的快照。
+        # 只有带 physical_undo（真实写过行）的事务才可能让索引候选包含
+        # 未提交数据；纯读快照可以安全忽略。
+        for tid in getattr(self.mvcc, 'active_txns', ()):
+            if is_implicit_commit_tid(tid):
+                continue
+            if getattr(self.mvcc, 'physical_undo', {}).get(tid):
+                return None
+        if not self._secondary_usable(None):
+            return None
+        plan = self._secondary_plan(where)
+        if plan is None:
+            return None
+        spec, by_idx = plan
+        conj = self._secondary_conjuncts(where)
+        covered = [c for conds in by_idx.values() for c in conds]
+        if len(covered) != len(conj):
+            return None
+        cand = self._secondary_candidate_pks(spec, by_idx)
+        return len(cand) if cand is not None else None
+
     def _secondary_specs_for_column(self, name):
         out = []
         for spec in (self._secondary_indexes or []):
