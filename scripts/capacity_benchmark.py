@@ -1,4 +1,4 @@
-﻿"""容量/并发基准：支持 20 GB、1000 万行、10 写入者的计划与缩放实测。
+"""容量/并发基准：支持 20 GB、1000 万行、10 写入者的计划与缩放实测。
 
 安全默认：smoke 档只写 1 万行左右，几分钟内完成。
 真正接近文档上限需要大量磁盘与时间，先 dry-run 看计划：
@@ -17,12 +17,17 @@ import math
 import os
 import random
 import shutil
+import sys
 import tempfile
 import threading
 import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# 直接执行 scripts/*.py 时 sys.path[0] 是 scripts/；必须显式把仓库根
+# 放到最前，否则可能加载机器上另一份旧 lightdb 副本。
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 PROFILES = {
     'smoke': {'rows': 10_000, 'payload_bytes': 256, 'writers': 2,
               'seconds': 2.0, 'batch_size': 500},
