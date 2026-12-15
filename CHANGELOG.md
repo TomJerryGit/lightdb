@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased（2026-12-15）— 缓冲池接入与慢盘点查定位
+
+### Fixed
+
+- `Table` 缓冲池不再硬编码 500 页（2MB），默认 16384 页并接入
+  `LIGHTDB_BUFFER_POOL_SIZE`；修复 `_evict_one()` 在大容量下的 O(n) 复制。
+- 新增缓冲池容量/驱逐回归测试。
+
+### Evidence
+
+- 本机 D 盘顺序读 14.4MB/s、随机 4KB 首次读 P50 13.7ms；1M 点查
+  145ms 主要是冷页 I/O，不宣称 1M 点查 Gate 通过。
+- 200k 复测点查 P50/P99 0.754/1.396ms。
+
 ## v4.0.2（2026-12-14）— i18n/UX 收尾、索引-only COUNT、容量标定
 
 ### Added

@@ -117,7 +117,7 @@ k8s.yaml 包含：
       "port": 8888,
       "max_connections": 500,
 
-      "buffer_pool_size": 8192,
+      "buffer_pool_size": 16384,
       "page_size": 4096,
       "data_dir": "/app/data",
       "backup_dir": "/app/backups",

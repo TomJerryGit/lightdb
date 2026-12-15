@@ -173,7 +173,10 @@ class BufferPool:
             return cur - n_pages
     
     def _evict_one(self):
-        for pid, page in list(self.frames.items()):
+        # 避免 list(self.frames.items())：容量 16384 页时每次缺页复制
+        # 1.6 万项，1M 扫描会退化成数分钟。直接按 LRU 顺序找第一个
+        # 未 pin 的页；正常情况下就是最老页，O(1)。
+        for pid, page in self.frames.items():
             if page.pin == 0:
                 if page.dirty:
                     self._write_page(page)

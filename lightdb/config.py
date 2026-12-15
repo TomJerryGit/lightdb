@@ -90,7 +90,7 @@ class Config:
     max_connections: int = 100
 
     # ---------- 存储 ----------
-    buffer_pool_size: int = 1000
+    buffer_pool_size: int = 16384
     page_size: int = 4096
     data_dir: str = "data"
     backup_dir: str = "backups"

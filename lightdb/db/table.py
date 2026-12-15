@@ -328,6 +328,23 @@ class UniqueViolationError(ValueError):
 class Table:
     """表对象"""
 
+    #: 缓冲池默认页数（4KB/页）。1M×2KB 的 B+Tree 约 40MB，16384 页
+    #: (64MB) 足以缓存整棵主键树；旧值 500 页只剩 2MB，配置里的
+    #: LIGHTDB_BUFFER_POOL_SIZE 实际上从未接入 Table。
+    buffer_pool_pages_default = 16384
+
+    @staticmethod
+    def _buffer_pool_pages() -> int:
+        raw = os.environ.get('LIGHTDB_BUFFER_POOL_SIZE')
+        if raw is not None:
+            try:
+                value = int(str(raw).strip())
+            except (TypeError, ValueError):
+                value = 0
+            if value >= 16:
+                return value
+        return Table.buffer_pool_pages_default
+
     #: checkpoint 触发阈值（测试/调用方可以直接改类属性；None = 用环境变量/默认值）
     wal_checkpoint_bytes = None
     wal_checkpoint_records = None
@@ -410,7 +427,9 @@ class Table:
         self.btroot_path = self.data_dir / f"{name}.btroot"
         self.wal_path = str(self.data_dir / f"{name}.wal")
 
-        self.bp = BufferPool(self.heap_path, capacity=500)
+        self.bp = BufferPool(
+            self.heap_path,
+            capacity=self._buffer_pool_pages())
         # P5.1：WAL 命名多段轮转。段大小 / checkpoint 保留段数可配置：
         #   Table.wal_segment_bytes / LIGHTDB_WAL_SEGMENT_BYTES
         #   Table.wal_keep_segments / LIGHTDB_WAL_KEEP_SEGMENTS
