@@ -2,7 +2,12 @@
 import os
 import threading
 from collections import OrderedDict
-from .page import Page, PAGE_SIZE, PAGE_MAGIC, PAGE_TYPE_HEAP
+from .page import (
+    Page, PAGE_SIZE, PAGE_MAGIC, PAGE_TYPE_HEAP,
+    PAGE_TYPE_BTREE_LEAF, PAGE_TYPE_BTREE_INTERNAL,
+)
+
+_BTREE_PAGE_TYPES = (PAGE_TYPE_BTREE_LEAF, PAGE_TYPE_BTREE_INTERNAL)
 
 
 class BufferPool:
@@ -10,6 +15,9 @@ class BufferPool:
         self.path = path
         self.capacity = capacity
         self.frames = OrderedDict()
+        #: 堆页 LRU 队列：驱逐时 O(1) 取候选，避免为了保留 BTree 页
+        #: 而在 1 万+ 帧里线性扫描。
+        self._heap_lru = OrderedDict()
         self.lock = threading.RLock()
         
         # 数据文件首次使用时并不存在，'r+b' 会直接抛 FileNotFoundError，
@@ -33,8 +41,11 @@ class BufferPool:
         with self.lock:
             if page_id in self.frames:
                 self.frames.move_to_end(page_id)
+                page = self.frames[page_id]
+                if page_id in self._heap_lru:
+                    self._heap_lru.move_to_end(page_id)
                 self.hits += 1
-                return self.frames[page_id]
+                return page
             
             self.misses += 1
             self.f.seek(page_id * PAGE_SIZE)
@@ -48,6 +59,8 @@ class BufferPool:
             if len(self.frames) >= self.capacity:
                 self._evict_one()
             self.frames[page_id] = page
+            if page.page_type == PAGE_TYPE_HEAP:
+                self._heap_lru[page_id] = page
             return page
     
     def new_page(self, page_type: int = PAGE_TYPE_HEAP, limit: int = None,
@@ -78,6 +91,8 @@ class BufferPool:
                 if len(self.frames) >= self.capacity:
                     self._evict_one()
                 self.frames[pid] = page
+                if page.page_type == PAGE_TYPE_HEAP:
+                    self._heap_lru[pid] = page
                 return page
             if limit is not None:
                 for pid in range(1, limit):
@@ -95,6 +110,8 @@ class BufferPool:
                     if len(self.frames) >= self.capacity:
                         self._evict_one()
                     self.frames[pid] = page
+                    if page.page_type == PAGE_TYPE_HEAP:
+                        self._heap_lru[pid] = page
                     return page
                 return None
             self.f.seek(0, 2)
@@ -107,6 +124,8 @@ class BufferPool:
             if len(self.frames) >= self.capacity:
                 self._evict_one()
             self.frames[page_id] = page
+            if page.page_type == PAGE_TYPE_HEAP:
+                self._heap_lru[page_id] = page
             return page
     
     def total_pages(self) -> int:
@@ -161,6 +180,8 @@ class BufferPool:
             self.flush()
             for pid in [p for p in self.frames if p >= n_pages]:
                 page = self.frames.pop(pid)
+                if page.page_type == PAGE_TYPE_HEAP:
+                    self._heap_lru.pop(pid, None)
                 if page.dirty:          # 理论上 flush() 后不该有，防御性
                     self._write_page(page)
             self.f.seek(n_pages * PAGE_SIZE)
@@ -174,15 +195,30 @@ class BufferPool:
     
     def _evict_one(self):
         # 避免 list(self.frames.items())：容量 16384 页时每次缺页复制
-        # 1.6 万项，1M 扫描会退化成数分钟。直接按 LRU 顺序找第一个
-        # 未 pin 的页；正常情况下就是最老页，O(1)。
-        for pid, page in self.frames.items():
+        # 1.6 万项，1M 扫描会退化成数分钟。优先驱逐堆页、保留 BTree 页：
+        # 1M 的 B+Tree 约 40MB，正好能放进 64MB 缓冲池；一次 index warm/
+        # 全表扫描会读入大量堆页，如果按纯 LRU 驱逐，BTree 页会被冲掉，
+        # 后续点查每次都要重新读 3–4 个 BTree 页，P99 从毫秒退化到百毫秒。
+        victim = None
+        # 先只看堆页 LRU：O(1) 定位，避免每次缺页都遍历上万 BTree 帧。
+        for pid, page in self._heap_lru.items():
             if page.pin == 0:
-                if page.dirty:
-                    self._write_page(page)
-                del self.frames[pid]
-                self.evictions += 1
-                return
+                victim = (pid, page)
+                break
+        if victim is None:
+            for pid, page in self.frames.items():
+                if page.pin == 0:
+                    victim = (pid, page)
+                    break
+        if victim is None:
+            return
+        pid, page = victim
+        if page.dirty:
+            self._write_page(page)
+        del self.frames[pid]
+        if page.page_type == PAGE_TYPE_HEAP:
+            self._heap_lru.pop(pid, None)
+        self.evictions += 1
     
     def _write_page(self, page: Page):
         self.f.seek(page.page_id * PAGE_SIZE)

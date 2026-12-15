@@ -9,6 +9,7 @@ from lightdb.db.database import Database
 from lightdb.db.table import Table
 from lightdb.sql.executor import Executor
 from lightdb.storage.buffer_pool import BufferPool
+from lightdb.storage.page import PAGE_TYPE_BTREE_LEAF, PAGE_TYPE_HEAP
 
 
 def test_eviction_respects_capacity(tmp_path):
@@ -20,6 +21,20 @@ def test_eviction_respects_capacity(tmp_path):
             assert bp.get_page(pid) is not None
         assert len(bp.frames) <= 8
         assert bp.evictions > 0
+    finally:
+        bp.close()
+
+
+def test_eviction_prefers_heap_pages(tmp_path):
+    """全表扫描读入堆页时，BTree 页应保留在缓冲池中。"""
+    bp = BufferPool(str(tmp_path / 'btree_keep.dat'), capacity=4)
+    try:
+        btree_pids = [bp.new_page(PAGE_TYPE_BTREE_LEAF).page_id
+                      for _ in range(3)]
+        for _ in range(4):
+            bp.new_page(PAGE_TYPE_HEAP)
+        assert all(pid in bp.frames for pid in btree_pids)
+        assert len(bp.frames) <= 4
     finally:
         bp.close()
 

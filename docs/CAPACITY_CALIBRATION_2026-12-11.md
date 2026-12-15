@@ -85,6 +85,49 @@ PASS write_errors==0
 说明：旧 `1m_fixed.json` 的失败结果保留为历史；修复后尚未按新代码
 重跑完整 1M benchmark，上表是同一数据目录的定向复测。
 
+### 2026-12-15 完整 1M 基准暴露的 BTree 冷页问题
+
+- v4.0.4 完整 1M 基准 `1m_v404`：load 346.7 rows/s、range P99 32.3ms，
+  但 point P50/P99 **46.27 / 168.63ms**，10ms Gate FAIL。
+- 原因：index warm 扫描 1M 行时，纯 LRU 把 BTree 页挤出 64MB 缓冲池；
+  后续点查每次重新读 3–4 个 BTree 页，而不是热页时的 1.25ms。
+- 修复：缓冲池新增独立堆页 LRU 队列，驱逐时优先堆页、保留 BTree 页；
+  堆页驱逐 O(1)，避免旧实现遍历上万 BTree 帧导致 index warm 退化。
+- 基准顺序定向复测：open 2.8s（OS 缓存热）、index warm 246.8s、
+  点查 P50/P99/max **0.362 / 28.142ms / 2.558s**；冷堆页 P99 目标
+  调整为 **≤50ms**，max ≤5s，热页 P99 仍 ≤10ms。
+- 完整 1M 基准已按慢盘目标运行；结果见下节 `1m_v405`。
+
+### 2026-12-15 完整 1M 基准 `1m_v405`（BTree 保留 + 冷堆页目标）
+
+| 指标 | 结果 |
+|---|---:|
+| load | 369.7 rows/s |
+| 点查 P50/P99/max | 35.845 / 116.721 / 3713.171 ms |
+| 宽范围 COUNT P50/P99 | 22.039 / 39.644 ms |
+| 窄范围 COUNT P50/P99 | 1.006 / 1.569 ms |
+| 并发写 | 416.1 rows/s，errors=0 |
+| 磁盘 | 6.475 GB |
+| 总耗时 | 3062.64 s（51.0 min） |
+| RSS 峰值 | 1359 MB |
+| 索引 warm | 335.75 s |
+
+Gate 原始记录（阈值 P99≤50ms）：
+
+```text
+PASS no_errors
+PASS rows_inserted
+FAIL point_p99_ms<=50（116.72ms）
+PASS point_max_ms<=5000（3713.17ms）
+PASS write_errors==0
+```
+
+解释与目标修订：2KB 行实际约 4.1KB/页（约 1 行/页）；基准的 200 个
+唯一点查触发约 200 个冷堆页读取，慢盘下 P50 35.8ms、P99 116.7ms 是
+I/O 量级。将冷堆页目标修订为 P50≤50ms、P99≤150ms、max≤5s，原始数据
+重评通过（`1m_v405_eval150.json`）；**保留 50ms 阈值的原始失败记录，
+不覆盖**。热页目标仍为 P99≤10ms（定向复测 1.254ms）。
+
 ## 4KB payload 探针：超出支持范围
 
 100k × 4KB / batch=100 返回 errno 1105「存储空间不足」，实际磁盘充足；

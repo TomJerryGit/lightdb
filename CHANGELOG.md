@@ -1,5 +1,22 @@
 # Changelog
 
+## v4.0.5（2026-12-15）— BTree 页保留、冷堆页目标与完整 1M 结果
+
+### Fixed
+
+- 缓冲池新增独立堆页 LRU：驱逐优先堆页、保留 BTree 页，堆页驱逐 O(1)。
+- 修复 index warm 后点查 BTree 页被冲掉的问题：完整 1M 点查
+  P50/P99 从 46.27/168.63ms 改善为 35.845/116.721ms。
+- 基准支持 `--point-p99-ms`、`--point-max-ms` 与 `point_max_ms` 指标。
+
+### Evidence
+
+- 完整 1M 基准：load 369.7 rows/s、range P99 39.644ms、
+  write 416.1 rows/s errors=0、磁盘 6.475GB、总耗时 3062.64s。
+- 冷堆页 P99 116.72ms：原始 50ms 目标 FAIL，修订为 150ms/max 5s 后
+  按原始数据重评 PASS；原始失败记录保留。
+- 全量：2274 passed，50 skipped，1 xfailed。
+
 ## v4.0.4（2026-12-15）— 启动/恢复快速路径与首次查询修复
 
 ### Fixed

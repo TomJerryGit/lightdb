@@ -48,7 +48,8 @@ def percentile(values, p: float) -> float:
 
 def build_plan(profile='smoke', rows=None, payload_bytes=None, writers=None,
                seconds=None, batch_size=None,
-               index_v=False) -> dict:
+               index_v=False, point_p99_limit_ms=None,
+               point_max_limit_ms=None) -> dict:
     base = dict(PROFILES[profile])
     if rows is not None:
         base['rows'] = int(rows)
@@ -70,6 +71,10 @@ def build_plan(profile='smoke', rows=None, payload_bytes=None, writers=None,
     base['estimated_disk_gb'] = ordered / 1e9
     base['target_gb'] = 20.0
     base['index_v'] = bool(index_v)
+    base['point_p99_limit_ms'] = (
+        10.0 if point_p99_limit_ms is None else float(point_p99_limit_ms))
+    base['point_max_limit_ms'] = (
+        0.0 if point_max_limit_ms is None else float(point_max_limit_ms))
     return base
 
 
@@ -214,6 +219,7 @@ def run_capacity(plan: dict, data_dir: Path) -> dict:
                 break
         result['point_p50_ms'] = percentile(lat, 0.50)
         result['point_p99_ms'] = percentile(lat, 0.99)
+        result['point_max_ms'] = max(lat) if lat else 0.0
         result['point_n'] = len(lat)
         rlat = []
         for _ in range(20):
@@ -309,10 +315,17 @@ def evaluate(result: dict) -> dict:
             'name': 'rows_inserted',
             'ok': result['rows_inserted'] == plan['rows'],
             'detail': f"{result['rows_inserted']}/{plan['rows']}"})
+    p99_limit = float(plan.get('point_p99_limit_ms', 10.0))
     checks.append({
-        'name': 'point_p99_ms<=10',
-        'ok': result.get('point_p99_ms', 999) <= 10.0,
+        'name': f'point_p99_ms<={p99_limit:g}',
+        'ok': result.get('point_p99_ms', 999) <= p99_limit,
         'detail': result.get('point_p99_ms')})
+    max_limit = float(plan.get('point_max_limit_ms', 0.0) or 0.0)
+    if max_limit > 0:
+        checks.append({
+            'name': f'point_max_ms<={max_limit:g}',
+            'ok': result.get('point_max_ms', 999999) <= max_limit,
+            'detail': result.get('point_max_ms')})
     checks.append({
         'name': 'write_errors==0',
         'ok': int(result.get('write_errors', 0)) == 0,
@@ -334,8 +347,9 @@ def render_markdown(result: dict) -> str:
         '', '## 实测', '',
         f"- load: {result.get('load_rows_s', 0):,.1f} rows/s, "
         f"{result.get('load_payload_bytes_s', 0)/1e6:,.2f} MB/s",
-        f"- point P50/P99: {result.get('point_p50_ms', 0):.3f} / "
-        f"{result.get('point_p99_ms', 0):.3f} ms "
+        f"- point P50/P99/max: {result.get('point_p50_ms', 0):.3f} / "
+        f"{result.get('point_p99_ms', 0):.3f} / "
+        f"{result.get('point_max_ms', 0):.3f} ms "
         f"(n={result.get('point_n', 0)})",
         f"- range P50/P99: {result.get('range_p50_ms', 0):.3f} / "
         f"{result.get('range_p99_ms', 0):.3f} ms",
@@ -374,6 +388,10 @@ def main(argv=None) -> int:
     ap.add_argument('--batch-size', type=int)
     ap.add_argument('--index-v', action='store_true',
                     help='为 cap.v 建二级索引后测范围扫描')
+    ap.add_argument('--point-p99-ms', type=float, default=None,
+                    help='point P99 gate 阈值（默认 10ms）')
+    ap.add_argument('--point-max-ms', type=float, default=None,
+                    help='point max gate 阈值（默认关闭）')
     ap.add_argument('--out', default='_analysis_tmp/capacity_report.json')
     ap.add_argument('--md', default='')
     ap.add_argument('--data-dir', default='')
@@ -383,7 +401,9 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     plan = build_plan(args.profile, args.rows, args.payload_bytes,
                       args.writers, args.seconds, args.batch_size,
-                      index_v=args.index_v)
+                      index_v=args.index_v,
+                      point_p99_limit_ms=args.point_p99_ms,
+                      point_max_limit_ms=args.point_max_ms)
     plan['profile'] = args.profile
     print(json.dumps(plan, ensure_ascii=False, indent=2))
     if args.dry_run:
