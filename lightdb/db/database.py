@@ -369,6 +369,9 @@ class Database:
         #: `_meta.json` 持久化（重启/备份恢复后仍生效）。
         self._trigger_defs = []
 
+        #: 预留一个事务号区间；每次打开或区间耗尽时先把新的上界写进
+        #: `_meta.json`，之后崩溃重启可以从更高号起步，不必每次扫全表。
+        self._mvcc_epoch = None
         # P5：COMPACT 在 `_load()` 之前先把"崩溃中断的多文件替换"补完，
         # 否则随后 `_load`/`_recover` 会看到新旧文件混在一起的状态。
         self._pre_recover_compact()
@@ -388,27 +391,30 @@ class Database:
 
     # ==================== 事务号单调性 ====================
 
-    def _advance_mvcc_epoch(self):
-        """
-        启动时恢复事务号单调性（修复"重启后显式事务看不到旧行"）。
+    #: 一次预留的事务号数量；耗尽前先落盘更高上界，崩溃只会跳号，
+    #: 不会复用与已落盘行相同的号。
+    MVCC_EPOCH_BLOCK = 100000
 
-        事务号只在内存里递增，重开数据库又从 1 开始，而页上行头里
-        持久化的 xmin/xmax 是重启前的事务号。ReadView 的
-        `xmin >= max_id → 不可见` 会把它们判成"未来事务写的行"，
-        结果是重启后 `BEGIN; UPDATE ...` 匹配不到任何行
-        （实测 affected=0），相应的 WAL 重放也被跳过。
-        这里扫描所有堆页行头与 WAL 里的最大事务号，把 mvcc 的
-        计数器推进到它之后，保证新事务号严格大于所有已持久化的号。
+    def _reserve_mvcc_epoch(self, current_upper: int) -> int:
+        base = max(int(current_upper or 0), int(self._mvcc_epoch or 0), 1)
+        new_upper = base + self.MVCC_EPOCH_BLOCK
+        old = self._mvcc_epoch
+        self._mvcc_epoch = new_upper
+        try:
+            self.save_meta()
+        except Exception:
+            self._mvcc_epoch = old
+            raise
+        return new_upper
 
-        只统计真实事务号（< SYNTHETIC_TXN_FLOOR），autocommit 的
-        合成高位号不参与，避免把计数器顶到 uint32 上界。
-        """
+    def _scan_persisted_max_tid(self) -> int:
+        """旧数据目录没有 mvcc_epoch 时的一次性回退扫描。"""
         import struct
 
         from ..storage.page import PAGE_TYPE_HEAP
         try:
             from ..storage.mvcc import SYNTHETIC_TXN_FLOOR
-        except Exception:                    # pragma: no cover
+        except Exception:                    # pragma: no cover - 防御
             SYNTHETIC_TXN_FLOOR = 0xF0000000
 
         max_tid = 0
@@ -431,11 +437,41 @@ class Database:
                         max_tid = t
             except Exception as e:
                 logger.warn(f"恢复事务号单调性失败 {tbl.name}: {e}")
+        return max_tid
 
+    def _advance_mvcc_epoch(self):
+        """
+        启动时恢复事务号单调性。
+
+        旧实现每次打开数据库都扫描所有堆页行头 + WAL（1M×2KB 约 4GB
+        顺序读，慢盘要 20 分钟以上）。现在优先使用 `_meta.json` 里
+        预留的 `mvcc_epoch`：它总是大于此前任何已发放事务号；打开时
+        以它为起点，先落盘一个更大的区间上界，再开始发号。只有旧
+        数据目录没有该键时才回退到全表扫描，并在扫描后写入上界。
+        """
+        persisted = self._mvcc_epoch
+        if isinstance(persisted, int) and persisted > 0:
+            # 打开本身不写 _meta.json：只设置预留上界，等首次真正分配
+            # 事务号时由 reserver 先把更高上界落盘，再发号。
+            self.mvcc.advance_next_txn_id(persisted)
+            self.mvcc.set_epoch_reserver(
+                self._reserve_mvcc_epoch, persisted)
+            return
+
+        # 旧数据目录没有 mvcc_epoch：一次性扫描并记住起点；同样等到
+        # 首次发号时才持久化新区间，避免只读打开就改元数据。若旧库
+        # 确实已有行（max_tid>0），这次迁移扫描成本高，立即持久化上界，
+        # 避免下次打开再扫一遍。
+        max_tid = self._scan_persisted_max_tid()
+        start = max_tid + 1
+        self.mvcc.advance_next_txn_id(start)
         if max_tid:
-            self.mvcc.advance_next_txn_id(max_tid + 1)
-            logger.info(
-                f"事务号计数器推进到 {max_tid + 1}（已持久化的最大号 {max_tid}）")
+            upper = self._reserve_mvcc_epoch(start)
+            self.mvcc.set_epoch_reserver(
+                self._reserve_mvcc_epoch, upper)
+        else:
+            self.mvcc.set_epoch_reserver(
+                self._reserve_mvcc_epoch, start)
 
     # ==================== 元数据 ====================
 
@@ -590,6 +626,9 @@ class Database:
         try:
             with open(p, 'r', encoding='utf-8') as f:
                 meta = json.load(f)
+            epoch = meta.get('mvcc_epoch')
+            if isinstance(epoch, int) and epoch > 0:
+                self._mvcc_epoch = epoch
             for tname, tinfo in meta.get('tables', {}).items():
                 self.tables[tname] = Table(
                     tname, tinfo['cols'], str(self.data_dir),
@@ -746,6 +785,8 @@ class Database:
             #   "结构已换、标记还在"（重启后重复改一次）或"标记没了、结构
             #   还是旧的"（重启后表结构永远停在半套）这两种半套状态。
             'pending_ddl': self._pending_ddl,
+            # 事务号区间上界（不是当前已用号）：打开/耗尽时先落盘再发号。
+            'mvcc_epoch': self._mvcc_epoch,
         }
         p = self._meta_path()
         tmp = p.with_suffix('.tmp')

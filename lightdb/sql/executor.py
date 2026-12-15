@@ -1600,17 +1600,20 @@ class Executor:
         由 `execute()` 的 finally 统一调用（任何返回路径都会经过这里，
         包括错误字典返回与异常分支），因此"失败语句不落 binlog"有保证。
         """
-        rec = self._binlog_writer()
-        if rec is None or not isinstance(s, dict):
-            return
+        rec = None
         cmd = str(parsed.get('command') or '') if isinstance(parsed, dict) else ''
         ok = not (isinstance(result, dict) and result.get('type') == 'error')
         # 只有 DML/DDL 语句才"收尾"自己的组。SELECT / SHOW 等（包括触发器里
         # 嵌套执行的 SELECT）绝不能 pop 掉外层 DML 正在缓冲的组 —— 否则
         # 先扣住的行事件会被静默丢弃（触发器体里 SELECT 在 DML 之间的场景）。
+        # 同时，读查询不初始化 append-only binlog：1M 历史记录首次打开时
+        # 要扫描约 100 万条记录，不能让 SELECT 承担这个成本。
         is_dml = cmd in self._BINLOG_DML_COMMANDS
         is_ddl = cmd in self._BINLOG_DDL_COMMANDS
         if not (is_dml or is_ddl):
+            return
+        rec = self._binlog_writer()
+        if rec is None or not isinstance(s, dict):
             return
         gid = s.pop('_binlog_gid', None)
         try:

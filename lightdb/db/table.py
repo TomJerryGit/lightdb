@@ -3726,11 +3726,13 @@ class Table:
 
         # 恢复期的"版本位置重映射"表（见 _resolve_old_loc）
         self._recovery_remap = {}
-        # checkpoint 可能只 flush 了数据页、尚未保存 BTree 根指针就被硬杀：
-        # 此时磁盘索引看不到这些已落盘的行，redo 若直接追加新版本会造成
-        # "同一主键两份可见版本"（全表扫描重复）。先建堆内 pk -> 版本索引，
-        # redo 遇到索引缺失时优先复用已落盘版本。
-        self._recovery_heap_index = self._build_recovery_heap_index()
+        # 只有确实存在 redo/undo 操作时，才需要扫描全表堆页建立
+        # pk -> 版本位置索引。干净重启（常见情况）WAL 为空，旧实现仍
+        # 每次扫 1M 堆页，1M×2KB 打开因此被拖到 20 分钟量级。
+        if committed_ops or loser_ops:
+            self._recovery_heap_index = self._build_recovery_heap_index()
+        else:
+            self._recovery_heap_index = {}
 
         replayed = 0
         failed = 0

@@ -133,6 +133,10 @@ class MVCCManager:
     def __init__(self):
         self.lock = threading.RLock()
         self._next_txn_id = 1
+        #: 事务号区间预留：Database 启动/耗尽时持久化下一个上界，
+        #: 保证崩溃后新事务号仍严格大于所有已落盘行。
+        self._epoch_reserver = None
+        self._epoch_reserved_until = None
         self.active_txns = {}
         self.committed_txns = set()
         self.aborted_txns = set()
@@ -147,9 +151,21 @@ class MVCCManager:
 
     def next_txn_id(self) -> int:
         with self.lock:
+            if (self._epoch_reserver is not None
+                    and self._epoch_reserved_until is not None
+                    and self._next_txn_id >= self._epoch_reserved_until):
+                # 先持久化更高上界，再发放事务号；崩溃前只要元数据已落盘，
+                # 下次启动就会从更高上界起步，绝不会与已落盘 xmin/xmax 撞号。
+                self._epoch_reserved_until = int(
+                    self._epoch_reserver(self._epoch_reserved_until))
             tid = self._next_txn_id
             self._next_txn_id += 1
             return tid
+
+    def set_epoch_reserver(self, reserver, reserved_until: int) -> None:
+        with self.lock:
+            self._epoch_reserver = reserver
+            self._epoch_reserved_until = int(reserved_until)
 
     def advance_next_txn_id(self, tid: int) -> int:
         """
