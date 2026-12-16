@@ -138,6 +138,11 @@ FILE_RE = re.compile(r'^binlog\.(\d{6,})$')
 #: 默认单文件大小阈值：32 MB（超过即轮转）
 MAX_BYTES_DEFAULT = 32 * 1024 * 1024
 
+#: binlog 写端状态文件（与 binlog.NNNNNN 同目录；启动时用于跳过
+#: 对未变化历史文件的全量扫描；不匹配/损坏时回退到逐文件扫描）。
+STATE_FILE = '.binlog_state.json'
+STATE_SCHEMA = 1
+
 # 记录类型
 TYPE_FORMAT_DESCRIPTION = 1
 TYPE_BEGIN = 2
@@ -520,28 +525,73 @@ class AppendOnlyBinlog:
             size = self._create_file(self.dir / DEFAULT_FILE)
             found = [(1, self.dir / DEFAULT_FILE)]
             self._files = [{'name': DEFAULT_FILE,
-                            'path': found[0][1], 'size': size, 'base': 0}]
+                            'path': found[0][1], 'size': size, 'base': 0,
+                            'count': 0, 'last_seq': 0}]
             self._index = 1
             self._path = found[0][1]
             self._base_offset = 0
             self._local_pos = size
             self._data_seq = 0
             self._fh = open(self._path, 'ab')
+            self._write_state()
             return
 
-        # 已有文件：逐个校验（旧文件只读、不允许修复；仅最新文件可修复末尾）
+        # 已有文件：优先使用状态文件；只扫描缺失/变化的文件。
+        state = self._load_state()
+        state_by_name = {}
+        if state:
+            for item in state.get('files') or []:
+                if isinstance(item, dict) and item.get('name'):
+                    state_by_name[str(item['name'])] = item
+        state_names = set(state_by_name)
+        found_names = {path.name for _idx, path in found}
+        # 状态中出现但目录中不存在的文件说明历史被删除/移动：不使用
+        # 该状态，回退到现存文件全量扫描，避免全局 seq/base 被低估。
+        if state_names - found_names:
+            state_by_name = {}
+            state = None
+
+        # 旧文件只读、不允许修复；仅最新文件可修复末尾。
         self._files = []
         base = 0
         total_data = 0
         last_seq = 0
+        scanned_any = False
         for i, (idx, path) in enumerate(found):
             is_last = (i == len(found) - 1)
-            valid_end, count, last = self._scan_file(path, repair_tail=is_last)
-            size = os.path.getsize(path)
-            if valid_end != size:            # pragma: no cover - 防御
-                size = valid_end
+            entry = state_by_name.get(path.name)
+            st = path.stat()
+            trusted = False
+            if entry is not None:
+                try:
+                    fp = self._file_fingerprint(path, st.st_size)
+                    trusted = (
+                        int(entry.get('mtime_ns', -1)) == st.st_mtime_ns
+                        and int(entry.get('ctime_ns', -1)) == st.st_ctime_ns
+                        and int(entry.get('size', -1)) == st.st_size
+                        and int(entry.get('head_crc', -1)) == fp[0]
+                        and int(entry.get('tail_crc', -1)) == fp[1]
+                        and int(entry.get('count', 0)) >= 0)
+                except (TypeError, ValueError):
+                    trusted = False
+            if trusted:
+                size = int(entry['size'])
+                count = int(entry.get('count', 0))
+                last = entry.get('last_seq')
+                last = int(last) if isinstance(last, int) else 0
+            else:
+                scanned_any = True
+                valid_end, count, last = self._scan_file(
+                    path, repair_tail=is_last)
+                size = os.path.getsize(path)
+                if valid_end != size:            # pragma: no cover - 防御
+                    size = valid_end
+            st = path.stat()
             self._files.append({'name': path.name, 'path': path,
-                                'size': size, 'base': base})
+                                'size': size, 'base': base,
+                                'count': int(count),
+                                'last_seq': int(last or 0),
+                                'mtime_ns': st.st_mtime_ns})
             base += size
             total_data += count
             if isinstance(last, int) and last > last_seq:
@@ -552,6 +602,88 @@ class AppendOnlyBinlog:
         self._local_pos = self._files[-1]['size']
         self._data_seq = max(total_data, last_seq)
         self._fh = open(self._path, 'ab')
+        # 无状态/有变化时把当前结果写入状态文件；下一次打开即可跳过扫描。
+        if scanned_any or state is None:
+            self._write_state()
+
+    # ==================== 状态文件 ====================
+
+    def _state_path(self) -> Path:
+        return self.dir / STATE_FILE
+
+    def _load_state(self):
+        path = self._state_path()
+        try:
+            raw = path.read_text(encoding='utf-8')
+            state = json.loads(raw)
+        except FileNotFoundError:
+            return None
+        except Exception:
+            return None
+        if not isinstance(state, dict):
+            return None
+        if state.get('schema') != STATE_SCHEMA:
+            return None
+        if not isinstance(state.get('files'), list):
+            return None
+        return state
+
+    def _write_state(self):
+        """原子写状态文件；写失败只告警，状态文件是加速缓存而非数据真相。"""
+        entries = []
+        for f in self._files:
+            path = f.get('path')
+            if path is None:
+                continue
+            try:
+                st = os.stat(path)
+            except OSError:
+                continue
+            try:
+                with open(path, 'rb') as fh:
+                    head = fh.read(4096)
+                    fh.seek(max(0, st.st_size - 4096))
+                    tail = fh.read(4096)
+                head_crc = zlib.crc32(head) & 0xFFFFFFFF
+                tail_crc = zlib.crc32(tail) & 0xFFFFFFFF
+            except OSError:
+                continue
+            entries.append({
+                'name': f['name'],
+                'size': st.st_size,
+                'mtime_ns': st.st_mtime_ns,
+                'ctime_ns': st.st_ctime_ns,
+                'head_crc': head_crc,
+                'tail_crc': tail_crc,
+                'count': int(f.get('count', 0)),
+                'last_seq': int(f.get('last_seq', 0)),
+            })
+        state = {'schema': STATE_SCHEMA, 'files': entries}
+        path = self._state_path()
+        tmp = path.with_suffix('.tmp')
+        try:
+            with open(tmp, 'w', encoding='utf-8') as fh:
+                json.dump(state, fh, ensure_ascii=False, indent=2)
+                fh.flush()
+                if self.fsync:
+                    os.fsync(fh.fileno())
+            os.replace(tmp, path)
+        except Exception as e:                   # pragma: no cover - 防御
+            logger.warn(f'写 binlog 状态文件失败（不影响日志数据）: {e}')
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+
+    @staticmethod
+    def _file_fingerprint(path: Path, size: int):
+        """返回首尾 4KB 的 CRC32；用于检测同尺寸原地损坏。"""
+        with open(path, 'rb') as fh:
+            head = fh.read(4096)
+            fh.seek(max(0, size - 4096))
+            tail = fh.read(4096)
+        return (zlib.crc32(head) & 0xFFFFFFFF,
+                zlib.crc32(tail) & 0xFFFFFFFF)
 
     def _create_file(self, path: Path) -> int:
         """创建一个新 binlog 文件（文件头 + FORMAT_DESCRIPTION），返回大小"""
@@ -773,6 +905,13 @@ class AppendOnlyBinlog:
             {'type': 'COMMIT', 'txn_id': txn_id, 'events': len(rows)})
         blobs.append(commit)
         self._write_blob(b''.join(blobs), sync=sync)
+        # 维护当前文件的数据事件计数/最后 seq，供状态文件使用。
+        data_count = sum(
+            1 for row in rows if row.get('type') in DATA_TYPES)
+        if data_count and self._files:
+            self._files[-1]['count'] = int(
+                self._files[-1].get('count', 0)) + data_count
+            self._files[-1]['last_seq'] = self._data_seq
         return self._local_pos
 
     def _write_blob(self, blob: bytes, sync=None):
@@ -842,6 +981,7 @@ class AppendOnlyBinlog:
         self._path = new_path
         self._local_pos = size
         self._fh = open(new_path, 'ab')
+        self._write_state()
         logger.info(
             f"binlog 已轮转: {old.name}({old_size} B) -> {new_path.name}")
 
@@ -878,6 +1018,7 @@ class AppendOnlyBinlog:
             except Exception:
                 pass
             self._fh = None
+            self._write_state()
 
     # ==================== 属性 ====================
     @property

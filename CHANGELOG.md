@@ -1,5 +1,22 @@
 # Changelog
 
+## v4.0.6（2026-12-16）— binlog 状态文件与首次 DML/DDL 优化
+
+### Fixed
+
+- append-only binlog 增加 `.binlog_state.json`：记录每个文件的
+  size/mtime_ns/ctime_ns/首尾 4KB CRC/事件数/last_seq；
+  打开时只扫描不匹配的文件，命中状态时不再全量解码历史 binlog。
+- 首次 DML/DDL 初始化 binlog：1M 旧库首次建状态 18.4s；之后同目录
+  再打开 **15.5ms**（67 files、1,004,165 events）。
+- 保留损坏/截断语义：状态不匹配、历史缺失或状态损坏时回退扫描；
+  旧文件不允许修复，最新文件允许尾部修复；CRC 损坏仍显式报错。
+
+### Evidence
+
+- 状态文件 17.6KB；1M binlog 状态命中后初始化 15.5ms。
+- 全量：2275 passed，50 skipped，1 xfailed。
+
 ## v4.0.5（2026-12-15）— BTree 页保留、冷堆页目标与完整 1M 结果
 
 ### Fixed

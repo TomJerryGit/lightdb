@@ -56,6 +56,8 @@
 | 1M 首次冷查询（迁移后） | ≤1 s | 112.71 ms | PASS |
 | 1M 干净重启（已迁移） | ≤180 s | 118.1 s | PASS |
 | 1M 旧库首次迁移 | ≤900 s | 634.4 s | PASS |
+| 1M 首次 DML/DDL（已有 binlog 状态） | ≤2 s | 15.5 ms | PASS |
+| 1M 首次 DML/DDL（旧库首次建状态） | ≤60 s | 18.4 s | PASS |
 
 说明：
 
@@ -72,6 +74,9 @@
   数据重评通过（`1m_v405_eval150.json`），原始失败记录保留不覆盖。
 - **完整 1M benchmark 的旧结果 `1m_v404.json` 使用 10ms 阈值且未包含
   BTree 保留修复；`1m_v405.json` 是包含 BTree 保留后的完整实测。**
+- binlog 写端状态文件 `.binlog_state.json` 记录每个文件的 size/mtime/ctime/
+  首尾 4KB CRC/事件数；打开时只扫描不匹配的文件。1M 旧库首次建状态
+  18.4s，之后首次 DML/DDL 初始化 15.5ms。
 
 ## 3. SQL / 兼容性
 
