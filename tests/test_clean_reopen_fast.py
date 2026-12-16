@@ -38,6 +38,36 @@ def test_clean_reopen_skips_recovery_heap_index(tmp_path, monkeypatch):
         db2.shutdown()
 
 
+def test_btstats_sidecar_skips_btree_scan_on_clean_reopen(tmp_path, monkeypatch):
+    """干净关闭写 .btstats；重开时不再扫描 BTree count/max PK。"""
+    path = str(tmp_path / 'btstats_reopen')
+    db = Database(path)
+    ex = Executor(db)
+    try:
+        ex.execute_sql('CREATE TABLE t (id INT PRIMARY KEY, v INT)', {})
+        ex.execute_sql('INSERT INTO t VALUES (1, 10), (2, 20), (3, 30)', {})
+    finally:
+        db.shutdown()
+    stats = tmp_path / 'btstats_reopen' / 't.btstats'
+    assert stats.is_file()
+
+    def forbidden(self):
+        raise AssertionError('btstats should avoid BTree scan')
+
+    monkeypatch.setattr(Table, '_scan_btree_stats', forbidden)
+    db2 = Database(path)
+    try:
+        ex2 = Executor(db2)
+        tbl = db2.get_table('t')
+        assert tbl.bt._count == 3
+        assert ex2.execute_sql(
+            'SELECT v FROM t WHERE id = 2', {}).get('rows') == [(20,)]
+        assert ex2.execute_sql(
+            'INSERT INTO t VALUES (4, 40)', {}).get('type') != 'error'
+    finally:
+        db2.shutdown()
+
+
 def test_reopen_uses_persisted_mvcc_epoch(tmp_path, monkeypatch):
     """有 mvcc_epoch 时，第二次打开不得再扫全表行头。"""
     path = str(tmp_path / 'epoch_reopen')

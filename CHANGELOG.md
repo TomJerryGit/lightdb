@@ -1,5 +1,27 @@
 # Changelog
 
+## v4.0.7（2026-12-16）— BTree 侧车与安装包载荷冒烟
+
+### Fixed
+
+- 1M 打开 profile：`_load` 646s，BTree 被扫两遍
+  （`_rebuild_index` 的 count 296.7s + `_calc_next_pk` 348.8s）；
+  WAL 恢复只占 0.16s。
+- 合并为一次 BTree 扫描同时得到 count/max_pk。
+- 干净 close/checkpoint 后持久化 `<table>.btstats`
+  （count/next_pk/root/data_size）；仅 WAL 为空且 root/data_size 匹配时
+  信任；pending DDL、WAL 非空、恢复重放回退或删除侧车。
+- 1M 无 btstats 首次打开 480s；之后 clean reopen **0.5s**。
+- 安装包新增 `SmokeBuild` 变体与 `--smoke-payload`：跳过开始菜单/
+  HKCU 卸载注册表，验证安装载荷与 `--smoke`；正式安装包保持完整行为。
+
+### Evidence
+
+- 全量：2276 passed，50 skipped，1 xfailed。
+- `--smoke-payload`：silent_install/installed_exe/exe_smoke 全 PASS。
+- 当前沙箱生产安装包静默安装仍因 Start Menu/HKCU 权限失败；4.0.1
+  同样复现，属于环境限制。
+
 ## v4.0.6（2026-12-16）— binlog 状态文件与首次 DML/DDL 优化
 
 ### Fixed

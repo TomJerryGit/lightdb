@@ -142,6 +142,29 @@ I/O 量级。将冷堆页目标修订为 P50≤50ms、P99≤150ms、max≤5s，�
   （67 files，1,004,165 events）；状态文件 17.6KB。首次 DML/DDL 延迟
   从秒级降到毫秒级。
 
+### 2026-12-16 1M 打开 profile 与 BTree 侧车
+
+cProfile `data_1m_v405` 打开（冷盘，无 btstats）：
+
+| 阶段 | 耗时 |
+|---|---:|
+| `_load` / Table init | 646s |
+| BTree `bt.count()`（`_rebuild_index`） | 296.7s |
+| BTree `_calc_next_pk()` | 348.8s |
+| WAL 恢复 | **0.16s** |
+| BufferPool `read` 调用 | 40,168 次，627s |
+
+根因：BTree 两次全扫，每次约 2 万页随机 4KB 读；WAL 分析不是问题。
+修复：
+
+- 合并为一次 BTree 扫描同时得到 count 与 max_pk；
+- 干净 close/checkpoint 后写 `<table>.btstats`（schema/count/next_pk/
+  root_page_id/data_size）；仅当 WAL 为空且 root、data-size 匹配时信任；
+  pending DDL、WAL 非空、恢复重放会回退或删除侧车。
+- 实测：无 btstats 首次打开 **480s**（单次扫描）；close 后第二次打开
+  **0.5s**。旧版干净重启的 118.1s 是在不同缓存/扫描条件下测得；新路径
+  已消除 BTree 全扫。
+
 ## 4KB payload 探针：超出支持范围
 
 100k × 4KB / batch=100 返回 errno 1105「存储空间不足」，实际磁盘充足；

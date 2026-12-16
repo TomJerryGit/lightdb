@@ -446,9 +446,8 @@ class Table:
         self._btroot_synced = None
         self._save_btree_root(self.bt.root_page_id)
 
-        self._rebuild_index()
         self._lock = threading.RLock()
-        self._next_pk = self._calc_next_pk()
+        self._init_btree_state()
         # P6：AUTO_INCREMENT 状态。
         # `_auto_next` = 每列"下一个待分配号"（列名 → int），随表元数据
         # 持久化（`Database.save_meta`）。INSERT 省略/NULL 时在表锁内分配，
@@ -1479,6 +1478,111 @@ class Table:
             if isinstance(k, int) and k > max_pk:
                 max_pk = k
         return max_pk + 1
+
+    # ==================== BTree 统计侧车（打开加速） ====================
+    #
+    # 1M 主键 B+Tree 约 2 万页且与堆页混排；干净打开时旧实现会做两次
+    # 全树扫描（_rebuild_index 的 bt.count() + _calc_next_pk），每次都是
+    # 随机 4KB 读，慢盘上可耗 5–10 分钟。这里在干净 close/checkpoint
+    # 后把 count/next_pk/root/data-size 原子写入 <table>.btstats；
+    # 打开时只有在 WAL 为空且 root/data-size 匹配时才信任它。
+
+    BTSTATS_SCHEMA = 1
+
+    def _btstats_path(self) -> Path:
+        return self.data_dir / f'{self.name}.btstats'
+
+    def _scan_btree_stats(self):
+        count = 0
+        max_pk = 0
+        for key, _pid, _sid in self.bt.scan():
+            count += 1
+            if isinstance(key, int) and key > max_pk:
+                max_pk = key
+        return count, max_pk
+
+    def _init_btree_state(self):
+        """优先用 btstats；否则一次 BTree 扫描同时得到 count/max_pk。"""
+        stats = self._load_btstats()
+        if stats is not None:
+            self.bt._count = int(stats['btree_count'])
+            self._next_pk = int(stats['next_pk'])
+            return
+        count, max_pk = self._scan_btree_stats()
+        self.bt._count = count
+        self._rebuild_index()
+        if count == 0:
+            count, max_pk = self._scan_btree_stats()
+            self.bt._count = count
+        self._next_pk = max_pk + 1
+
+    def _load_btstats(self):
+        path = self._btstats_path()
+        try:
+            stats = json.loads(path.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            return None
+        if not isinstance(stats, dict) or stats.get('schema') != self.BTSTATS_SCHEMA:
+            return None
+        # 有未完成结构变更时，行数/主键可能还会被恢复逻辑改写：不信任。
+        try:
+            meta_path = self.data_dir / '_meta.json'
+            if meta_path.exists():
+                meta = json.loads(meta_path.read_text(encoding='utf-8'))
+                if isinstance(meta, dict) and meta.get('pending_ddl'):
+                    return None
+        except Exception:
+            return None
+        try:
+            if int(stats.get('root_page_id', -1)) != int(self.bt.root_page_id):
+                return None
+            if int(stats.get('data_size', -1)) != os.path.getsize(self.heap_path):
+                return None
+            count = int(stats['btree_count'])
+            next_pk = int(stats['next_pk'])
+            if count < 0 or next_pk < 1:
+                return None
+        except (KeyError, TypeError, ValueError, OSError):
+            return None
+        # 只有 WAL 为空（没有待 redo/undo 操作）时，侧车统计才可信。
+        try:
+            committed, loser = self.wal.analyze()
+            if committed or loser:
+                return None
+        except Exception:
+            return None
+        stats['btree_count'] = count
+        stats['next_pk'] = next_pk
+        return stats
+
+    def _write_btstats(self):
+        try:
+            count = self.bt._count
+            if count is None:
+                count = self.bt.count()
+            stats = {
+                'schema': self.BTSTATS_SCHEMA,
+                'btree_count': int(count),
+                'next_pk': int(self._next_pk),
+                'root_page_id': int(self.bt.root_page_id),
+                'data_size': int(os.path.getsize(self.heap_path)),
+            }
+            path = self._btstats_path()
+            tmp = path.with_suffix('.tmp')
+            with open(tmp, 'w', encoding='utf-8') as fh:
+                json.dump(stats, fh, ensure_ascii=False)
+                fh.flush()
+                try:
+                    os.fsync(fh.fileno())
+                except OSError:
+                    pass
+            os.replace(tmp, path)
+        except Exception as e:                    # pragma: no cover - 防御
+            logger.warn(f"写 BTree 统计失败 {self.name}: {e}")
+            try:
+                os.unlink(self._btstats_path().with_suffix('.tmp'))
+            except OSError:
+                pass
 
     # ==================== P6：AUTO_INCREMENT ====================
     #
@@ -3768,6 +3872,11 @@ class Table:
             logger.info(
                 f"崩溃恢复 {self.name}: redo {replayed} 条, "
                 f"undo {undone} 条")
+            # 恢复改变了 BTree 状态；旧侧车统计可能过期，下次打开回退扫描。
+            try:
+                self._btstats_path().unlink()
+            except OSError:
+                pass
 
         if failed:
             logger.warn(
@@ -5759,6 +5868,7 @@ class Table:
                 self._persist_auto_reservation(exact=True)
             except Exception as e:               # pragma: no cover - 防御
                 logger.error(f"checkpoint 写自增预留失败 {self.name}: {e}")
+            self._write_btstats()
             self._checkpoint_count += 1
             self._last_checkpoint_ts = time.time()
             self._last_checkpoint_reason = str(reason or 'manual')
@@ -5884,6 +5994,7 @@ class Table:
             self._persist_auto_reservation(exact=True)
         except Exception as e:                    # pragma: no cover - 防御
             logger.warn(f"关闭时写自增预留失败 {self.name}: {e}")
+        self._write_btstats()
         self.bp.close()
         self.wal.close()
 

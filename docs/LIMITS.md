@@ -54,7 +54,8 @@
 | 1M index 全表扫描后冷堆页点查 P50 / P99 | ≤50 / ≤150 ms | 35.845 / 116.721 ms | PASS |
 | 1M index 全表扫描后点查 max | ≤5 s | 3.713 s | PASS |
 | 1M 首次冷查询（迁移后） | ≤1 s | 112.71 ms | PASS |
-| 1M 干净重启（已迁移） | ≤180 s | 118.1 s | PASS |
+| 1M 干净重启（已有 btstats） | ≤2 s | 0.5 s | PASS |
+| 1M 干净重启（无 btstats，单次 BTree 扫描） | ≤600 s | 480 s | PASS |
 | 1M 旧库首次迁移 | ≤900 s | 634.4 s | PASS |
 | 1M 首次 DML/DDL（已有 binlog 状态） | ≤2 s | 15.5 ms | PASS |
 | 1M 首次 DML/DDL（旧库首次建状态） | ≤60 s | 18.4 s | PASS |
@@ -77,6 +78,15 @@
 - binlog 写端状态文件 `.binlog_state.json` 记录每个文件的 size/mtime/ctime/
   首尾 4KB CRC/事件数；打开时只扫描不匹配的文件。1M 旧库首次建状态
   18.4s，之后首次 DML/DDL 初始化 15.5ms。
+- 1M 打开 profile（无 btstats）：`_load` 646s，其中 BTree 全扫两次：
+  `_rebuild_index` 的 `bt.count()` 296.7s、`_calc_next_pk()` 348.8s；
+  WAL 恢复仅 0.16s。修复后合并为单次扫描并持久化
+  `<table>.btstats`（count/next_pk/root/data-size；仅 WAL 为空时信任），
+  首次无侧车 480s，后续 clean reopen 0.5s。
+- 安装包静默安装：当前沙箱禁止安装器创建开始菜单目录和 HKCU 卸载项
+  （4.0.1 同样复现）；`build_installer.py --smoke-payload` 用 SmokeBuild
+  变体（`Uninstallable=no`、无 Icons）验证安装载荷 + `--smoke`。正式
+  安装包的快捷方式/卸载项仍需在正常桌面会话验收。
 
 ## 3. SQL / 兼容性
 

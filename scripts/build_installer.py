@@ -305,17 +305,27 @@ def _sha256(path: Path) -> str:
 
 
 def _build_commands(tool: str, version: str, source: Path, out: Path,
-                    detection: dict) -> tuple:
+                    detection: dict, smoke_build: bool = False) -> tuple:
     """返回 (commands, expected_artifact)。"""
     if tool == 'inno':
         iscc = detection['inno']['command']
-        expected = out / ('LightDB-Studio-Setup-%s.exe' % version)
-        cmd = [iscc,
-               '/DAppVersion=%s' % version,
-               '/DSourceDir=%s' % source,
-               '/DOutputDir=%s' % out,
-               '/DOutputBaseFilename=%s' % expected.stem,
-               str(INSTALLER_ISS)]
+        suffix = '-smoke' if smoke_build else ''
+        expected = out / ('LightDB-Studio-Setup-%s%s.exe' % (version, suffix))
+        if smoke_build:
+            cmd = [iscc,
+                   '/DAppVersion=%s' % version,
+                   '/DSourceDir=%s' % source,
+                   '/DOutputDir=%s' % out,
+                   '/DSmokeBuild=1',
+                   '/DOutputBaseFilename=%s' % expected.stem,
+                   str(INSTALLER_ISS)]
+        else:
+            cmd = [iscc,
+                   '/DAppVersion=%s' % version,
+                   '/DSourceDir=%s' % source,
+                   '/DOutputDir=%s' % out,
+                   '/DOutputBaseFilename=%s' % expected.stem,
+                   str(INSTALLER_ISS)]
         return [cmd], expected
     if tool == 'wix':
         candle = detection['wix']['candle']
@@ -343,7 +353,8 @@ def _planned_commands(tool: str, version: str, source: Path, out: Path) -> list:
 
 def build_installer(version: str = '', source=None, out=None, tool: str = 'auto',
                     dry_run: bool = False, runner=None, detect=None,
-                    build_studio: bool = False) -> dict:
+                    build_studio: bool = False,
+                    smoke_build: bool = False) -> dict:
     """构建安装包；返回构建报告 dict（JSON 可序列化）。
 
     `runner` / `detect` 可注入（单测用 fake 工具/命令）；默认调用真实
@@ -417,8 +428,13 @@ def build_installer(version: str = '', source=None, out=None, tool: str = 'auto'
             json.dumps(report, ensure_ascii=False, indent=2) + '\n',
             encoding='utf-8')
         return report
+    if smoke_build and chosen != 'inno':
+        report.update({'status': 'skipped', 'exit_code': 3,
+                       'reason': 'SmokeBuild 仅支持 Inno Setup'})
+        return report
     report['tool'] = chosen
-    commands, expected = _build_commands(chosen, version, source, out, detection)
+    commands, expected = _build_commands(
+        chosen, version, source, out, detection, smoke_build=smoke_build)
     report['commands_preview'] = [' '.join(str(c) for c in cmd) for cmd in commands]
     report['expected_artifact'] = str(expected)
 
@@ -714,6 +730,99 @@ def smoke_install(installer, tool: str = '', workdir=None, timeout: int = 300,
     return result
 
 
+def smoke_install_payload(installer, workdir=None, timeout: int = 300,
+                          cleanup: bool = True):
+    """SmokeBuild 载荷冒烟：只验证文件安装 + exe --smoke，不写快捷方式/HKCU。
+
+    受限沙箱里 Inno 无法创建开始菜单目录和 HKCU 卸载项（与产品版本无关，
+    4.0.1 也复现）。SmokeBuild 安装器由 installer.iss 的 SmokeBuild=1
+    分支编译（Uninstallable=no、无 [Icons]），因此可在 CI 中验证安装包
+    载荷与启动；生产安装包仍使用完整快捷方式/卸载项。
+    """
+    installer = Path(installer)
+    result = {'status': 'failed', 'exit_code': 1, 'steps': [],
+              'artifact': str(installer), 'tool': 'inno',
+              'install_dir': None, 'reason': ''}
+    if not installer.is_file():
+        result['reason'] = '安装包不存在: %s' % installer
+        return result
+    if workdir is None:
+        base = ROOT / '_analysis_tmp'
+        try:
+            base.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            base = ROOT
+        workdir = Path(tempfile.mkdtemp(prefix='lightdb_payload_smoke_',
+                                        dir=str(base)))
+    workdir = Path(workdir)
+    workdir.mkdir(parents=True, exist_ok=True)
+    install_dir = workdir / 'installed'
+    result['install_dir'] = str(install_dir)
+    install_log = workdir / 'install.log'
+    tmp = workdir / '_temp'
+    tmp.mkdir(parents=True, exist_ok=True)
+    env = os.environ.copy()
+    env['TEMP'] = str(tmp)
+    env['TMP'] = str(tmp)
+    cmd = [str(installer), '/VERYSILENT', '/SUPPRESSMSGBOXES',
+           '/NORESTART', '/SP-', '/DIR=%s' % install_dir,
+           '/LOG=%s' % install_log]
+
+    rc, output = run_command(cmd, cwd=workdir, timeout=timeout, env=env)
+    result['install_rc'] = rc
+    if rc != 0:
+        detail = '安装退出码 %s: %s' % (rc, output[-800:])
+        try:
+            detail += '\n--- install.log ---\n' + install_log.read_text(
+                encoding='utf-8', errors='replace')[-1200:]
+        except OSError:
+            pass
+        result['steps'].append({'name': 'silent_install', 'status': 'FAIL',
+                                'detail': detail})
+        if cleanup:
+            shutil.rmtree(workdir, ignore_errors=True)
+        return result
+    result['steps'].append({'name': 'silent_install', 'status': 'PASS',
+                            'detail': '退出码 0'})
+    exe = install_dir / EXE_NAME
+    if not exe.is_file():
+        result['steps'].append({'name': 'installed_exe', 'status': 'FAIL',
+                                'detail': str(exe)})
+        if cleanup:
+            shutil.rmtree(workdir, ignore_errors=True)
+        return result
+    result['steps'].append({'name': 'installed_exe', 'status': 'PASS',
+                            'detail': str(exe)})
+    home = workdir / 'home'
+    home.mkdir(exist_ok=True)
+    env2 = os.environ.copy()
+    env2['HOME'] = str(home)
+    env2['USERPROFILE'] = str(home)
+    env2['QT_QPA_PLATFORM'] = 'offscreen'
+    env2['LIGHTDB_STUDIO_SUPPRESS_FIRST_RUN'] = '1'
+    src, sout = run_command([str(exe), '--smoke'], cwd=install_dir,
+                            timeout=180, env=env2)
+    result['smoke_rc'] = src
+    if src == 0:
+        result['steps'].append({'name': 'exe_smoke', 'status': 'PASS',
+                                'detail': '--smoke 退出码 0'})
+    else:
+        result['steps'].append({'name': 'exe_smoke', 'status': 'FAIL',
+                                'detail': '--smoke 退出码 %s: %s'
+                                          % (src, sout[-800:])})
+    if cleanup:
+        # SmokeBuild 无卸载器；直接清理临时安装目录即可。
+        shutil.rmtree(install_dir, ignore_errors=True)
+    failed = [s for s in result['steps'] if s['status'] == 'FAIL']
+    result['status'] = 'failed' if failed else 'ok'
+    result['exit_code'] = 1 if failed else 0
+    result['reason'] = ('载荷冒烟失败: ' + '; '.join(s['name'] for s in failed)
+                        if failed else '安装载荷/启动冒烟通过')
+    if cleanup:
+        shutil.rmtree(workdir, ignore_errors=True)
+    return result
+
+
 # ==================== CLI ====================
 
 def _print_summary(report: dict):
@@ -751,6 +860,9 @@ def main(argv=None) -> int:
     ap.add_argument('--dry-run', action='store_true', help='只打印构建命令')
     ap.add_argument('--smoke', action='store_true',
                     help='构建成功后静默安装/卸载冒烟')
+    ap.add_argument('--smoke-payload', action='store_true',
+                    help='构建 SmokeBuild 载荷变体并做安装/启动冒烟'
+                         '（沙箱无快捷方式/HKCU 权限时使用）')
     ap.add_argument('--no-icons', action='store_true',
                     help='冒烟时传 /NOICONS（受限沙箱无法写用户开始菜单）')
     ap.add_argument('--json', default='',
@@ -760,7 +872,8 @@ def main(argv=None) -> int:
     report = build_installer(
         version=args.version, source=args.source or None,
         out=args.out or None, tool=args.tool, dry_run=args.dry_run,
-        build_studio=args.build_studio)
+        build_studio=args.build_studio,
+        smoke_build=bool(args.smoke_payload))
     _print_summary(report)
 
     rc = int(report.get('exit_code', 1))
@@ -772,6 +885,15 @@ def main(argv=None) -> int:
             print('[smoke] %-22s %-4s %s'
                   % (s['name'], s['status'], s['detail']))
         print('[build-installer] 冒烟: %s' % smoke.get('status'))
+        rc = int(smoke.get('exit_code', 1))
+    if (rc == 0 and args.smoke_payload
+            and report.get('status') == 'ok'):
+        smoke = smoke_install_payload(report['artifact'], cleanup=True)
+        report['smoke'] = smoke
+        for s in smoke.get('steps', []):
+            print('[smoke-payload] %-22s %-4s %s'
+                  % (s['name'], s['status'], s['detail']))
+        print('[build-installer] 载荷冒烟: %s' % smoke.get('status'))
         rc = int(smoke.get('exit_code', 1))
     if args.json:
         Path(args.json).parent.mkdir(parents=True, exist_ok=True)

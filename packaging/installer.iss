@@ -4,7 +4,7 @@
 ; 本机未安装 Inno Setup，因此**此脚本未在本机用 ISCC 实际编译过**；
 ; 它由 scripts/build_installer.py 在检测到 ISCC.exe 后以 /D 宏方式调用：
 ;
-;   ISCC.exe /DAppVersion=4.0.6 ^
+;   ISCC.exe /DAppVersion=4.0.7 ^
 ;            /DSourceDir="<repo>\dist\studio\LightDB-Studio" ^
 ;            /DOutputDir="<repo>\dist\installer" ^
 ;            /DOutputBaseFilename="LightDB-Studio-Setup-4.0.0" ^
@@ -29,7 +29,7 @@
 #ifndef AppVersion
   ; 仅默认值：构建脚本会以 /DAppVersion=<lightdb.__version__> 覆盖。
   ; scripts/check_docs.py 会校验这里与 lightdb/__init__.py 一致。
-  #define AppVersion "4.0.6"
+  #define AppVersion "4.0.7"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\dist\studio\LightDB-Studio"
@@ -39,6 +39,11 @@
 #endif
 #ifndef OutputBaseFilename
   #define OutputBaseFilename "LightDB-Studio-Setup-" + AppVersion
+#endif
+#ifndef SmokeBuild
+  ; 仅冒烟/受限沙箱使用：跳过开始菜单、卸载器和 HKCU 注册表写入。
+  ; 正式安装包 SmokeBuild=0，快捷方式/卸载项保持原行为。
+  #define SmokeBuild "0"
 #endif
 
 [Setup]
@@ -56,6 +61,9 @@ DisableProgramGroupPage=yes
 ; 最低权限：普通用户可装到自己的目录（静默 /DIR 冒烟也不需要管理员）
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
+#if SmokeBuild == "1"
+Uninstallable=no
+#endif
 OutputDir={#OutputDir}
 OutputBaseFilename={#OutputBaseFilename}
 Compression=lzma2
@@ -86,6 +94,7 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; \
 Source: "{#SourceDir}\..\..\README.md"; DestDir: "{app}"; \
     Flags: ignoreversion skipifsourcedoesntexist
 
+#if SmokeBuild == "0"
 [Icons]
 ; 开始菜单：主程序 + 卸载入口（Inno 的标准卸载项也会出现在“应用和功能”）
 Name: "{group}\LightDB Studio"; Filename: "{app}\LightDB-Studio.exe"; \
@@ -93,12 +102,14 @@ Name: "{group}\LightDB Studio"; Filename: "{app}\LightDB-Studio.exe"; \
 Name: "{group}\Uninstall LightDB Studio"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\LightDB Studio"; Filename: "{app}\LightDB-Studio.exe"; \
     WorkingDir: "{app}"; Tasks: desktopicon
+#endif
 
 [Run]
 ; 安装完成后可选启动（静默安装不弹）
 Filename: "{app}\LightDB-Studio.exe"; Description: "Launch LightDB Studio"; \
     Flags: nowait postinstall skipifsilent
 
+#if SmokeBuild == "0"
 [UninstallRun]
 ; 卸载前尽量结束正在运行的 Studio（失败不阻塞卸载）
 Filename: "{cmd}"; Parameters: "/c taskkill /IM LightDB-Studio.exe /F"; \
@@ -109,3 +120,4 @@ Filename: "{cmd}"; Parameters: "/c taskkill /IM LightDB-Studio.exe /F"; \
 Type: filesandordirs; Name: "{app}\logs"
 Type: filesandordirs; Name: "{app}\cache"
 Type: files; Name: "{app}\*.log"
+#endif
