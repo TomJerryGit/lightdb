@@ -77,8 +77,14 @@ python scripts\build_installer.py --version 4.0.7 `
 - 静默卸载；
 - 安装目录与卸载注册表项清理。
 
-**仍未覆盖：Authenticode 代码签名**（当前无代码签名证书；
-`verify_release.py` 报告未签名，SmartScreen 可能告警）。
+## 代码签名：无证书，按未签名 beta 验收
+
+本项目没有代码签名证书，也无签名资源可提供。验收范围因此明确为：
+安装、升级、启动、卸载与清理；**不包含 Authenticode 签名**。
+
+4.0.7 安装包与可执行文件保持 **未签名（NotSigned）**：
+`verify_release.py` 如实报告未签名，SmartScreen 可能告警；发布说明提供
+SHA256 供下载后校验，不宣称“已签名”。
 
 ## 备注
 

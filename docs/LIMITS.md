@@ -88,7 +88,8 @@
   目录/注册表清理，以及 4.0.1→4.0.7 覆盖升级/DisplayVersion 全部 PASS）。
   DSH 沙箱会话禁止安装器写开始菜单/HKCU；
   `build_installer.py --smoke-payload` 另提供 SmokeBuild 载荷冒烟。
-  **尚未完成：Authenticode 代码签名**（无证书）；详见
+  **签名：无代码签名证书，4.0.7 作为未签名 beta 发布**；验收不含
+  Authenticode，发布说明提供 SHA256 供校验，SmartScreen 可能告警。详见
   [INSTALLER_ACCEPTANCE_2026-12-17](INSTALLER_ACCEPTANCE_2026-12-17.md)。
 
 ## 3. SQL / 兼容性
