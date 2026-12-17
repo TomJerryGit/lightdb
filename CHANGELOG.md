@@ -6,6 +6,8 @@
   静默安装、开始菜单快捷方式、HKCU 卸载项、`--smoke`、静默卸载、
   目录/注册表清理全部 PASS；记录见
   [INSTALLER_ACCEPTANCE_2026-12-17](docs/INSTALLER_ACCEPTANCE_2026-12-17.md)。
+- 覆盖升级冒烟（4.0.1 → 4.0.7）：旧版安装、新版覆盖、开始菜单、
+  单条卸载项、`DisplayVersion=4.0.7`、`--smoke`、卸载清理全部 PASS。
 - `smoke` 默认工作目录改用仓库 `_analysis_tmp`，失败保留安装日志。
 
 ## v4.0.7（2026-12-16）— BTree 侧车与安装包载荷冒烟

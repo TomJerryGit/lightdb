@@ -36,17 +36,49 @@ python scripts\build_installer.py --version 4.0.7 `
 JSON 报告状态 `smoke.status=ok`、`exit_code=0`；验收结束后开始菜单目录
 和 HKCU Uninstall 项均已清理。
 
+## 覆盖升级：通过（4.0.1 → 4.0.7）
+
+同一正常桌面会话执行：
+
+```powershell
+python scripts\build_installer.py --version 4.0.7 `
+  --source D:\lightdb_project\dist\studio\LightDB-Studio `
+  --out D:\lightdb_project\dist\installer `
+  --smoke `
+  --upgrade-from D:\lightdb_project\dist\installer\LightDB-Studio-Setup-4.0.1.exe `
+  --json D:\lightdb_project\_analysis_tmp\installer_upgrade_401_to_407.json
+```
+
+结果：
+
+```text
+[smoke] upgrade_from_install   PASS 旧版安装退出码 0
+[smoke] silent_install         PASS 退出码 0
+[smoke] installed_exe          PASS
+[smoke] uninstaller            PASS
+[smoke] start_menu_shortcut    PASS
+[smoke] uninstall_registry     PASS 找到 1 条卸载项
+[smoke] upgrade_version        PASS DisplayVersion=4.0.7 (期望 4.0.7)
+[smoke] exe_smoke              PASS --smoke 退出码 0
+[smoke] silent_uninstall       PASS 退出码 0
+[smoke] cleanup_install_dir    PASS 主程序已删除
+[smoke] cleanup_registry       PASS 卸载项已清理
+[build-installer] 冒烟: ok
+```
+
 ## 覆盖范围
 
 - 静默安装到自定义目录；
 - 主程序与卸载器存在；
 - 开始菜单快捷方式创建；
 - HKCU 卸载注册表项创建；
+- 4.0.1 覆盖升级到 4.0.7，`DisplayVersion=4.0.7`；
 - 安装后程序 `--smoke` 启动；
 - 静默卸载；
 - 安装目录与卸载注册表项清理。
 
-未覆盖：覆盖升级（旧版本 → 新版本）、Authenticode 签名。
+**仍未覆盖：Authenticode 代码签名**（当前无代码签名证书；
+`verify_release.py` 报告未签名，SmartScreen 可能告警）。
 
 ## 备注
 

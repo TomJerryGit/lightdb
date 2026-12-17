@@ -85,9 +85,10 @@
   首次无侧车 480s，后续 clean reopen 0.5s。
 - 安装包静默安装：**2026-12-17 正常桌面会话正式验收通过**（4.0.7：
   静默安装、开始菜单快捷方式、HKCU 卸载项、`--smoke`、静默卸载、
-  目录/注册表清理全部 PASS）。DSH 沙箱会话禁止安装器写开始菜单/HKCU；
+  目录/注册表清理，以及 4.0.1→4.0.7 覆盖升级/DisplayVersion 全部 PASS）。
+  DSH 沙箱会话禁止安装器写开始菜单/HKCU；
   `build_installer.py --smoke-payload` 另提供 SmokeBuild 载荷冒烟。
-  覆盖升级尚未验收；详见
+  **尚未完成：Authenticode 代码签名**（无证书）；详见
   [INSTALLER_ACCEPTANCE_2026-12-17](INSTALLER_ACCEPTANCE_2026-12-17.md)。
 
 ## 3. SQL / 兼容性
