@@ -1507,6 +1507,7 @@ class Table:
         if stats is not None:
             self.bt._count = int(stats['btree_count'])
             self._next_pk = int(stats['next_pk'])
+            self._init_last_heap_pid(stats.get('last_heap_pid'))
             return
         count, max_pk = self._scan_btree_stats()
         self.bt._count = count
@@ -1515,6 +1516,41 @@ class Table:
             count, max_pk = self._scan_btree_stats()
             self.bt._count = count
         self._next_pk = max_pk + 1
+        self._init_last_heap_pid(None)
+
+    def _find_last_heap_pid_backwards(self):
+        """从文件尾反向找最后一个堆页，避免冷启动首次 INSERT 全堆扫描。"""
+        total = self.bp.total_pages()
+        try:
+            with open(self.heap_path, 'rb') as fh:
+                for pid in range(total - 1, 0, -1):
+                    fh.seek(pid * PAGE_SIZE)
+                    data = fh.read(24)
+                    if (len(data) >= 17 and data[:4] == b'LDBP'
+                            and data[16] == PAGE_TYPE_HEAP):
+                        return pid
+        except OSError:
+            pass
+        return None
+
+    def _init_last_heap_pid(self, stored):
+        """恢复 _last_heap_pid；侧车缺失时用尾部反向扫描（通常只读几页）。"""
+        try:
+            pid = int(stored) if stored is not None else 0
+        except (TypeError, ValueError):
+            pid = 0
+        if 0 < pid < self.bp.total_pages():
+            try:
+                with open(self.heap_path, 'rb') as fh:
+                    fh.seek(pid * PAGE_SIZE)
+                    data = fh.read(24)
+                if (len(data) >= 17 and data[:4] == b'LDBP'
+                        and data[16] == PAGE_TYPE_HEAP):
+                    self._last_heap_pid = pid
+                    return
+            except OSError:
+                pass
+        self._last_heap_pid = self._find_last_heap_pid_backwards()
 
     def _load_btstats(self):
         path = self._btstats_path()
@@ -1566,6 +1602,8 @@ class Table:
                 'next_pk': int(self._next_pk),
                 'root_page_id': int(self.bt.root_page_id),
                 'data_size': int(os.path.getsize(self.heap_path)),
+                'last_heap_pid': (int(self._last_heap_pid)
+                                  if self._last_heap_pid is not None else None),
             }
             path = self._btstats_path()
             tmp = path.with_suffix('.tmp')

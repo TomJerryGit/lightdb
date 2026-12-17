@@ -1,5 +1,6 @@
 """干净重启不应为了空 WAL 全表扫描构建恢复索引。"""
 import sys
+import json
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -66,6 +67,49 @@ def test_btstats_sidecar_skips_btree_scan_on_clean_reopen(tmp_path, monkeypatch)
             'INSERT INTO t VALUES (4, 40)', {}).get('type') != 'error'
     finally:
         db2.shutdown()
+
+
+def test_last_heap_pid_persisted_and_loaded_after_reopen(tmp_path, monkeypatch):
+    """重启后首次 INSERT 不应从第 1 页扫描整个堆文件。"""
+    path = str(tmp_path / 'last_heap_pid')
+    db = Database(path)
+    ex = Executor(db)
+    try:
+        ex.execute_sql('CREATE TABLE t (id INT PRIMARY KEY, v INT)', {})
+        ex.execute_sql('INSERT INTO t VALUES (1, 10), (2, 20)', {})
+    finally:
+        db.shutdown()
+    stats_path = tmp_path / 'last_heap_pid' / 't.btstats'
+    stats = json.loads(stats_path.read_text(encoding='utf-8'))
+    assert stats.get('last_heap_pid') is not None
+
+    # 模拟旧侧车没有 last_heap_pid：回退到文件尾反向查找堆页。
+    old = dict(stats)
+    old.pop('last_heap_pid', None)
+    stats_path.write_text(json.dumps(old), encoding='utf-8')
+    db2 = Database(path)
+    try:
+        tbl = db2.get_table('t')
+        assert tbl._last_heap_pid is not None
+        assert Executor(db2).execute_sql(
+            'INSERT INTO t VALUES (3, 30)', {}).get('type') != 'error'
+    finally:
+        db2.shutdown()
+    stats = json.loads(stats_path.read_text(encoding='utf-8'))
+    assert stats.get('last_heap_pid') is not None
+
+    # 侧车有字段时不应再触发反向扫描。
+    def forbidden(self):
+        raise AssertionError('last_heap_pid should come from btstats')
+
+    monkeypatch.setattr(Table, '_find_last_heap_pid_backwards', forbidden)
+    db3 = Database(path)
+    try:
+        assert db3.get_table('t')._last_heap_pid == stats['last_heap_pid']
+        assert Executor(db3).execute_sql(
+            'INSERT INTO t VALUES (4, 40)', {}).get('type') != 'error'
+    finally:
+        db3.shutdown()
 
 
 def test_reopen_uses_persisted_mvcc_epoch(tmp_path, monkeypatch):

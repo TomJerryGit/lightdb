@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased（2026-12-17）— 正式安装包桌面验收
+## Unreleased（2026-12-17）— 安装验收、cold-open 写入修复与 20min soak
 
 - 正常桌面会话运行 `build_installer.py --version 4.0.7 --smoke`：
   静默安装、开始菜单快捷方式、HKCU 卸载项、`--smoke`、静默卸载、
@@ -11,6 +11,16 @@
 - `smoke` 默认工作目录改用仓库 `_analysis_tmp`，失败保留安装日志。
 - **签名状态**：无代码签名证书，4.0.7 保持未签名 beta 发布；验收不含
   Authenticode，发布说明提供 SHA256 校验，SmartScreen 可能告警。
+- 20 分钟 1M soak：0 错误、WAL 峰值 1.05MB、checkpoint 477 次、
+  binlog 83→100 文件、重启行数 1,437,149 完全匹配；**RSS 194.7→445.4MB
+  门禁 FAIL**（BP 已封顶 16384 页并驱逐 268,974 页）。详见
+  [SOAK_2026-12-17](docs/SOAK_2026-12-17.md)。
+- 修复 cold-open 首次 INSERT 全堆扫描：`_last_heap_pid` 写入 `.btstats`
+  并支持文件尾反向回退；1M 单条 INSERT 229.377s→0.02s。
+- 修复多线程共享 Executor 时 `_exec_depth` 非线程局部导致 slowlog 记录
+  丢失；soak 中 slowlog 记录恢复为 19 条。
+- 新增 `scripts/soak_test.py`：指标采样、阈值保护、重启校验、JSON 报告。
+- 全量回归：2283 passed，45 skipped，1 xfailed。
 
 ## v4.0.7（2026-12-16）— BTree 侧车与安装包载荷冒烟
 

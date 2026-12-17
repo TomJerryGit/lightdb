@@ -91,6 +91,11 @@
   **签名：无代码签名证书，4.0.7 作为未签名 beta 发布**；验收不含
   Authenticode，发布说明提供 SHA256 供校验，SmartScreen 可能告警。详见
   [INSTALLER_ACCEPTANCE_2026-12-17](INSTALLER_ACCEPTANCE_2026-12-17.md)。
+- 2026-12-17 20min 1M soak（预热 300s，10 writers / 2 readers）：
+  0 错误、WAL 峰值 1.05MB、checkpoint 477 次、binlog 83→100 文件、
+  slowlog 19 条、重启行数 1,437,149 匹配；**RSS 194.7→445.4MB 门禁 FAIL**
+  （BP 已封顶 16384 页并驱逐 268,974 页）。详见
+  [SOAK_2026-12-17](SOAK_2026-12-17.md)。
 
 ## 3. SQL / 兼容性
 

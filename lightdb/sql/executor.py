@@ -536,6 +536,9 @@ class Executor:
             self.slowlog = None
         #: 递归执行深度：只有最外层语句记一次慢查询（子查询/CTE 不重复计）
         self._exec_depth = 0
+        # 多线程共享同一个 Executor 时，递归深度必须是线程局部的；
+        # 否则并发执行会让深度永远回不到 0，慢查询永远不记录。
+        self._exec_depth_local = threading.local()
 
         # 密码策略（`CREATE USER` 强口令校验用；`SET PASSWORD POLICY` 可改）
         try:
@@ -728,7 +731,8 @@ class Executor:
         # 由这里兜底，避免子查询在无事务上下文里重新执行。
         prev_session = getattr(self, '_active_session', None)
         self._active_session = session
-        self._exec_depth = int(getattr(self, '_exec_depth', 0)) + 1
+        self._exec_depth_local.value = int(
+            getattr(self._exec_depth_local, 'value', 0)) + 1
         result = None
         try:
             # ★ P1 阶段 1.1：执行期鉴权（在**分发之前**做，拒绝的语句不会
@@ -839,8 +843,9 @@ class Executor:
             # ★ task-70：慢查询记录（真实耗时；只有最外层语句记一次）。
             #   放在 finally 里，成功/失败/异常分支都能记到；阈值由
             #   `LIGHTDB_SLOW_QUERY_MS` 控制（默认 500ms）。
-            self._exec_depth = max(0, int(getattr(self, '_exec_depth', 1)) - 1)
-            if self._exec_depth == 0:
+            self._exec_depth_local.value = max(
+                0, int(getattr(self._exec_depth_local, 'value', 1)) - 1)
+            if self._exec_depth_local.value == 0:
                 try:
                     self._record_slow_query(parsed, session, result,
                                             time.time() - start)
