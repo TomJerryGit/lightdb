@@ -278,7 +278,8 @@ class _FakeInstallEnv:
 
     def lookup(self, install_dir):
         self.registry_calls += 1
-        return ([{'display_name': 'LightDB Studio'}]
+        return ([{'display_name': 'LightDB Studio',
+                  'DisplayVersion': '4.0.7'}]
                 if self.registry_calls == 1 else None)
 
 
@@ -320,6 +321,26 @@ def test_smoke_install_failure_branches(tmp_path):
 
     missing = bi.smoke_install(tmp_path / 'nope.exe')
     assert missing['status'] == 'skipped' and missing['exit_code'] == 3
+
+
+@pytest.mark.skipif(sys.platform != 'win32', reason='Windows 安装包冒烟')
+def test_smoke_upgrade_flow(tmp_path):
+    old = tmp_path / 'LightDB-Studio-Setup-4.0.1.exe'
+    new = tmp_path / 'LightDB-Studio-Setup-4.0.7.exe'
+    old.write_bytes(b'fake-old')
+    new.write_bytes(b'fake-new')
+    env = _FakeInstallEnv()
+    result = bi.smoke_install(
+        new, workdir=tmp_path / 'upgrade_work', runner=env.runner,
+        registry_lookup=env.lookup, no_icons=True, cleanup=True,
+        upgrade_from=old, expected_version='4.0.7')
+    assert result['status'] == 'ok', result
+    steps = {s['name']: s['status'] for s in result['steps']}
+    assert steps['upgrade_from_install'] == 'PASS'
+    assert steps['silent_install'] == 'PASS'
+    assert steps['upgrade_version'] == 'PASS'
+    assert any(c[0].endswith('4.0.1.exe') for c in env.calls)
+    assert any(c[0].endswith('4.0.7.exe') for c in env.calls)
 
 
 # ==================== verify_release ====================

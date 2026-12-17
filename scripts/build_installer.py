@@ -538,7 +538,8 @@ def _start_menu_shortcut_path() -> Path:
 
 def smoke_install(installer, tool: str = '', workdir=None, timeout: int = 300,
                   runner=None, registry_lookup=None, check_shortcuts: bool = True,
-                  no_icons: bool = False, cleanup: bool = False) -> dict:
+                  no_icons: bool = False, cleanup: bool = False,
+                  upgrade_from=None, expected_version: str = '') -> dict:
     """静默安装到临时目录 → 检查 exe/快捷方式/卸载项 → exe --smoke →
     静默卸载 → 确认清理。返回分步报告（JSON 可序列化）。
 
@@ -552,7 +553,8 @@ def smoke_install(installer, tool: str = '', workdir=None, timeout: int = 300,
     installer = Path(installer)
     result = {'status': 'skipped', 'exit_code': 3, 'steps': [],
               'artifact': str(installer), 'tool': tool or None,
-              'install_dir': None, 'reason': ''}
+              'install_dir': None, 'reason': '',
+              'upgrade_from': str(upgrade_from) if upgrade_from else None}
 
     if not installer.is_file():
         result['reason'] = '安装包不存在: %s' % installer
@@ -605,6 +607,35 @@ def smoke_install(installer, tool: str = '', workdir=None, timeout: int = 300,
             return run_command(cmd, cwd=workdir, timeout=timeout,
                                env=smoke_env)
         return run(cmd, cwd=workdir, timeout=timeout)
+
+    # 覆盖升级：先安装旧版到同一目录，再由新安装包覆盖。
+    if upgrade_from:
+        old = Path(upgrade_from)
+        if not old.is_file():
+            step('upgrade_from_install', 'FAIL',
+                 '旧安装包不存在: %s' % old)
+            result.update({'status': 'failed', 'exit_code': 1,
+                           'reason': '旧安装包不存在'})
+            return result
+        old_log = workdir / 'install_old.log'
+        old_cmd = [str(old), '/VERYSILENT', '/SUPPRESSMSGBOXES',
+                   '/NORESTART', '/SP-', '/DIR=%s' % install_dir,
+                   '/LOG=%s' % old_log]
+        if no_icons:
+            old_cmd.append('/NOICONS')
+        orc, oout = _run_installer(old_cmd)
+        if orc != 0:
+            detail = '旧版安装退出码 %s: %s' % (orc, oout[-800:])
+            try:
+                detail += '\n--- install_old.log ---\n' + old_log.read_text(
+                    encoding='utf-8', errors='replace')[-1200:]
+            except OSError:
+                pass
+            step('upgrade_from_install', 'FAIL', detail)
+            result.update({'status': 'failed', 'exit_code': 1,
+                           'reason': '旧版安装失败'})
+            return result
+        step('upgrade_from_install', 'PASS', '旧版安装退出码 0')
 
     rc, output = _run_installer(install_cmd)
     result['install_rc'] = rc
@@ -665,6 +696,14 @@ def smoke_install(installer, tool: str = '', workdir=None, timeout: int = 300,
         if entries:
             step('uninstall_registry', 'PASS', '找到 %d 条卸载项' % len(entries))
             result['registry_entries'] = entries
+            if expected_version:
+                versions = [str(e.get('DisplayVersion') or '')
+                            for e in entries]
+                version_ok = expected_version in versions
+                step('upgrade_version', 'PASS' if version_ok else 'FAIL',
+                     'DisplayVersion=%s (期望 %s)'
+                     % (','.join(v for v in versions if v) or '<空>',
+                        expected_version))
         else:
             step('uninstall_registry', 'FAIL', 'HKCU/HKLM Uninstall 下未找到 LightDB Studio')
 
@@ -872,6 +911,8 @@ def main(argv=None) -> int:
     ap.add_argument('--dry-run', action='store_true', help='只打印构建命令')
     ap.add_argument('--smoke', action='store_true',
                     help='构建成功后静默安装/卸载冒烟')
+    ap.add_argument('--upgrade-from', default='',
+                    help='覆盖升级冒烟：先静默安装该旧安装包，再安装新版')
     ap.add_argument('--smoke-payload', action='store_true',
                     help='构建 SmokeBuild 载荷变体并做安装/启动冒烟'
                          '（沙箱无快捷方式/HKCU 权限时使用）')
@@ -891,7 +932,9 @@ def main(argv=None) -> int:
     rc = int(report.get('exit_code', 1))
     if rc == 0 and args.smoke and report.get('status') == 'ok':
         smoke = smoke_install(report['artifact'], no_icons=args.no_icons,
-                              cleanup=True)
+                              cleanup=True,
+                              upgrade_from=args.upgrade_from or None,
+                              expected_version=report.get('version', ''))
         report['smoke'] = smoke
         for s in smoke.get('steps', []):
             print('[smoke] %-22s %-4s %s'
