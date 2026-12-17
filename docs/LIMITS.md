@@ -83,10 +83,12 @@
   WAL 恢复仅 0.16s。修复后合并为单次扫描并持久化
   `<table>.btstats`（count/next_pk/root/data-size；仅 WAL 为空时信任），
   首次无侧车 480s，后续 clean reopen 0.5s。
-- 安装包静默安装：当前沙箱禁止安装器创建开始菜单目录和 HKCU 卸载项
-  （4.0.1 同样复现）；`build_installer.py --smoke-payload` 用 SmokeBuild
-  变体（`Uninstallable=no`、无 Icons）验证安装载荷 + `--smoke`。正式
-  安装包的快捷方式/卸载项仍需在正常桌面会话验收。
+- 安装包静默安装：**2026-12-17 正常桌面会话正式验收通过**（4.0.7：
+  静默安装、开始菜单快捷方式、HKCU 卸载项、`--smoke`、静默卸载、
+  目录/注册表清理全部 PASS）。DSH 沙箱会话禁止安装器写开始菜单/HKCU；
+  `build_installer.py --smoke-payload` 另提供 SmokeBuild 载荷冒烟。
+  覆盖升级尚未验收；详见
+  [INSTALLER_ACCEPTANCE_2026-12-17](INSTALLER_ACCEPTANCE_2026-12-17.md)。
 
 ## 3. SQL / 兼容性
 

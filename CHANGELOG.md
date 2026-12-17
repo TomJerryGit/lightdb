@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased（2026-12-17）— 正式安装包桌面验收
+
+- 正常桌面会话运行 `build_installer.py --version 4.0.7 --smoke`：
+  静默安装、开始菜单快捷方式、HKCU 卸载项、`--smoke`、静默卸载、
+  目录/注册表清理全部 PASS；记录见
+  [INSTALLER_ACCEPTANCE_2026-12-17](docs/INSTALLER_ACCEPTANCE_2026-12-17.md)。
+- `smoke` 默认工作目录改用仓库 `_analysis_tmp`，失败保留安装日志。
+
 ## v4.0.7（2026-12-16）— BTree 侧车与安装包载荷冒烟
 
 ### Fixed

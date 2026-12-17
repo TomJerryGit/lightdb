@@ -1,0 +1,55 @@
+# 正式安装包桌面验收记录（2026-12-17）
+
+## 环境
+
+- Windows 10 x64
+- 正常交互式 Windows PowerShell 会话（非 DSH 沙箱）
+- 安装包：`dist/installer/LightDB-Studio-Setup-4.0.7.exe`
+- 安装包 SHA256：`903211b46b435628f554a03eb8c73bcdc2b54683370c65a134c9e05589460c7a`
+- 命令：
+
+```powershell
+Set-Location D:\lightdb_project
+
+python scripts\build_installer.py --version 4.0.7 `
+  --source D:\lightdb_project\dist\studio\LightDB-Studio `
+  --out D:\lightdb_project\dist\installer `
+  --smoke `
+  --json D:\lightdb_project\_analysis_tmp\installer_smoke_407.json
+```
+
+## 结果：通过
+
+```text
+[smoke] silent_install         PASS 退出码 0
+[smoke] installed_exe          PASS
+[smoke] uninstaller            PASS
+[smoke] start_menu_shortcut    PASS
+[smoke] uninstall_registry     PASS 找到 1 条卸载项
+[smoke] exe_smoke              PASS --smoke 退出码 0
+[smoke] silent_uninstall       PASS 退出码 0
+[smoke] cleanup_install_dir    PASS 主程序已删除
+[smoke] cleanup_registry       PASS 卸载项已清理
+[build-installer] 冒烟: ok
+```
+
+JSON 报告状态 `smoke.status=ok`、`exit_code=0`；验收结束后开始菜单目录
+和 HKCU Uninstall 项均已清理。
+
+## 覆盖范围
+
+- 静默安装到自定义目录；
+- 主程序与卸载器存在；
+- 开始菜单快捷方式创建；
+- HKCU 卸载注册表项创建；
+- 安装后程序 `--smoke` 启动；
+- 静默卸载；
+- 安装目录与卸载注册表项清理。
+
+未覆盖：覆盖升级（旧版本 → 新版本）、Authenticode 签名。
+
+## 备注
+
+DSH 沙箱会话内安装器无法访问 `%TEMP%`、开始菜单与 HKCU；同一 4.0.1
+旧安装包也失败。正式验收必须在正常桌面会话执行。smoke 脚本默认工作目录
+已改为仓库 `_analysis_tmp`，失败时保留 `install.log`。
