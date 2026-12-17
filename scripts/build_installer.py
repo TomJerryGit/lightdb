@@ -559,15 +559,27 @@ def smoke_install(installer, tool: str = '', workdir=None, timeout: int = 300,
         return result
     tool = tool or ('inno' if installer.suffix.lower() == '.exe' else 'wix')
     result['tool'] = tool
-    workdir = Path(workdir or tempfile.mkdtemp(prefix='lightdb_installer_smoke_'))
+    if workdir is None:
+        # 不使用系统 %TEMP%：受限会话/沙箱里安装器可能无法在其中创建
+        # is-*.tmp（直接 exit 1 且无日志）。工作区目录已验证可写。
+        base = ROOT / '_analysis_tmp'
+        try:
+            base.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            base = ROOT
+        workdir = Path(tempfile.mkdtemp(prefix='lightdb_installer_smoke_',
+                                        dir=str(base)))
+    workdir = Path(workdir)
     workdir.mkdir(parents=True, exist_ok=True)
     install_dir = workdir / 'installed'
     result['install_dir'] = str(install_dir)
+    result['workdir'] = str(workdir)
 
     def step(name, status, detail=''):
         result['steps'].append({'name': name, 'status': status, 'detail': detail})
 
     install_log = workdir / 'install.log'
+    result['install_log'] = str(install_log)
     if tool == 'inno':
         install_cmd = [str(installer), '/VERYSILENT', '/SUPPRESSMSGBOXES',
                        '/NORESTART', '/SP-', '/DIR=%s' % install_dir,
