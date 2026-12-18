@@ -72,6 +72,8 @@
 Studio 打包版 --smoke：PASS
 4.0.8 --smoke-payload：silent_install / installed_exe / exe_smoke PASS
 20min soak：9/9 gate PASS
+1h soak：9/9 gate PASS（500,497 写入 / 73,782 读取 / 0 错误）
+200k crash recovery：2/2 PASS（两次 TerminateProcess，恢复后行数/连续 ID 正确）
 check_docs / check_claims / repo hygiene：PASS
 ```
 
@@ -80,9 +82,13 @@ check_docs / check_claims / repo hygiene：PASS
 
 ## 已知限制
 
-- 20 分钟 soak 是快速稳定性测试，**不等价于 24h soak**；24h 尚未执行。
-- v5 数据目录已达到 2,150,415 行 / 9.13GB，不再是 1M 数据；
+- 1h/20 分钟 soak 是快速稳定性测试，**不等价于 24h soak**；24h 尚未执行。
+- v5 数据目录在 1h soak 后已达到 2,650,912 行；不再是 1M 数据；
   后续 1M 基准应使用独立目录。
+- 200k crash recovery 是进程强制终止测试，不是断电/掉缓存测试；
+  恢复 open 约 18s（WAL 使 btstats 失效后的回退扫描），clean reopen 约 0.09s。
+  详见 [SOAK_1H_20261218](SOAK_1H_20261218.md) 与
+  [CRASH_RECOVERY_20261218](CRASH_RECOVERY_20261218.md)。
 - 1M 无 btstats 首次打开仍需 480s（单次 BTree 扫描）；有侧车后 0.5s。
 - 安装包未签名；无代码签名证书。
 - 10M 未验证。

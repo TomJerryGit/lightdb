@@ -34,6 +34,12 @@
 - 新增 `scripts/soak_test.py`：指标采样、阈值保护、重启校验、JSON 报告。
 - 全量回归：**2285 passed，45 skipped，1 xfailed**（首轮全量中 1 个 GUI
   查询用例偶发失败；该测试文件连续 5 次与全量复跑均通过）。
+- 1h 有界 soak：9/9 门禁 PASS；写入 500,497 行、读取 73,782 次、0 错误，
+  RSS 119.3→116.0MB、private 335.9→338.1MB、key_conds=0，重启行数
+  2,650,912 匹配。详见 [SOAK_1H_20261218](docs/SOAK_1H_20261218.md)。
+- 200k 进程崩溃恢复：2 次 TerminateProcess 均 PASS；恢复 redo 304/300 条、
+  undo 0、行数/连续 ID/已报告行存在；恢复 open 17.9/18.0s，clean reopen
+  0.10/0.09s。详见 [CRASH_RECOVERY_20261218](docs/CRASH_RECOVERY_20261218.md)。
 
 ## v4.0.7（2026-12-16）— BTree 侧车与安装包载荷冒烟
 

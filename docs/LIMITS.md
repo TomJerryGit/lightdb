@@ -98,6 +98,11 @@
   binlog 131→153 文件、slowlog 17 条、BP 复用 403,137 次、
   `lock_key_conds=0`、重启行数 2,150,415 匹配。详见
   [SOAK_2026-12-17](SOAK_2026-12-17.md)。
+- 2026-12-18 1h 有界 soak 与 200k 崩溃恢复：1h soak 9/9 PASS
+  （RSS 119.3→116.0MB、private 335.9→338.1MB，重启行数 2,650,912 匹配）；
+  200k 进程强制终止恢复 2/2 PASS（恢复 open 约 18s、clean reopen 约 0.09s；
+  非断电测试）。详见 [SOAK_1H_20261218](SOAK_1H_20261218.md)、
+  [CRASH_RECOVERY_20261218](CRASH_RECOVERY_20261218.md)。
 
 ## 3. SQL / 兼容性
 
