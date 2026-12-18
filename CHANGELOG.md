@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased（2026-12-17）— 安装验收、cold-open 写入修复与 20min soak
+## v4.0.8（2026-12-18）— 安装验收、cold-open 写入修复与 20min soak
 
 - 正常桌面会话运行 `build_installer.py --version 4.0.7 --smoke`：
   静默安装、开始菜单快捷方式、HKCU 卸载项、`--smoke`、静默卸载、

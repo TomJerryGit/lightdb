@@ -1,26 +1,26 @@
-﻿# LightDB Studio
+# LightDB Studio
 
 > 纯 Python 实现的 MySQL 兼容数据库引擎 · 图形化管理工具（LightDB Studio）· Web 版
 
 [![Python](https://img.shields.io/badge/python-3.8+-blue.svg)]()
 [![License](https://img.shields.io/badge/license-MIT-green.svg)]()
-[![Version](https://img.shields.io/badge/version-4.0.7-blue.svg)]()
+[![Version](https://img.shields.io/badge/version-4.0.8-blue.svg)]()
 [![Status](https://img.shields.io/badge/status-beta-orange.svg)]()
 
-> 📦 **4.0.7 发布材料**：[CHANGELOG](CHANGELOG.md) ·
-> [RELEASE_NOTES](docs/RELEASE_NOTES_4.0.7.md) ·
+> 📦 **4.0.8 发布材料**：[CHANGELOG](CHANGELOG.md) ·
+> [RELEASE_NOTES](docs/RELEASE_NOTES_4.0.8.md) ·
 > [审计结项报告](docs/AUDIT_CLOSURE.md) ·
 > [嵌入式最小示例](examples/embedded/README.md) ·
 > [签名状态](docs/RELEASE_SIGNING.md) ·
 > [路线图完成项/backlog](docs/review/04_ROADMAP.md) ·
-> 安装包 `dist/installer/LightDB-Studio-Setup-4.0.7.exe`、便携 zip
-> `dist/release/LightDB-Studio-4.0.7-win64.zip`、wheel
-> `dist/release/lightdb_studio-4.0.7-py3-none-any.whl`
-> （未签名；安装包静默冒烟失败，SHA256 见发布说明）。
+> 安装包 `dist/installer/LightDB-Studio-Setup-4.0.8.exe`、便携 zip
+> `dist/release/LightDB-Studio-4.0.8-win64.zip`、wheel
+> `dist/release/lightdb_studio-4.0.8-py3-none-any.whl`
+> （未签名；4.0.7 桌面安装/升级验收通过，4.0.8 载荷冒烟 PASS，SHA256 见发布说明）。
 > 下方"当前实测状态"各节写于 2026-10-19 审计基线，最新交付与实测以
 > CHANGELOG/发布说明为准。
 
-## 当前状态（2026-12-14，v4.0.7）
+## 当前状态（2026-12-18，v4.0.8）
 
 - **定位**：免费、轻量、本地优先的 MySQL 兼容数据库 + Studio/Web 管理工具；
   明确限制见 [LIMITS](docs/LIMITS.md) 与 [POSITIONING](docs/POSITIONING.md)。<!-- claim:C-00 -->
@@ -35,7 +35,7 @@
   Navicat 10 手工试用（未系统验收；[CLIENT_COMPATIBILITY](docs/CLIENT_COMPATIBILITY.md)）。<!-- claim:C-03 -->
 - **CI 门禁**：0 failed + 用例数下限 2000 + skip ≤8% + benchmark + GUI perf + packaging
   （自托管 runner；基线见 [CI_BASELINE](docs/CI_BASELINE.md)）。<!-- claim:C-01 -->
-- **发布**：4.0.7 便携 zip + wheel（未签名，SHA256 见发布说明）。<!-- claim:C-05 -->
+- **发布**：4.0.8 便携 zip + wheel（未签名，SHA256 见发布说明）。<!-- claim:C-05 -->
 
 
 ---
@@ -169,8 +169,8 @@
 
 - **打包可安装**：wheel 现在包含 `lightdb` 引擎包 + `lightdb_studio` + `web`；入口
   `lightdb-server`（引擎）/ `lightdb-studio`（桌面）/ `lightdb-studio-web`（Web）；
-  版本单一来源 `lightdb.__version__ = 4.0.7`；`python scripts/check_packaging.py` 验收。
-  实测：`pip install <wheel>` 后 `lightdb-server --version` → `LightDB 4.0.7`。
+  版本单一来源 `lightdb.__version__ = 4.0.8`；`python scripts/check_packaging.py` 验收。
+  实测：`pip install <wheel>` 后 `lightdb-server --version` → `LightDB 4.0.8`。
 - **CI**：`.github/workflows/ci.yml`（Windows：install → compileall → pytest → benchmark gate →
   packaging check）；本地等价命令 `scripts/ci.ps1`。
 - **Studio 死代码已删（决策 3）**：44 个模块 / 15,728 行 + 6 个死测试文件；`lightdb_studio` 从

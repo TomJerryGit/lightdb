@@ -1,7 +1,7 @@
-﻿# lightdb/__init__.py
+# lightdb/__init__.py
 """LightDB - Python 实现的 MySQL 兼容数据库"""
 
-__version__ = "4.0.7"
+__version__ = "4.0.8"
 __author__ = "LightDB Team"
 __license__ = "MIT"
 
