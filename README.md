@@ -16,7 +16,7 @@
 > 安装包 `dist/installer/LightDB-Studio-Setup-4.0.8.exe`、便携 zip
 > `dist/release/LightDB-Studio-4.0.8-win64.zip`、wheel
 > `dist/release/lightdb_studio-4.0.8-py3-none-any.whl`
-> （未签名；4.0.7 桌面安装/升级验收通过，4.0.8 载荷冒烟 PASS，SHA256 见发布说明）。
+> （未签名；4.0.8 桌面安装/升级验收通过，SHA256 见发布说明）。
 > 下方"当前实测状态"各节写于 2026-10-19 审计基线，最新交付与实测以
 > CHANGELOG/发布说明为准。
 

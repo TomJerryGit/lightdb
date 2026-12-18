@@ -83,14 +83,15 @@
   WAL 恢复仅 0.16s。修复后合并为单次扫描并持久化
   `<table>.btstats`（count/next_pk/root/data-size；仅 WAL 为空时信任），
   首次无侧车 480s，后续 clean reopen 0.5s。
-- 安装包静默安装：**2026-12-17 正常桌面会话正式验收通过**（4.0.7：
-  静默安装、开始菜单快捷方式、HKCU 卸载项、`--smoke`、静默卸载、
-  目录/注册表清理，以及 4.0.1→4.0.7 覆盖升级/DisplayVersion 全部 PASS）。
+- 安装包静默安装：**2026-12-17/18 正常桌面会话正式验收通过**
+  （4.0.7 完整安装/卸载与 4.0.1→4.0.7 升级；4.0.8 完整安装/卸载与
+  4.0.7→4.0.8 覆盖升级、`DisplayVersion=4.0.8` 全部 PASS）。
   DSH 沙箱会话禁止安装器写开始菜单/HKCU；
   `build_installer.py --smoke-payload` 另提供 SmokeBuild 载荷冒烟。
-  **签名：无代码签名证书，4.0.7 作为未签名 beta 发布**；验收不含
+  **签名：无代码签名证书，4.0.8 作为未签名 beta 发布**；验收不含
   Authenticode，发布说明提供 SHA256 供校验，SmartScreen 可能告警。详见
-  [INSTALLER_ACCEPTANCE_2026-12-17](INSTALLER_ACCEPTANCE_2026-12-17.md)。
+  [INSTALLER_ACCEPTANCE_2026-12-17](INSTALLER_ACCEPTANCE_2026-12-17.md)、
+  [INSTALLER_ACCEPTANCE_2026-12-18](INSTALLER_ACCEPTANCE_2026-12-18.md)。
 - 2026-12-17/18 20min 1M soak（预热 300s，10 writers / 2 readers）：
   **9 项门禁全部 PASS**（v5）：0 错误、RSS 118.8→119.5MB、
   private 335.2→334.6MB、WAL 峰值 1.01MB、checkpoint 653 次、

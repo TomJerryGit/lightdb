@@ -9,7 +9,11 @@
 - 覆盖升级冒烟（4.0.1 → 4.0.7）：旧版安装、新版覆盖、开始菜单、
   单条卸载项、`DisplayVersion=4.0.7`、`--smoke`、卸载清理全部 PASS。
 - `smoke` 默认工作目录改用仓库 `_analysis_tmp`，失败保留安装日志。
-- **签名状态**：无代码签名证书，4.0.7 保持未签名 beta 发布；验收不含
+- 4.0.8 正常桌面完整验收通过（4.0.7→4.0.8 覆盖升级）：静默安装、
+  主程序/卸载器、开始菜单、HKCU 卸载项、`DisplayVersion=4.0.8`、
+  `--smoke`、静默卸载、目录/注册表清理全部 PASS；记录见
+  [INSTALLER_ACCEPTANCE_2026-12-18](docs/INSTALLER_ACCEPTANCE_2026-12-18.md)。
+- **签名状态**：无代码签名证书，4.0.8 保持未签名 beta 发布；验收不含
   Authenticode，发布说明提供 SHA256 校验，SmartScreen 可能告警。
 - 20 分钟 1M soak（v5）：**9 项门禁全部 PASS**，0 错误，RSS
   118.8→119.5MB、private 335.2→334.6MB、WAL 峰值 1.01MB、
