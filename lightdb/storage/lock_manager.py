@@ -117,9 +117,10 @@ class LockManager:
         key = (table_name, pk_value) 或 ('TABLE', table_name)
         """
         deadline = time.time() + timeout
-        cond = self._get_key_cond(key)
 
         with self.lock:
+            # 持锁获取/创建 Condition，避免与 release 的回收竞态导致丢失通知。
+            cond = self._get_key_cond(key)
             while True:
                 if self._can_acquire(key, lock_type, txn_id):
                     self._grant(key, lock_type, txn_id)
@@ -220,6 +221,19 @@ class LockManager:
                     if cond is not None:
                         cond.notify_all()
                         notified.add(k)
+
+            # 只保留仍有持有者或等待者的 key；autocommit 每个新主键
+            # 都会创建 Condition，不回收会无限累积。
+            for key in released_keys:
+                self._prune_key_cond(key)
+
+    def _prune_key_cond(self, key):
+        """无锁且无等待者时回收 key 的 Condition（调用方持 self.lock）。"""
+        if self.locks.get(key):
+            return
+        if self._waiters.get(key):
+            return
+        self.key_conds.pop(key, None)
 
     # ==================== 内部: 授予/检查 ====================
 

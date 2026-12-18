@@ -11,16 +11,25 @@
 - `smoke` 默认工作目录改用仓库 `_analysis_tmp`，失败保留安装日志。
 - **签名状态**：无代码签名证书，4.0.7 保持未签名 beta 发布；验收不含
   Authenticode，发布说明提供 SHA256 校验，SmartScreen 可能告警。
-- 20 分钟 1M soak：0 错误、WAL 峰值 1.05MB、checkpoint 477 次、
-  binlog 83→100 文件、重启行数 1,437,149 完全匹配；**RSS 194.7→445.4MB
-  门禁 FAIL**（BP 已封顶 16384 页并驱逐 268,974 页）。详见
+- 20 分钟 1M soak（v5）：**9 项门禁全部 PASS**，0 错误，RSS
+  118.8→119.5MB、private 335.2→334.6MB、WAL 峰值 1.01MB、
+  checkpoint 653 次、binlog 131→153 文件、slowlog 17 条、
+  BP 复用 403,137 次、`lock_key_conds=0`、重启行数 2,150,415 匹配。
+  前期 v2/v3/v4 的 RSS FAIL 记录与根因见
   [SOAK_2026-12-17](docs/SOAK_2026-12-17.md)。
+- 修复 `LockManager.key_conds` 永远不回收：每个新主键一个 Condition
+  曾使 20min soak RSS 从 194.7MB 涨到 445.4MB；无锁且无等待者时回收，
+  acquire 持锁创建 Condition 避免竞态；期末 key_conds=0。
+- BufferPool 增加安全 Page 缓冲复用（引用计数保护）、`readinto` 读取、
+  bytearray 直接写入，去掉 4KB 临时拷贝 churn；BP 驱逐 403,138 次，
+  复用 403,137 次。
 - 修复 cold-open 首次 INSERT 全堆扫描：`_last_heap_pid` 写入 `.btstats`
   并支持文件尾反向回退；1M 单条 INSERT 229.377s→0.02s。
 - 修复多线程共享 Executor 时 `_exec_depth` 非线程局部导致 slowlog 记录
-  丢失；soak 中 slowlog 记录恢复为 19 条。
+  丢失；soak 中 slowlog 记录恢复。
 - 新增 `scripts/soak_test.py`：指标采样、阈值保护、重启校验、JSON 报告。
-- 全量回归：2283 passed，45 skipped，1 xfailed。
+- 全量回归：**2285 passed，45 skipped，1 xfailed**（首轮全量中 1 个 GUI
+  查询用例偶发失败；该测试文件连续 5 次与全量复跑均通过）。
 
 ## v4.0.7（2026-12-16）— BTree 侧车与安装包载荷冒烟
 

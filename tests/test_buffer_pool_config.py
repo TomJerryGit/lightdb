@@ -39,6 +39,27 @@ def test_eviction_prefers_heap_pages(tmp_path):
         bp.close()
 
 
+def test_evicted_page_buffer_reuse_preserves_rows(tmp_path):
+    """复用 Page 缓冲不能串页；读回内容必须与写入一致。"""
+    bp = BufferPool(str(tmp_path / 'reuse.dat'), capacity=8)
+    try:
+        rows = {}
+        for i in range(20):
+            page = bp.new_page(PAGE_TYPE_HEAP)
+            sid = page.insert_row(('row-%d' % i).encode('ascii'))
+            assert sid is not None
+            rows[page.page_id] = ('row-%d' % i).encode('ascii')
+        for pid, row in rows.items():
+            page = bp.get_page(pid)
+            assert page is not None
+            assert page.get_row(0) == row
+        assert bp.evictions > 0
+        assert bp.reused > 0
+        assert len(bp.frames) <= 8
+    finally:
+        bp.close()
+
+
 def test_table_buffer_pool_default_and_env(tmp_path, monkeypatch):
     monkeypatch.delenv('LIGHTDB_BUFFER_POOL_SIZE', raising=False)
     db = Database(str(tmp_path / 'buf_default'))

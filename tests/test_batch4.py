@@ -139,6 +139,24 @@ def test_lock_conflict():
     lm.release(2)
 
 
+def test_lock_key_conditions_are_reclaimed():
+    from lightdb.storage.lock_manager import LockManager, LockType
+
+    lm = LockManager()
+    for i in range(500):
+        assert lm.acquire(1, ('t', i), LockType.X, timeout=0.5)
+        lm.release(1)
+    assert 'key_conds' in lm.stats()
+    assert lm.stats()['key_conds'] == 0
+    # Condition 必须仍能正常创建并在竞争后回收。
+    assert lm.acquire(1, ('t', 999), LockType.X, timeout=0.5)
+    assert lm.acquire(2, ('t', 999), LockType.X, timeout=0.05) is False
+    lm.release(1)
+    assert lm.acquire(2, ('t', 999), LockType.X, timeout=0.5)
+    lm.release(2)
+    assert lm.stats()['key_conds'] == 0
+
+
 def test_deadlock_detection():
     """测试4: 死锁检测"""
     print("\n【测试4】死锁检测")

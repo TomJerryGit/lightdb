@@ -149,10 +149,16 @@ def _sample(db, tbl, data_dir: Path, bl, started: float,
     wal = _wal_metrics(tbl, db)
     binlog = _binlog_metrics(data_dir, bl)
     slow = _slowlog_metrics(db, data_dir)
+    mem = psutil.Process().memory_info()
+    private_mb = getattr(mem, 'private', 0) or 0
     try:
         bp = tbl.bp.stats()
     except Exception:
         bp = {}
+    try:
+        lm = tbl.lock_manager.stats()
+    except Exception:
+        lm = {}
     try:
         disk = shutil.disk_usage(str(data_dir))
         free_gb = disk.free / (1024 ** 3)
@@ -162,12 +168,16 @@ def _sample(db, tbl, data_dir: Path, bl, started: float,
         'ts': _utc_now(),
         'elapsed_s': round(time.perf_counter() - started, 2),
         'rss_mb': round(_rss_mb(), 2),
+        'private_mb': round(private_mb / (1024 * 1024), 2),
         'free_disk_gb': round(free_gb, 3),
         'bp_pages': bp.get('pages_in_cache', 0),
         'bp_total_pages': bp.get('total_pages', 0),
         'bp_evictions': bp.get('evictions', 0),
         'bp_hits': bp.get('hits', 0),
         'bp_misses': bp.get('misses', 0),
+        'bp_reused': bp.get('reused', 0),
+        'lock_key_conds': lm.get('key_conds', 0),
+        'lock_total_locks': lm.get('total_locks', 0),
         'wal_bytes': wal['wal_bytes'],
         'wal_records': wal['wal_records'],
         'wal_limit_bytes': wal['limit_bytes'],
@@ -505,6 +515,10 @@ def run_soak(args) -> dict:
             'errors': total_err,
             'rss_peak_mb': max(float(s['rss_mb']) for s in report['samples']),
             'rss_baseline_mb': rss_base, 'rss_end_mb': rss_end,
+            'private_baseline_mb': float(base.get('private_mb', 0)),
+            'private_peak_mb': max(float(s.get('private_mb', 0))
+                                   for s in report['samples']),
+            'private_end_mb': float(final.get('private_mb', 0)),
             'wal_peak_bytes': wal_peak,
             'wal_end_bytes': int(final['wal_bytes']),
             'checkpoint_start': cp_start, 'checkpoint_end': cp_end,
@@ -528,6 +542,8 @@ def run_soak(args) -> dict:
             'bp_evictions_end': int(final.get('bp_evictions', 0)),
             'bp_hits_end': int(final.get('bp_hits', 0)),
             'bp_misses_end': int(final.get('bp_misses', 0)),
+            'bp_reused_end': int(final.get('bp_reused', 0)),
+            'lock_key_conds_end': int(final.get('lock_key_conds', 0)),
         }
         def gate(checks):
             return {'ok': gate_ok, 'checks': checks}

@@ -1,5 +1,6 @@
 """缓冲池 - LRU + 脏页回写"""
 import os
+import sys
 import threading
 from collections import OrderedDict
 from .page import (
@@ -18,6 +19,10 @@ class BufferPool:
         #: 堆页 LRU 队列：驱逐时 O(1) 取候选，避免为了保留 BTree 页
         #: 而在 1 万+ 帧里线性扫描。
         self._heap_lru = OrderedDict()
+        #: 安全复用的 Page 对象（只保留 data 缓冲，不重新分配 4KB）。
+        #: _take_page 会检查引用计数；仍被调用栈持有的页绝不改写。
+        self._free_pages = []
+        self._free_limit = max(64, min(2048, int(capacity) // 8))
         self.lock = threading.RLock()
         
         # 数据文件首次使用时并不存在，'r+b' 会直接抛 FileNotFoundError，
@@ -29,13 +34,26 @@ class BufferPool:
         self.f.seek(0, 2)
         if self.f.tell() == 0:
             meta = Page(0, page_type=0)
-            self.f.write(bytes(meta.data))
+            self.f.write(meta.data)
             self.f.flush()
         
         # 统计
         self.hits = 0
         self.misses = 0
         self.evictions = 0
+        self.reused = 0
+
+    def _take_page(self, page_id: int, data=None,
+                   page_type: int = PAGE_TYPE_HEAP) -> Page:
+        """取一个 Map 外的 Page 对象；安全时复用旧缓冲，否则新建。"""
+        while self._free_pages:
+            page = self._free_pages.pop()
+            # 局部 page + getrefcount 实参 => 2；还有调用者引用则丢弃。
+            if sys.getrefcount(page) == 2:
+                page.reset(page_id, data, page_type)
+                self.reused += 1
+                return page
+        return Page(page_id, data, page_type)
     
     def get_page(self, page_id: int):
         with self.lock:
@@ -48,14 +66,14 @@ class BufferPool:
                 return page
             
             self.misses += 1
+            page = self._take_page(page_id, None)
             self.f.seek(page_id * PAGE_SIZE)
-            data = self.f.read(PAGE_SIZE)
-            if len(data) < PAGE_SIZE:
+            nread = self.f.readinto(page.data)
+            if nread != PAGE_SIZE:
                 return None
-            if data[:4] != b'LDBP':
+            if page.data[:4] != b'LDBP':
                 return None
-            
-            page = Page(page_id, data)
+            page.page_id = page_id
             if len(self.frames) >= self.capacity:
                 self._evict_one()
             self.frames[page_id] = page
@@ -84,9 +102,9 @@ class BufferPool:
                 blob = self.read_page_bytes(pid)
                 if blob is not None and blob[:4] == b'LDBP':
                     return None          # 已有内容: 不是空页
-                page = Page(pid, page_type=page_type)
+                page = self._take_page(pid, None, page_type)
                 self.f.seek(pid * PAGE_SIZE)
-                self.f.write(bytes(page.data))
+                self.f.write(page.data)
                 self.f.flush()
                 if len(self.frames) >= self.capacity:
                     self._evict_one()
@@ -103,9 +121,9 @@ class BufferPool:
                     blob = self.read_page_bytes(pid)
                     if blob is not None and blob[:4] == b'LDBP':
                         continue          # 已有内容: 不是空页
-                    page = Page(pid, page_type=page_type)
+                    page = self._take_page(pid, None, page_type)
                     self.f.seek(pid * PAGE_SIZE)
-                    self.f.write(bytes(page.data))
+                    self.f.write(page.data)
                     self.f.flush()
                     if len(self.frames) >= self.capacity:
                         self._evict_one()
@@ -116,9 +134,9 @@ class BufferPool:
                 return None
             self.f.seek(0, 2)
             page_id = self.f.tell() // PAGE_SIZE
-            page = Page(page_id, page_type=page_type)
+            page = self._take_page(page_id, None, page_type)
             self.f.seek(page_id * PAGE_SIZE)
-            self.f.write(bytes(page.data))
+            self.f.write(page.data)
             self.f.flush()
             
             if len(self.frames) >= self.capacity:
@@ -218,11 +236,13 @@ class BufferPool:
         del self.frames[pid]
         if page.page_type == PAGE_TYPE_HEAP:
             self._heap_lru.pop(pid, None)
+        if len(self._free_pages) < self._free_limit:
+            self._free_pages.append(page)
         self.evictions += 1
     
     def _write_page(self, page: Page):
         self.f.seek(page.page_id * PAGE_SIZE)
-        self.f.write(bytes(page.data))
+        self.f.write(page.data)
         page.dirty = False
     
     def flush(self):
@@ -240,10 +260,13 @@ class BufferPool:
             'misses': self.misses,
             'hit_rate': self.hits / total if total else 0,
             'evictions': self.evictions,
+            'reused': self.reused,
+            'free_pages': len(self._free_pages),
             'pages_in_cache': len(self.frames),
             'total_pages': self.total_pages(),
         }
     
     def close(self):
         self.flush()
+        self._free_pages.clear()
         self.f.close()

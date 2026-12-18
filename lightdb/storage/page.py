@@ -31,6 +31,7 @@ PAGE_TYPE_META = 0
 PAGE_TYPE_HEAP = 1
 PAGE_TYPE_BTREE_LEAF = 2
 PAGE_TYPE_BTREE_INTERNAL = 3
+_BLANK_PAGE = bytes(PAGE_SIZE)
 
 
 class Page:
@@ -49,6 +50,26 @@ class Page:
         else:
             self.data = bytearray(data)
         self.page_id = struct.unpack_from('<I', self.data, 4)[0]
+        self.dirty = False
+        self.pin = 0
+
+    def reset(self, page_id: int, data: bytes = None,
+              page_type: int = PAGE_TYPE_HEAP) -> None:
+        """把既有 Page 的缓冲区重置为另一页（BufferPool 安全复用专用）。"""
+        if data is None:
+            self.data[:] = _BLANK_PAGE
+            struct.pack_into('>I', self.data, 0, PAGE_MAGIC)
+            struct.pack_into('<I', self.data, 4, page_id)
+            struct.pack_into('<Q', self.data, 8, 0)
+            self.data[16] = page_type
+            struct.pack_into('<H', self.data, 17, 0)
+            struct.pack_into('<H', self.data, 19, PAGE_SIZE)
+            self.page_id = page_id
+        else:
+            if len(data) != PAGE_SIZE:
+                raise ValueError('page data must be exactly %d bytes' % PAGE_SIZE)
+            self.data[:] = data
+            self.page_id = struct.unpack_from('<I', self.data, 4)[0]
         self.dirty = False
         self.pin = 0
     
