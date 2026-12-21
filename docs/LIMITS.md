@@ -103,11 +103,12 @@
   200k 进程强制终止恢复 2/2 PASS（恢复 open 约 18s、clean reopen 约 0.09s；
   非断电测试）。详见 [SOAK_1H_20261218](SOAK_1H_20261218.md)、
   [CRASH_RECOVERY_20261218](CRASH_RECOVERY_20261218.md)。
-- 2026-12-21 2.65M 全规模崩溃恢复：数据恢复正确（WAL committed 308、
-  undo 0、行数 2,651,222、clean reopen 0.129s），但 **恢复 open 6031.9s
-  （约 100.5 分钟）**，瓶颈为 BTree 全表逐行重建索引；恢复性能不可接受，
-  待优化。未提交事务 undo 用例 PASS（50 个 loser ops 全部回滚）。
-  详见 [CRASH_RECOVERY_FULL_20261221](CRASH_RECOVERY_FULL_20261221.md)。
+- 2026-12-21 2.65M 全规模崩溃恢复：优化前恢复 open 6031.9s（100.5 分钟）；
+  优化后 **5.597s**（WAL committed 307、行数 2,651,589、clean reopen
+  0.084s、gate PASS）。纯 INSERT 恢复使用 BTree 计数/顺序校验后的快路径，
+  失败回退完整重建。200k 纯 INSERT 0.745s；200k 未提交 undo 6.457s
+  （50 个 loser ops 全部回滚）。详见
+  [CRASH_RECOVERY_FULL_20261221](CRASH_RECOVERY_FULL_20261221.md)。
 
 ## 3. SQL / 兼容性
 

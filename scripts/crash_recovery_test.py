@@ -49,9 +49,18 @@ def _now():
 def _write_json(path: Path, obj):
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + '.tmp')
-    tmp.write_text(json.dumps(obj, ensure_ascii=False, indent=2) + '\n',
-                   encoding='utf-8')
-    os.replace(tmp, path)
+    payload = json.dumps(obj, ensure_ascii=False, indent=2) + '\n'
+    # Windows 上父进程同时读 progress 文件时 os.replace 偶发 WinError 5；
+    # 进度文件写入失败不应杀死被测子进程。
+    for attempt in range(30):
+        try:
+            tmp.write_text(payload, encoding='utf-8')
+            os.replace(tmp, path)
+            return
+        except OSError:
+            if attempt == 29:
+                raise
+            time.sleep(0.02)
 
 
 def _read_progress(path: Path):

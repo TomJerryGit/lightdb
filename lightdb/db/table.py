@@ -1554,6 +1554,7 @@ class Table:
 
     def _load_btstats(self):
         path = self._btstats_path()
+        self._btstats_hint = None
         try:
             stats = json.loads(path.read_text(encoding='utf-8'))
         except (OSError, ValueError):
@@ -1572,13 +1573,19 @@ class Table:
         try:
             if int(stats.get('root_page_id', -1)) != int(self.bt.root_page_id):
                 return None
-            if int(stats.get('data_size', -1)) != os.path.getsize(self.heap_path):
-                return None
             count = int(stats['btree_count'])
             next_pk = int(stats['next_pk'])
             if count < 0 or next_pk < 1:
                 return None
         except (KeyError, TypeError, ValueError, OSError):
+            return None
+        # WAL 非空时侧车不能直接信任，但这份 count 可作为“恢复前已索引行数”
+        # 的提示；只有后续 BTree 完整扫描计数与顺序校验都通过才用于跳过重建。
+        self._btstats_hint = {'btree_count': count, 'next_pk': next_pk}
+        try:
+            if int(stats.get('data_size', -1)) != os.path.getsize(self.heap_path):
+                return None
+        except (TypeError, ValueError, OSError):
             return None
         # 只有 WAL 为空（没有待 redo/undo 操作）时，侧车统计才可信。
         try:
@@ -3868,11 +3875,22 @@ class Table:
 
         # 恢复期的"版本位置重映射"表（见 _resolve_old_loc）
         self._recovery_remap = {}
+        hint = getattr(self, '_btstats_hint', None) or {}
+        hint_count = hint.get('btree_count')
+        use_fast_recovery = bool(
+            committed_ops and not loser_ops
+            and hint_count is not None
+            and all(op[2] == 'INSERT' for op in committed_ops))
         # 只有确实存在 redo/undo 操作时，才需要扫描全表堆页建立
         # pk -> 版本位置索引。干净重启（常见情况）WAL 为空，旧实现仍
         # 每次扫 1M 堆页，1M×2KB 打开因此被拖到 20 分钟量级。
         if committed_ops or loser_ops:
-            self._recovery_heap_index = self._build_recovery_heap_index()
+            if use_fast_recovery:
+                # 纯 INSERT 恢复：依赖已有 BTree 查找，后续再做计数/顺序校验；
+                # 校验失败仍会走 _rebuild_index_after_recovery 的完整重建。
+                self._recovery_heap_index = {}
+            else:
+                self._recovery_heap_index = self._build_recovery_heap_index()
         else:
             self._recovery_heap_index = {}
 
@@ -3903,10 +3921,19 @@ class Table:
             # 可能缺页/混用旧叶子链，直接信任会出现重复索引项。重建按堆页
             # 版本去重（每 pk 只保留一个链头）。干净重启（WAL 为空、无重放）
             # 保持原有 free-page/索引布局，不做任何重建。
-            try:
-                self._rebuild_index_after_recovery()
-            except Exception as e:               # pragma: no cover - 防御
-                logger.warn(f"{self.name}: 恢复后重建索引失败: {e}")
+            skipped_rebuild = False
+            if (use_fast_recovery and not failed
+                    and self._btstats_count_matches_btree(
+                        hint_count, len(committed_ops))):
+                skipped_rebuild = True
+                logger.info(
+                    f"恢复 {self.name}: BTree 计数/顺序校验通过，"
+                    f"跳过全表索引重建")
+            if not skipped_rebuild:
+                try:
+                    self._rebuild_index_after_recovery()
+                except Exception as e:           # pragma: no cover - 防御
+                    logger.warn(f"{self.name}: 恢复后重建索引失败: {e}")
             logger.info(
                 f"崩溃恢复 {self.name}: redo {replayed} 条, "
                 f"undo {undone} 条")
@@ -3935,6 +3962,29 @@ class Table:
                 f"{self.name}: 恢复结果刷盘失败，保留 WAL 不截断: {e}")
             return replayed
         return replayed
+
+    def _btstats_count_matches_btree(self, hint_count, committed_count):
+        """纯 INSERT 恢复快路径：校验 BTree 全扫描的计数与严格顺序。
+
+        仅在 hint(btstats)、WAL 全 INSERT、无 loser 时调用。若校验失败，
+        调用方会回退到 _rebuild_index_after_recovery 的完整堆页重建。
+        """
+        try:
+            expected = int(hint_count) + int(committed_count)
+            if int(self.bt.count()) != expected:
+                return False
+            count = 0
+            prev = None
+            for key, _pid, _sid in self.bt.scan():
+                count += 1
+                if count > expected:
+                    return False
+                if prev is not None and key <= prev:
+                    return False
+                prev = key
+            return count == expected
+        except Exception:
+            return False
 
     def _rebuild_index_after_recovery(self):
         """崩溃恢复末尾：用堆页真实版本重建 BTree 索引（幂等、按 pk 去重）。
@@ -3971,13 +4021,16 @@ class Table:
                     (pid, sid, xmin, xmax, pp, ps))
         if not versions:
             return
-        new_bt = BTree(self.bp, root_page_id=None)
-        for pk, vers in versions.items():
+        items = []
+        for pk in sorted(versions):
+            vers = versions[pk]
             referenced = {(v[4], v[5]) for v in vers if v[4] != NO_PREV}
             heads = [v for v in vers
                      if (v[0], v[1]) not in referenced] or list(vers)
             head = max(heads, key=lambda h: (h[0], h[1]))
-            new_bt.insert(pk, head[0], head[1])
+            items.append((pk, head[0], head[1]))
+        new_bt = BTree(self.bp, root_page_id=None)
+        new_bt.bulk_load(items)
         self.bt = new_bt
         self._save_btree_root(new_bt.root_page_id, sync=True)
         self.bp.flush()

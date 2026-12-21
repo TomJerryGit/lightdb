@@ -423,6 +423,61 @@ class BTree:
         if is_new and self._count is not None:
             self._count += 1
 
+    def bulk_load(self, entries):
+        """按 key 升序批量构建 BTree（entries 为 (key, page_id, slot_id)）。
+
+        崩溃恢复必须重建整棵索引时使用：顺序写满叶子并链接 next，
+        再从叶子边界自底向上构建内部节点，避免 2.65M 次随机 insert。
+        调用方保证 entries 严格按下 key 升序且 key 唯一。
+        """
+        entries = list(entries)
+        self._count = len(entries)
+        if not entries:
+            return
+
+        leaves = []
+        leaf = self.bp.get_page(self.root_page_id)
+        self._init_leaf(leaf)
+        idx = 0
+        while idx < len(entries):
+            chunk = entries[idx:idx + LEAF_CAPACITY]
+            for j, (key, page_id, slot_id) in enumerate(chunk):
+                self._leaf_set_entry(leaf, j, key, page_id, slot_id)
+            self._leaf_set_n(leaf, len(chunk))
+            leaf.dirty = True
+            leaves.append((chunk[0][0], leaf.page_id))
+            idx += len(chunk)
+            if idx < len(entries):
+                leaf = self._alloc_page(PAGE_TYPE_BTREE_LEAF)
+                self._init_leaf(leaf)
+
+        # 叶子链：上面的分配顺序就是 key 顺序。
+        for i in range(len(leaves) - 1):
+            page = self.bp.get_page(leaves[i][1])
+            self._leaf_set_next(page, leaves[i + 1][1])
+            page.dirty = True
+
+        # 内部节点：每个节点保存子节点的 (first_key, child_pid)。
+        level = leaves
+        while len(level) > 1:
+            parent = []
+            pos = 0
+            while pos < len(level):
+                group = level[pos:pos + INTERNAL_CAPACITY + 1]
+                node = self._alloc_page(PAGE_TYPE_BTREE_INTERNAL)
+                self._init_internal(node)
+                self._internal_set_first(node, group[0][1])
+                for j in range(1, len(group)):
+                    self._internal_set_entry(
+                        node, j - 1, group[j][0], group[j][1])
+                self._internal_set_n(node, len(group) - 1)
+                node.dirty = True
+                parent.append((group[0][0], node.page_id))
+                pos += len(group)
+            level = parent
+        self.root_page_id = level[0][1]
+        self._count = len(entries)
+
     def _insert_rec(self, pid, key, page_id, slot_id):
         """
         返回 None 或 (mid_key, new_right_page_id)
