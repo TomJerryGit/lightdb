@@ -1,0 +1,28 @@
+{
+  "work_dir": "D:\\lightdb_capacity\\data_1m_v405",
+  "base_rows": 2650912,
+  "base_next": 2655334,
+  "reported_last_id": 2655633,
+  "btstats_before": "{\"schema\": 1, \"btree_count\": 2650914, \"next_pk\": 2655336, \"root_page_id\": 1051613, \"data_size\": 11213914112, \"last_heap_pid\": 2737771}",
+  "wal_committed_ops": 308,
+  "wal_loser_ops": 0,
+  "recovery_open_seconds": 6031.933,
+  "rows_after": 2651222,
+  "next_pk_after": 2655644,
+  "last_id_after": 2655643,
+  "wal_after_bytes": 0,
+  "reported_last_id_present": true,
+  "reported_last_row": [
+    [
+      0
+    ]
+  ],
+  "rows_cover_reported": true,
+  "last_id_cover_reported": true,
+  "contiguous_rows": true,
+  "shutdown_seconds": 0.318,
+  "clean_reopen_seconds": 0.129,
+  "clean_rows": 2651222,
+  "clean_match": true,
+  "gate_ok": true
+}

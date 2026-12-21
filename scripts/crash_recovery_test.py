@@ -65,7 +65,6 @@ def _read_progress(path: Path):
 
 def _child(args):
     """持续写入；只写进度文件，不安装 clean-shutdown 处理器。"""
-    import random
     db = Database(str(Path(args.work_dir).resolve()))
     ex = Executor(db)
     tbl = db.get_table('cap')
@@ -76,6 +75,30 @@ def _child(args):
     errors = 0
     payload = "'" + ('x' * args.payload_bytes) + "'"
     progress = Path(args.progress)
+    if args.mode == 'uncommitted':
+        session = {}
+        begin = ex.execute_sql('BEGIN', session)
+        if not isinstance(begin, dict) or begin.get('type') == 'error':
+            raise RuntimeError('BEGIN failed: %r' % (begin,))
+        for i in range(int(args.uncommitted_rows)):
+            idx = base_next + i
+            r = ex.execute_sql(
+                "INSERT INTO cap VALUES (%d, %s, %d)" % (idx, payload, 0),
+                session)
+            if isinstance(r, dict) and r.get('type') != 'error':
+                rows_ok += 1
+                last_id = idx
+            else:
+                errors += 1
+        _write_json(progress, {
+            'mode': 'uncommitted', 'base_rows': base_rows,
+            'base_next': base_next, 'inserted': rows_ok,
+            'last_id': last_id if rows_ok else base_next - 1,
+            'errors': errors, 'ready': True,
+            'pid': os.getpid(), 'ts': _now()})
+        # 故意不 COMMIT / 不 shutdown；等父进程 TerminateProcess。
+        while True:
+            time.sleep(0.2)
     _write_json(progress, {'base_rows': base_rows, 'base_next': base_next,
                            'base_next_id': idx, 'rows_ok': 0,
                            'last_id': idx - 1, 'errors': 0,
@@ -121,14 +144,15 @@ def _prepare(work_dir: Path, source_dir: Path, report: dict):
 
 
 def _start_child(work_dir: Path, progress: Path, log: Path,
-                 payload_bytes: int):
+                 payload_bytes: int, mode: str, uncommitted_rows: int):
     if progress.exists():
         progress.unlink()
     log.parent.mkdir(parents=True, exist_ok=True)
     cmd = [sys.executable, str(Path(__file__).resolve()),
            '--child', '--work-dir', str(work_dir),
            '--progress', str(progress), '--payload-bytes',
-           str(payload_bytes)]
+           str(payload_bytes), '--mode', mode,
+           '--uncommitted-rows', str(uncommitted_rows)]
     fh = open(log, 'w', encoding='utf-8')
     proc = subprocess.Popen(cmd, cwd=str(ROOT), stdout=fh, stderr=subprocess.STDOUT)
     fh.close()
@@ -137,25 +161,37 @@ def _start_child(work_dir: Path, progress: Path, log: Path,
 
 def _run_iteration(work_dir: Path, progress: Path, log: Path,
                    kill_after_rows: int, timeout: int,
-                   payload_bytes: int, report: dict):
-    proc = _start_child(work_dir, progress, log, payload_bytes)
+                   payload_bytes: int, mode: str, uncommitted_rows: int,
+                   report: dict):
+    proc = _start_child(work_dir, progress, log, payload_bytes, mode,
+                        uncommitted_rows)
     t0 = time.perf_counter()
     prog = None
     while time.perf_counter() - t0 < timeout:
         prog = _read_progress(progress)
-        if prog and int(prog.get('rows_ok', 0)) >= kill_after_rows:
-            break
+        if prog:
+            if mode == 'uncommitted' and prog.get('ready'):
+                break
+            if (mode != 'uncommitted'
+                    and int(prog.get('rows_ok', 0)) >= kill_after_rows):
+                break
         if proc.poll() is not None:
             break
         time.sleep(0.02)
-    result = {'started_at': _now(), 'pid': proc.pid}
+    result = {'started_at': _now(), 'pid': proc.pid, 'mode': mode}
     if prog is None:
         prog = _read_progress(progress) or {}
     result.update({k: prog.get(k) for k in
                    ('base_rows', 'base_next', 'base_next_id', 'rows_ok',
-                    'last_id', 'errors')})
-    result['reached_target'] = bool(
-        int(prog.get('rows_ok', 0) or 0) >= kill_after_rows)
+                    'last_id', 'errors', 'inserted')})
+    if mode == 'uncommitted':
+        result['uncommitted_rows'] = int(prog.get('inserted') or 0)
+        result['uncommitted_last_id'] = int(prog.get('last_id') or 0)
+        result['rows_ok'] = 0
+        result['reached_target'] = bool(prog.get('ready'))
+    else:
+        result['reached_target'] = bool(
+            int(prog.get('rows_ok', 0) or 0) >= kill_after_rows)
     if proc.poll() is None:
         proc.kill()                 # TerminateProcess / SIGKILL: 不给清理机会
     try:
@@ -172,6 +208,18 @@ def _run_iteration(work_dir: Path, progress: Path, log: Path,
 
 
 def _recover_and_verify(work_dir: Path, report: dict):
+    mode = report.get('mode', 'autocommit')
+    # 在 Database 打开前直接分析 WAL：committed_ops 应该被 redo，
+    # loser_ops 属于未提交事务，应该被 undo。
+    try:
+        from lightdb.storage.wal import WAL
+        w = WAL(str(work_dir / 'cap.wal'))
+        committed, loser = w.analyze()
+        w.close()
+        report['wal_committed_ops'] = len(committed)
+        report['wal_loser_ops'] = len(loser)
+    except Exception as exc:
+        report['wal_analyze_error'] = str(exc)
     t0 = time.perf_counter()
     db = Database(str(work_dir))         # 这里触发 WAL 恢复
     open_s = time.perf_counter() - t0
@@ -186,24 +234,43 @@ def _recover_and_verify(work_dir: Path, report: dict):
     report['last_id_after_recovery'] = last_recovered
     report['recovery_open_seconds'] = round(open_s, 3)
     report['wal_after_bytes'] = int(tbl.wal.size_bytes())
-    report['reported_rows'] = int(report.get('rows_ok') or 0)
-    report['reported_last_id'] = int(report.get('last_id') or 0)
-    report['reported_last_id_present'] = False
-    if report['reported_last_id']:
-        rr = ex.execute_sql(
-            'SELECT v FROM cap WHERE id = %d' % report['reported_last_id'], {})
-        report['reported_last_id_present'] = bool(
+    if mode == 'uncommitted':
+        last_uncommitted = int(
+            report.get('uncommitted_last_id') or report.get('last_id') or 0)
+        report['uncommitted_last_id'] = last_uncommitted
+        rr = None
+        if last_uncommitted:
+            rr = ex.execute_sql(
+                'SELECT v FROM cap WHERE id = %d' % last_uncommitted, {})
+        present = bool(
             isinstance(rr, dict) and rr.get('type') != 'error'
             and rr.get('rows'))
-        report['reported_last_row'] = rr.get('rows')
-    # 所有新行都是连续 id；允许最后一条未提交的 INSERT 被 undo。
-    report['rows_cover_reported'] = (
-        rows_after >= base_rows + report['reported_rows'])
-    report['last_id_cover_reported'] = (
-        last_recovered >= report['reported_last_id'])
-    report['contiguous_rows'] = (
-        rows_after == base_rows + max(
-            0, last_recovered - int(report.get('base_next') or 0) + 1))
+        report['uncommitted_last_id_absent'] = not present
+        report['uncommitted_last_row'] = rr.get('rows') if rr else None
+        report['rows_match_base'] = (rows_after == base_rows)
+        report['next_pk_match_base'] = (
+            next_after == int(report.get('base_next') or 0))
+        report['contiguous_rows'] = None
+    else:
+        report['reported_rows'] = int(report.get('rows_ok') or 0)
+        report['reported_last_id'] = int(report.get('last_id') or 0)
+        report['reported_last_id_present'] = False
+        if report['reported_last_id']:
+            rr = ex.execute_sql(
+                'SELECT v FROM cap WHERE id = %d' % report['reported_last_id'],
+                {})
+            report['reported_last_id_present'] = bool(
+                isinstance(rr, dict) and rr.get('type') != 'error'
+                and rr.get('rows'))
+            report['reported_last_row'] = rr.get('rows')
+        # 所有新行都是连续 id；允许最后一条未提交的 INSERT 被 undo。
+        report['rows_cover_reported'] = (
+            rows_after >= base_rows + report['reported_rows'])
+        report['last_id_cover_reported'] = (
+            last_recovered >= report['reported_last_id'])
+        report['contiguous_rows'] = (
+            rows_after == base_rows + max(
+                0, last_recovered - int(report.get('base_next') or 0) + 1))
     try:
         t1 = time.perf_counter()
         db.shutdown()
@@ -221,15 +288,27 @@ def _recover_and_verify(work_dir: Path, report: dict):
     report['clean_reopen_rows'] = rows2
     report['clean_reopen_match'] = (rows2 == rows_after)
     db2.shutdown()
-    report['ok'] = bool(
-        report.get('rows_cover_reported')
-        and report.get('last_id_cover_reported')
-        and report.get('reported_last_id_present')
-        and report.get('contiguous_rows')
-        and report.get('clean_reopen_match')
+    common_ok = bool(
+        report.get('clean_reopen_match')
         and report.get('btstats_before_exists')
         and report.get('reached_target')
         and int(report.get('wal_before_bytes') or 0) > 0)
+    if mode == 'uncommitted':
+        report['ok'] = bool(
+            common_ok
+            and report.get('rows_match_base')
+            and report.get('next_pk_match_base')
+            and report.get('uncommitted_last_id_absent')
+            and int(report.get('wal_loser_ops') or 0) > 0
+            and int(report.get('wal_committed_ops') or 0) == 0)
+    else:
+        report['ok'] = bool(
+            common_ok
+            and report.get('rows_cover_reported')
+            and report.get('last_id_cover_reported')
+            and report.get('reported_last_id_present')
+            and report.get('contiguous_rows')
+            and int(report.get('wal_committed_ops') or 0) > 0)
     return report
 
 
@@ -242,6 +321,9 @@ def main(argv=None):
     ap.add_argument('--kill-after-rows', type=int, default=500)
     ap.add_argument('--timeout', type=int, default=120)
     ap.add_argument('--payload-bytes', type=int, default=2048)
+    ap.add_argument('--mode', choices=('autocommit', 'uncommitted'),
+                    default='autocommit')
+    ap.add_argument('--uncommitted-rows', type=int, default=50)
     ap.add_argument('--report', default=str(
         ROOT / '_analysis_tmp' / 'crash_recovery_report.json'))
     ap.add_argument('--child', action='store_true', help=argparse.SUPPRESS)
@@ -255,6 +337,7 @@ def main(argv=None):
     report_path = Path(args.report)
     report = {'schema': SCHEMA, 'started_at': _now(),
               'lightdb_version': __version__, 'work_dir': str(work),
+              'mode': args.mode,
               'iterations': [], 'gate': {'ok': False}}
     try:
         _prepare(work, source, report)
@@ -262,7 +345,8 @@ def main(argv=None):
         for i in range(args.iterations):
             log = report_path.with_name(report_path.stem + f'.child{i + 1}.log')
             rec = _run_iteration(work, progress, log, args.kill_after_rows,
-                                 args.timeout, args.payload_bytes, {})
+                                 args.timeout, args.payload_bytes,
+                                 args.mode, args.uncommitted_rows, {})
             rec['iteration'] = i + 1
             rec = _recover_and_verify(work, rec)
             report['iterations'].append(rec)

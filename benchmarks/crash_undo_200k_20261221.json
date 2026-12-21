@@ -1,0 +1,59 @@
+{
+  "schema": "lightdb-crash-recovery/1",
+  "started_at": "2026-12-21T10:41:27",
+  "lightdb_version": "4.0.8",
+  "work_dir": "D:\\lightdb_capacity\\data_crash_200k",
+  "mode": "uncommitted",
+  "iterations": [
+    {
+      "started_at": "2026-12-21T10:41:29",
+      "pid": 15760,
+      "mode": "uncommitted",
+      "base_rows": 204495,
+      "base_next": 204582,
+      "base_next_id": null,
+      "rows_ok": 0,
+      "last_id": 204631,
+      "errors": 0,
+      "inserted": 50,
+      "uncommitted_rows": 50,
+      "uncommitted_last_id": 204631,
+      "reached_target": true,
+      "child_exit_code": 1,
+      "kill_seconds": 2.03,
+      "wal_before_bytes": 109741,
+      "btstats_before_exists": true,
+      "iteration": 1,
+      "wal_committed_ops": 0,
+      "wal_loser_ops": 50,
+      "rows_after_recovery": 204495,
+      "next_pk_after_recovery": 204582,
+      "last_id_after_recovery": 204581,
+      "recovery_open_seconds": 22.321,
+      "wal_after_bytes": 0,
+      "uncommitted_last_id_absent": true,
+      "uncommitted_last_row": [],
+      "rows_match_base": true,
+      "next_pk_match_base": true,
+      "contiguous_rows": null,
+      "post_recovery_shutdown_seconds": 0.237,
+      "clean_reopen_seconds": 0.143,
+      "clean_reopen_rows": 204495,
+      "clean_reopen_match": true,
+      "ok": true
+    }
+  ],
+  "gate": {
+    "ok": true,
+    "checks": [
+      {
+        "iteration": 1,
+        "ok": true
+      }
+    ]
+  },
+  "prepare_open_seconds": 0.304,
+  "prepare_rows": 204495,
+  "prepare_next_pk": 204582,
+  "ended_at": "2026-12-21T10:41:53"
+}

@@ -74,6 +74,8 @@ Studio 打包版 --smoke：PASS
 20min soak：9/9 gate PASS
 1h soak：9/9 gate PASS（500,497 写入 / 73,782 读取 / 0 错误）
 200k crash recovery：2/2 PASS（两次 TerminateProcess，恢复后行数/连续 ID 正确）
+200k uncommitted undo：1/1 PASS（50 个 loser ops 全部回滚）
+2.65M full crash recovery：数据正确；恢复 open 6031.9s（待优化）
 check_docs / check_claims / repo hygiene：PASS
 ```
 
@@ -89,6 +91,10 @@ check_docs / check_claims / repo hygiene：PASS
   恢复 open 约 18s（WAL 使 btstats 失效后的回退扫描），clean reopen 约 0.09s。
   详见 [SOAK_1H_20261218](SOAK_1H_20261218.md) 与
   [CRASH_RECOVERY_20261218](CRASH_RECOVERY_20261218.md)。
+- **2.65M 全规模崩溃恢复 open 6031.9s（约 100.5 分钟）**，瓶颈为
+  `_rebuild_index_after_recovery` 全表逐行重建 BTree；数据正确但恢复
+  性能不可接受，列为下一项优化。详见
+  [CRASH_RECOVERY_FULL_20261221](CRASH_RECOVERY_FULL_20261221.md)。
 - 1M 无 btstats 首次打开仍需 480s（单次 BTree 扫描）；有侧车后 0.5s。
 - 安装包未签名；无代码签名证书。
 - 10M 未验证。

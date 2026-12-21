@@ -40,6 +40,15 @@
 - 200k 进程崩溃恢复：2 次 TerminateProcess 均 PASS；恢复 redo 304/300 条、
   undo 0、行数/连续 ID/已报告行存在；恢复 open 17.9/18.0s，clean reopen
   0.10/0.09s。详见 [CRASH_RECOVERY_20261218](docs/CRASH_RECOVERY_20261218.md)。
+- 2.65M 全规模崩溃恢复：数据正确（WAL committed 308、undo 0、
+  行数 2,651,222/连续 ID 正确、clean reopen 0.129s），但恢复 open
+  **6031.9s（约 100.5 分钟）**，瓶颈为 `_rebuild_index_after_recovery`
+  全表逐行重建 BTree。**恢复性能不可接受，列为待优化项**。详见
+  [CRASH_RECOVERY_FULL_20261221](docs/CRASH_RECOVERY_FULL_20261221.md)。
+- 未提交事务 undo 崩溃用例（200k）：`BEGIN` + 50 行不提交即强制终止，
+  WAL loser 50/committed 0，恢复后行数不变、未提交 ID 不存在、
+  next_pk 不变、clean reopen 匹配 → PASS。详见
+  [CRASH_RECOVERY_FULL_20261221](docs/CRASH_RECOVERY_FULL_20261221.md)。
 
 ## v4.0.7（2026-12-16）— BTree 侧车与安装包载荷冒烟
 
