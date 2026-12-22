@@ -72,6 +72,28 @@ def _read_progress(path: Path):
     return None
 
 
+def _row_value(ex, pk):
+    """返回 (存在, v)；用于 mixed 用例的行级校验。"""
+    rr = ex.execute_sql('SELECT v FROM cap WHERE id = %d' % int(pk), {})
+    if (not isinstance(rr, dict) or rr.get('type') == 'error'
+            or not rr.get('rows')):
+        return False, None
+    return True, rr['rows'][0][0]
+
+
+def _pick_mixed_ids(ex, base_next, count):
+    """从表尾下探 count 个确定存在的 id（点查，不做全表 ORDER BY）。"""
+    ids = []
+    probe = int(base_next) - 1
+    attempts = 0
+    while probe > 0 and len(ids) < count and attempts < 5000:
+        if _row_value(ex, probe)[0]:
+            ids.append(probe)
+        probe -= 1
+        attempts += 1
+    return ids[:count]
+
+
 def _child(args):
     """持续写入；只写进度文件，不安装 clean-shutdown 处理器。"""
     db = Database(str(Path(args.work_dir).resolve()))
@@ -84,6 +106,95 @@ def _child(args):
     errors = 0
     payload = "'" + ('x' * args.payload_bytes) + "'"
     progress = Path(args.progress)
+    if args.mode == 'mixed':
+        mixed = int(getattr(args, 'mixed_rows', 8))
+        ids = _pick_mixed_ids(ex, base_next, mixed * 4)
+        if len(ids) < mixed * 4:
+            raise RuntimeError('not enough existing ids for mixed: %d' % len(ids))
+        committed = {'inserts': [], 'updates': [], 'deletes': []}
+        loser = {'inserts': [], 'updates': [], 'deletes': []}
+        next_id = base_next
+        errors = 0
+        for i in range(mixed):
+            one = 'committed-ins-%d' % next_id
+            r = ex.execute_sql(
+                "INSERT INTO cap VALUES (%d, '%s', 0)" % (next_id, one), {})
+            if isinstance(r, dict) and r.get('type') != 'error':
+                committed['inserts'].append({'id': next_id, 'v': 0,
+                                             'payload': one})
+                next_id += 1
+            else:
+                errors += 1
+        for j, pk in enumerate(ids[:mixed]):
+            old_ok, old_v = _row_value(ex, pk)
+            if not old_ok:
+                errors += 1
+                continue
+            new_v = 1000000 + j
+            r = ex.execute_sql(
+                "UPDATE cap SET v = %d WHERE id = %d" % (new_v, pk), {})
+            if isinstance(r, dict) and r.get('type') != 'error':
+                committed['updates'].append(
+                    {'id': pk, 'old': old_v, 'new': new_v})
+            else:
+                errors += 1
+        for pk in ids[mixed:mixed * 2]:
+            old_ok, old_v = _row_value(ex, pk)
+            if not old_ok:
+                errors += 1
+                continue
+            r = ex.execute_sql('DELETE FROM cap WHERE id = %d' % pk, {})
+            if isinstance(r, dict) and r.get('type') != 'error':
+                committed['deletes'].append({'id': pk, 'old': old_v})
+            else:
+                errors += 1
+
+        session = {}
+        begin = ex.execute_sql('BEGIN', session)
+        if not isinstance(begin, dict) or begin.get('type') == 'error':
+            raise RuntimeError('mixed BEGIN failed: %r' % (begin,))
+        for i in range(mixed):
+            one = 'loser-ins-%d' % next_id
+            r = ex.execute_sql(
+                "INSERT INTO cap VALUES (%d, '%s', 0)" % (next_id, one),
+                session)
+            if isinstance(r, dict) and r.get('type') != 'error':
+                loser['inserts'].append({'id': next_id, 'v': 0,
+                                         'payload': one})
+                next_id += 1
+            else:
+                errors += 1
+        for j, pk in enumerate(ids[mixed * 2:mixed * 3]):
+            old_ok, old_v = _row_value(ex, pk)
+            if not old_ok:
+                errors += 1
+                continue
+            new_v = 2000000 + j
+            r = ex.execute_sql(
+                "UPDATE cap SET v = %d WHERE id = %d" % (new_v, pk),
+                session)
+            if isinstance(r, dict) and r.get('type') != 'error':
+                loser['updates'].append(
+                    {'id': pk, 'old': old_v, 'new': new_v})
+            else:
+                errors += 1
+        for pk in ids[mixed * 3:mixed * 4]:
+            old_ok, old_v = _row_value(ex, pk)
+            if not old_ok:
+                errors += 1
+                continue
+            r = ex.execute_sql('DELETE FROM cap WHERE id = %d' % pk, session)
+            if isinstance(r, dict) and r.get('type') != 'error':
+                loser['deletes'].append({'id': pk, 'old': old_v})
+            else:
+                errors += 1
+        _write_json(progress, {
+            'mode': 'mixed', 'base_rows': base_rows, 'base_next': base_next,
+            'committed': committed, 'loser': loser, 'errors': errors,
+            'ready': True, 'pid': os.getpid(), 'ts': _now()})
+        # 故意不 COMMIT / 不 shutdown；等父进程 TerminateProcess。
+        while True:
+            time.sleep(0.2)
     if args.mode == 'uncommitted':
         session = {}
         begin = ex.execute_sql('BEGIN', session)
@@ -153,7 +264,8 @@ def _prepare(work_dir: Path, source_dir: Path, report: dict):
 
 
 def _start_child(work_dir: Path, progress: Path, log: Path,
-                 payload_bytes: int, mode: str, uncommitted_rows: int):
+                 payload_bytes: int, mode: str, uncommitted_rows: int,
+                 mixed_rows: int = 8):
     if progress.exists():
         progress.unlink()
     log.parent.mkdir(parents=True, exist_ok=True)
@@ -161,7 +273,8 @@ def _start_child(work_dir: Path, progress: Path, log: Path,
            '--child', '--work-dir', str(work_dir),
            '--progress', str(progress), '--payload-bytes',
            str(payload_bytes), '--mode', mode,
-           '--uncommitted-rows', str(uncommitted_rows)]
+           '--uncommitted-rows', str(uncommitted_rows),
+           '--mixed-rows', str(mixed_rows)]
     fh = open(log, 'w', encoding='utf-8')
     proc = subprocess.Popen(cmd, cwd=str(ROOT), stdout=fh, stderr=subprocess.STDOUT)
     fh.close()
@@ -171,17 +284,18 @@ def _start_child(work_dir: Path, progress: Path, log: Path,
 def _run_iteration(work_dir: Path, progress: Path, log: Path,
                    kill_after_rows: int, timeout: int,
                    payload_bytes: int, mode: str, uncommitted_rows: int,
+                   mixed_rows: int,
                    report: dict):
     proc = _start_child(work_dir, progress, log, payload_bytes, mode,
-                        uncommitted_rows)
+                        uncommitted_rows, mixed_rows)
     t0 = time.perf_counter()
     prog = None
     while time.perf_counter() - t0 < timeout:
         prog = _read_progress(progress)
         if prog:
-            if mode == 'uncommitted' and prog.get('ready'):
+            if mode in ('uncommitted', 'mixed') and prog.get('ready'):
                 break
-            if (mode != 'uncommitted'
+            if (mode not in ('uncommitted', 'mixed')
                     and int(prog.get('rows_ok', 0)) >= kill_after_rows):
                 break
         if proc.poll() is not None:
@@ -197,6 +311,10 @@ def _run_iteration(work_dir: Path, progress: Path, log: Path,
         result['uncommitted_rows'] = int(prog.get('inserted') or 0)
         result['uncommitted_last_id'] = int(prog.get('last_id') or 0)
         result['rows_ok'] = 0
+        result['reached_target'] = bool(prog.get('ready'))
+    elif mode == 'mixed':
+        for key in ('committed', 'loser', 'errors'):
+            result[key] = prog.get(key)
         result['reached_target'] = bool(prog.get('ready'))
     else:
         result['reached_target'] = bool(
@@ -260,6 +378,44 @@ def _recover_and_verify(work_dir: Path, report: dict):
         report['next_pk_match_base'] = (
             next_after == int(report.get('base_next') or 0))
         report['contiguous_rows'] = None
+    elif mode == 'mixed':
+        committed = report.get('committed') or {}
+        loser = report.get('loser') or {}
+        c_ins = committed.get('inserts') or []
+        c_upd = committed.get('updates') or []
+        c_del = committed.get('deletes') or []
+        l_ins = loser.get('inserts') or []
+        l_upd = loser.get('updates') or []
+        l_del = loser.get('deletes') or []
+        base_next = int(report.get('base_next') or 0)
+        # bt.count() 统计 BTree 索引项：DELETE 留墓碑索引项，所以不减少计数；
+        # 可见行数 = base + inserts - deletes，另由 committed_deletes_absent 校验。
+        expected_rows = base_rows + len(c_ins)
+        expected_next = base_next + len(c_ins)
+        report['expected_rows'] = expected_rows
+        report['expected_visible_rows'] = expected_rows - len(c_del)
+        report['expected_next_pk'] = expected_next
+        report['rows_match_expected'] = (rows_after == expected_rows)
+        report['next_pk_match_expected'] = (next_after == expected_next)
+        report['committed_inserts_ok'] = all(
+            _row_value(ex, i['id']) == (True, i['v']) for i in c_ins)
+        report['committed_updates_ok'] = all(
+            _row_value(ex, i['id']) == (True, i['new']) for i in c_upd)
+        report['committed_deletes_absent'] = all(
+            not _row_value(ex, i['id'])[0] for i in c_del)
+        report['loser_inserts_absent'] = all(
+            not _row_value(ex, i['id'])[0] for i in l_ins)
+        report['loser_updates_restored'] = all(
+            _row_value(ex, i['id']) == (True, i['old']) for i in l_upd)
+        report['loser_deletes_restored'] = all(
+            _row_value(ex, i['id']) == (True, i['old']) for i in l_del)
+        expected_committed = len(c_ins) + len(c_upd) + len(c_del)
+        expected_loser = len(l_ins) + len(l_upd) + len(l_del)
+        report['wal_committed_expected'] = expected_committed
+        report['wal_loser_expected'] = expected_loser
+        report['wal_ops_match'] = (
+            int(report.get('wal_committed_ops') or 0) == expected_committed
+            and int(report.get('wal_loser_ops') or 0) == expected_loser)
     else:
         report['reported_rows'] = int(report.get('rows_ok') or 0)
         report['reported_last_id'] = int(report.get('last_id') or 0)
@@ -310,6 +466,21 @@ def _recover_and_verify(work_dir: Path, report: dict):
             and report.get('uncommitted_last_id_absent')
             and int(report.get('wal_loser_ops') or 0) > 0
             and int(report.get('wal_committed_ops') or 0) == 0)
+    elif mode == 'mixed':
+        report['ok'] = bool(
+            common_ok
+            and report.get('rows_match_expected')
+            and report.get('next_pk_match_expected')
+            and report.get('committed_inserts_ok')
+            and report.get('committed_updates_ok')
+            and report.get('committed_deletes_absent')
+            and report.get('loser_inserts_absent')
+            and report.get('loser_updates_restored')
+            and report.get('loser_deletes_restored')
+            and report.get('wal_ops_match')
+            and int(report.get('errors') or 0) == 0
+            and int(report.get('wal_committed_ops') or 0) > 0
+            and int(report.get('wal_loser_ops') or 0) > 0)
     else:
         report['ok'] = bool(
             common_ok
@@ -330,9 +501,10 @@ def main(argv=None):
     ap.add_argument('--kill-after-rows', type=int, default=500)
     ap.add_argument('--timeout', type=int, default=120)
     ap.add_argument('--payload-bytes', type=int, default=2048)
-    ap.add_argument('--mode', choices=('autocommit', 'uncommitted'),
+    ap.add_argument('--mode', choices=('autocommit', 'uncommitted', 'mixed'),
                     default='autocommit')
     ap.add_argument('--uncommitted-rows', type=int, default=50)
+    ap.add_argument('--mixed-rows', type=int, default=8)
     ap.add_argument('--report', default=str(
         ROOT / '_analysis_tmp' / 'crash_recovery_report.json'))
     ap.add_argument('--child', action='store_true', help=argparse.SUPPRESS)
@@ -355,7 +527,8 @@ def main(argv=None):
             log = report_path.with_name(report_path.stem + f'.child{i + 1}.log')
             rec = _run_iteration(work, progress, log, args.kill_after_rows,
                                  args.timeout, args.payload_bytes,
-                                 args.mode, args.uncommitted_rows, {})
+                                 args.mode, args.uncommitted_rows,
+                                 args.mixed_rows, {})
             rec['iteration'] = i + 1
             rec = _recover_and_verify(work, rec)
             report['iterations'].append(rec)

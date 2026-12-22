@@ -1,0 +1,306 @@
+{
+  "schema": "lightdb-crash-recovery/1",
+  "started_at": "2026-12-22T16:00:48",
+  "lightdb_version": "4.0.9",
+  "work_dir": "D:\\lightdb_capacity\\data_1m_v405",
+  "mode": "mixed",
+  "iterations": [
+    {
+      "started_at": "2026-12-22T16:00:57",
+      "pid": 10184,
+      "mode": "mixed",
+      "base_rows": 2651589,
+      "base_next": 2656011,
+      "base_next_id": null,
+      "rows_ok": null,
+      "last_id": null,
+      "errors": 0,
+      "inserted": null,
+      "committed": {
+        "inserts": [
+          {
+            "id": 2656011,
+            "v": 0,
+            "payload": "committed-ins-2656011"
+          },
+          {
+            "id": 2656012,
+            "v": 0,
+            "payload": "committed-ins-2656012"
+          },
+          {
+            "id": 2656013,
+            "v": 0,
+            "payload": "committed-ins-2656013"
+          },
+          {
+            "id": 2656014,
+            "v": 0,
+            "payload": "committed-ins-2656014"
+          },
+          {
+            "id": 2656015,
+            "v": 0,
+            "payload": "committed-ins-2656015"
+          },
+          {
+            "id": 2656016,
+            "v": 0,
+            "payload": "committed-ins-2656016"
+          },
+          {
+            "id": 2656017,
+            "v": 0,
+            "payload": "committed-ins-2656017"
+          },
+          {
+            "id": 2656018,
+            "v": 0,
+            "payload": "committed-ins-2656018"
+          }
+        ],
+        "updates": [
+          {
+            "id": 2656010,
+            "old": 0,
+            "new": 1000000
+          },
+          {
+            "id": 2656009,
+            "old": 0,
+            "new": 1000001
+          },
+          {
+            "id": 2656008,
+            "old": 0,
+            "new": 1000002
+          },
+          {
+            "id": 2656007,
+            "old": 0,
+            "new": 1000003
+          },
+          {
+            "id": 2656006,
+            "old": 0,
+            "new": 1000004
+          },
+          {
+            "id": 2656005,
+            "old": 0,
+            "new": 1000005
+          },
+          {
+            "id": 2656004,
+            "old": 0,
+            "new": 1000006
+          },
+          {
+            "id": 2656003,
+            "old": 0,
+            "new": 1000007
+          }
+        ],
+        "deletes": [
+          {
+            "id": 2656002,
+            "old": 0
+          },
+          {
+            "id": 2656001,
+            "old": 0
+          },
+          {
+            "id": 2656000,
+            "old": 0
+          },
+          {
+            "id": 2655999,
+            "old": 0
+          },
+          {
+            "id": 2655998,
+            "old": 0
+          },
+          {
+            "id": 2655997,
+            "old": 0
+          },
+          {
+            "id": 2655996,
+            "old": 0
+          },
+          {
+            "id": 2655995,
+            "old": 0
+          }
+        ]
+      },
+      "loser": {
+        "inserts": [
+          {
+            "id": 2656019,
+            "v": 0,
+            "payload": "loser-ins-2656019"
+          },
+          {
+            "id": 2656020,
+            "v": 0,
+            "payload": "loser-ins-2656020"
+          },
+          {
+            "id": 2656021,
+            "v": 0,
+            "payload": "loser-ins-2656021"
+          },
+          {
+            "id": 2656022,
+            "v": 0,
+            "payload": "loser-ins-2656022"
+          },
+          {
+            "id": 2656023,
+            "v": 0,
+            "payload": "loser-ins-2656023"
+          },
+          {
+            "id": 2656024,
+            "v": 0,
+            "payload": "loser-ins-2656024"
+          },
+          {
+            "id": 2656025,
+            "v": 0,
+            "payload": "loser-ins-2656025"
+          },
+          {
+            "id": 2656026,
+            "v": 0,
+            "payload": "loser-ins-2656026"
+          }
+        ],
+        "updates": [
+          {
+            "id": 2655994,
+            "old": 0,
+            "new": 2000000
+          },
+          {
+            "id": 2655993,
+            "old": 0,
+            "new": 2000001
+          },
+          {
+            "id": 2655992,
+            "old": 0,
+            "new": 2000002
+          },
+          {
+            "id": 2655991,
+            "old": 0,
+            "new": 2000003
+          },
+          {
+            "id": 2655990,
+            "old": 0,
+            "new": 2000004
+          },
+          {
+            "id": 2655989,
+            "old": 0,
+            "new": 2000005
+          },
+          {
+            "id": 2655988,
+            "old": 0,
+            "new": 2000006
+          },
+          {
+            "id": 2655987,
+            "old": 0,
+            "new": 2000007
+          }
+        ],
+        "deletes": [
+          {
+            "id": 2655986,
+            "old": 0
+          },
+          {
+            "id": 2655985,
+            "old": 0
+          },
+          {
+            "id": 2655984,
+            "old": 0
+          },
+          {
+            "id": 2655983,
+            "old": 0
+          },
+          {
+            "id": 2655982,
+            "old": 0
+          },
+          {
+            "id": 2655981,
+            "old": 0
+          },
+          {
+            "id": 2655980,
+            "old": 0
+          },
+          {
+            "id": 2655979,
+            "old": 0
+          }
+        ]
+      },
+      "reached_target": true,
+      "child_exit_code": 1,
+      "kill_seconds": 8.651,
+      "wal_before_bytes": 168832,
+      "btstats_before_exists": true,
+      "iteration": 1,
+      "wal_committed_ops": 24,
+      "wal_loser_ops": 24,
+      "rows_after_recovery": 2651597,
+      "next_pk_after_recovery": 2656019,
+      "last_id_after_recovery": 2656018,
+      "recovery_open_seconds": 288.907,
+      "wal_after_bytes": 0,
+      "expected_rows": 2651597,
+      "expected_visible_rows": 2651589,
+      "expected_next_pk": 2656019,
+      "rows_match_expected": true,
+      "next_pk_match_expected": true,
+      "committed_inserts_ok": true,
+      "committed_updates_ok": true,
+      "committed_deletes_absent": true,
+      "loser_inserts_absent": true,
+      "loser_updates_restored": true,
+      "loser_deletes_restored": true,
+      "wal_committed_expected": 24,
+      "wal_loser_expected": 24,
+      "wal_ops_match": true,
+      "post_recovery_shutdown_seconds": 0.335,
+      "clean_reopen_seconds": 0.084,
+      "clean_reopen_rows": 2651597,
+      "clean_reopen_match": true,
+      "ok": true
+    }
+  ],
+  "gate": {
+    "ok": true,
+    "checks": [
+      {
+        "iteration": 1,
+        "ok": true
+      }
+    ]
+  },
+  "prepare_open_seconds": 0.288,
+  "prepare_rows": 2651589,
+  "prepare_next_pk": 2656011,
+  "ended_at": "2026-12-22T16:05:51"
+}

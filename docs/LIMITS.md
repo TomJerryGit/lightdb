@@ -109,6 +109,11 @@
   失败回退完整重建。200k 纯 INSERT 0.745s；200k 未提交 undo 6.457s
   （50 个 loser ops 全部回滚）。详见
   [CRASH_RECOVERY_FULL_20261221](CRASH_RECOVERY_FULL_20261221.md)。
+- 2026-12-22 2.65M 混合 WAL/undo 崩溃恢复：已提交 + loser 的
+  INSERT/UPDATE/DELETE 组合 gate PASS；**恢复 open 288.907s（约 4.8 分钟）**，
+  比纯 INSERT 的 5.6s 慢，仍走全堆扫描 + 整树重建。200k 混合对照 8.721s。
+  详见 [CRASH_RECOVERY_MIXED_20261222](CRASH_RECOVERY_MIXED_20261222.md)。
+- 2.65M 上 `SELECT COUNT(*)` 超过 10 分钟未返回（已中止），后续调查。
 
 ## 3. SQL / 兼容性
 

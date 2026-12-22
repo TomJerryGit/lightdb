@@ -3890,7 +3890,15 @@ class Table:
                 # 校验失败仍会走 _rebuild_index_after_recovery 的完整重建。
                 self._recovery_heap_index = {}
             else:
-                self._recovery_heap_index = self._build_recovery_heap_index()
+                target_keys = set()
+                for op in committed_ops + loser_ops:
+                    data = op[3] if isinstance(op, tuple) else None
+                    if isinstance(data, dict):
+                        for key in ('pk', 'old_pk'):
+                            if key in data:
+                                target_keys.add(data[key])
+                self._recovery_heap_index = self._build_recovery_heap_index(
+                    target_keys or None)
         else:
             self._recovery_heap_index = {}
 
@@ -4035,7 +4043,7 @@ class Table:
         self._save_btree_root(new_bt.root_page_id, sync=True)
         self.bp.flush()
 
-    def _build_recovery_heap_index(self):
+    def _build_recovery_heap_index(self, only_keys=None):
         """扫描全部堆页，建立 pk -> [(page_id, slot, row_bytes, values)]（仅 xmax=0）。
 
         只用于崩溃恢复期间 redo 的幂等性补偿：checkpoint 的"数据页已落盘、
@@ -4043,6 +4051,7 @@ class Table:
         追加会产生同主键的重复可见版本。
         """
         index = {}
+        only_keys = set(only_keys) if only_keys is not None else None
         try:
             n = int(self.bp.total_pages())
         except Exception:                        # pragma: no cover - 防御
@@ -4073,6 +4082,8 @@ class Table:
                     else:
                         pk = values[self.pk_idx]
                 except Exception:
+                    continue
+                if only_keys is not None and pk not in only_keys:
                     continue
                 index.setdefault(pk, []).append(
                     (pid, sid, bytes(rb), values))
@@ -4338,7 +4349,7 @@ class Table:
         return self._redo_put_img(
             pk, self._encode_row(values, xmin=xmin, xmax=0))
 
-    def _kill_loser_successors(self, loc, tid) -> int:
+    def _kill_loser_successors(self, loc, tid, pk=None) -> int:
         """
         把 loser 事务写在 loc 之上的"新版本"标记为死（xmax = tid）。
 
@@ -4356,6 +4367,28 @@ class Table:
             return 0
         n = 0
         target = (loc[0], loc[1])
+        indexed = None
+        if pk is not None:
+            indexed = (getattr(self, '_recovery_heap_index', None) or {}).get(pk)
+        if indexed is not None:
+            # 混合 WAL 恢复时 heap index 只含 WAL 涉及的 pk；沿这些行定位
+            # loser 后继，避免每个 loser UPDATE 都扫描整张 11GB 堆表。
+            for pid, sid, _rb, _values in list(indexed):
+                page = self.bp.get_page(pid)
+                if page is None or page.page_type != PAGE_TYPE_HEAP:
+                    continue
+                rb = page.get_row(sid)
+                r = self._decode_row_ver(rb)
+                if r is None:
+                    continue
+                if r[1] != tid or r[2] != 0 or (r[3], r[4]) != target:
+                    continue
+                b = bytearray(rb)
+                struct.pack_into('<I', b, 4, tid)
+                if not page.update_row_inplace(sid, bytes(b)):
+                    page.restore_row(sid, bytes(b))
+                n += 1
+            return n
         for pid in range(1, self.bp.total_pages()):
             page = self.bp.get_page(pid)
             if page is None or page.page_type != PAGE_TYPE_HEAP:
@@ -4419,7 +4452,8 @@ class Table:
         if rtype == 'UPDATE':
             # ★ 先把 loser 写下的新版本标记为死
             self._kill_loser_successors(
-                (page_id, slot_id) if page_id is not None else None, tid)
+                (page_id, slot_id) if page_id is not None else None, tid,
+                pk=pk)
             if page_id is None:
                 return self._redo_put(
                     pk, data['old'], xmin=self._row_xmin(rb))

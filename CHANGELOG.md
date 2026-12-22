@@ -1,5 +1,17 @@
 # Changelog
 
+## 未发布（v4.0.9 之后）— 2.65M 混合 WAL/undo 崩溃恢复
+
+- 新增 `crash_recovery_test.py --mode mixed`：已提交 INSERT/UPDATE/DELETE
+  各 8 条 + 未提交事务各 8 条，强杀后恢复并逐行校验。
+- 2.65M 混合 WAL/undo：**gate PASS**；WAL committed 24 / loser 24，
+  committed 生效、loser 全部回滚、next_pk 正确、WAL=0；
+  **恢复 open 288.907s（约 4.8 分钟）**，clean reopen 0.084s。
+- 200k 混合对照：8.721s（优化前 81.2s）。
+- 恢复优化：堆索引仅保留 WAL 涉及的 pk；loser UPDATE 后继标记改用
+  按 pk 索引，避免每个 loser UPDATE 全堆扫描。
+- 详见 [CRASH_RECOVERY_MIXED_20261222](docs/CRASH_RECOVERY_MIXED_20261222.md)。
+
 ## v4.0.9（2026-12-21）— 崩溃恢复从约 100 分钟降到 5.6 秒
 
 ### Performance
