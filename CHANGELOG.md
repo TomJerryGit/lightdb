@@ -1,5 +1,30 @@
 # Changelog
 
+## v4.0.9（2026-12-21）— 崩溃恢复从约 100 分钟降到 5.6 秒
+
+### Performance
+
+- `BTree.bulk_load()`：崩溃恢复的整树重建改为按主键排序，顺序填满叶子
+  并链接 next，再自底向上批量构建内部节点。
+- 纯 INSERT WAL 恢复快路径：btstats hint 有效且 BTree 全扫描计数/严格
+  顺序校验通过时，跳过全堆内存索引与整树重建；条件不满足或校验失败
+  自动回退完整重建。
+- **2.65M 全规模崩溃恢复：6031.9s → 5.597s**（WAL committed 307、
+  行数 2,651,589、clean reopen 0.084s、gate PASS）。
+- 200k 纯 INSERT 恢复：15–18s → **0.745s**。
+- 200k 未提交事务 undo 恢复：22.321s → **6.457s**；50 个 loser ops
+  全部回滚。
+
+### Tests
+
+- `tests/test_btree_bulk_load.py`：多级树 scan/search、插入/删除、空树。
+- `scripts/crash_recovery_test.py`：新增 `--mode uncommitted`，进度文件
+  Windows replace 重试；全规模/undo 报告见 `benchmarks/`。
+- 全量：2285 passed，46 skipped，1 xfailed，1 failed（已知 GUI 异步时序
+  用例 `test_truncated_result_keeps_p0_sort_and_filter`；单文件/单用例
+  运行通过，且优化前即偶发）。
+- 1h soak（4.0.8）：9/9 PASS；详细记录见 docs/SOAK_1H_20261218.md。
+
 ## v4.0.8（2026-12-18）— 安装验收、cold-open 写入修复与 20min soak
 
 - 正常桌面会话运行 `build_installer.py --version 4.0.7 --smoke`：
