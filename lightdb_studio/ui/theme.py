@@ -148,6 +148,18 @@ QTabBar::close-button:hover {{
 QTabBar::tab:hover:!selected {{
     background: {c['hover']};
 }}
+QTabBar QToolButton {{
+    background-color: {c['panel']};
+    color: {c['fg']};
+    border: 1px solid {c['border']};
+    border-radius: 2px;
+    padding: 0px;
+    min-width: 14px;
+    max-width: 18px;
+}}
+QTabBar QToolButton:hover {{
+    background-color: {c['hover']};
+}}
 QLineEdit, QTextEdit, QPlainTextEdit, QSpinBox, QComboBox {{
     background-color: {c['input_bg']};
     color: {c['fg']};

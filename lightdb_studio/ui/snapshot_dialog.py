@@ -60,11 +60,12 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
             i18n.t('snapshot.col_size'),
             i18n.t('snapshot.col_created'),
         ])
-        self.list_widget.setColumnWidth(0, 200)
-        self.list_widget.setColumnWidth(1, 120)
-        self.list_widget.setColumnWidth(2, 120)
-        self.list_widget.setColumnWidth(3, 80)
-        self.list_widget.setColumnWidth(4, 100)
+        # 紧凑列宽：保留完整 Created 等表头；720px 下不出现横向滚动。
+        self.list_widget.setColumnWidth(0, 170)
+        self.list_widget.setColumnWidth(1, 100)
+        self.list_widget.setColumnWidth(2, 90)
+        self.list_widget.setColumnWidth(3, 60)
+        self.list_widget.setColumnWidth(4, 70)
         self.list_widget.horizontalHeader().setStretchLastSection(True)
         self.list_widget.itemSelectionChanged.connect(self._on_select)
         sl.addWidget(self.list_widget)
@@ -101,6 +102,9 @@ class SnapshotDialog(FitToScreenMixin, QDialog):
         # P2-5：保留策略 / 定时快照设置（不做后台线程，由外部定时器/按钮触发）
         strategy = QGroupBox(i18n.t('snapshot.retention'))
         sfl = QFormLayout(strategy)
+        self.retention_hint = QLabel(i18n.t('snapshot.retention_hint'))
+        self.retention_hint.setWordWrap(True)
+        sfl.addRow(self.retention_hint)
         self.keep_last_spin = QSpinBox()
         self.keep_last_spin.setRange(0, 10000)
         self.keep_last_spin.setValue(10)

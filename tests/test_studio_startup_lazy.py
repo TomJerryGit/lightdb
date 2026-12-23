@@ -163,6 +163,16 @@ def test_unknown_attribute_still_raises(studio_window):
     assert not hasattr(win, 'definitely_not_an_attribute_9f8e7d')
 
 
+def test_right_tab_bar_uses_scroll_buttons_for_overflow(studio_window):
+    _require_gui()
+    from PySide6.QtCore import Qt
+    win = studio_window
+    bar = win.right_tabs.tabBar()
+    assert not bar.expanding(), '右栏 Tab 不应被挤压'
+    assert bar.usesScrollButtons(), '右栏 Tab 溢出时应有滚动/访问按钮'
+    assert win.right_tabs.elideMode() == Qt.ElideNone, 'Tab 文字不应省略'
+
+
 # ==================== 3. 延迟的启动期恢复最终一定发生 ====================
 
 def test_startup_restore_happens_and_is_idempotent(studio_window):

@@ -15,6 +15,69 @@ CATEGORY_LABELS = OrderedDict([
     ('update', '更新'),
 ])
 
+CATEGORY_LABELS_EN = OrderedDict([
+    ('table', 'Table'),
+    ('index', 'Index'),
+    ('view', 'View'),
+    ('procedure', 'Procedure'),
+    ('query', 'Query'),
+    ('update', 'Update'),
+])
+
+# 英文界面（以及英文截图基线）使用的展示文案；SQL 与中文说明保持
+# 原字段不变，避免影响既有数据结构和测试。
+ENGLISH_EXAMPLES = {
+    'create_users': {
+        'title': 'Create Table: Users (PK / Not Null / Unique / Timestamp)',
+        'description': ('Demonstrates auto-increment primary key, NOT NULL, '
+                        'UNIQUE, and DEFAULT CURRENT_TIMESTAMP.'),
+        'warning': ('Confirm the table name does not conflict before '
+                    'executing; DROP/ALTER are not in the example.'),
+    },
+    'create_orders': {
+        'title': 'Create Table: Orders (foreign-key intent via plain columns)',
+        'description': ('Demonstrates DECIMAL/INT/status columns; FK support '
+                        'is limited in this engine, using plain columns + '
+                        'index.'),
+        'warning': ('Foreign-key constraints are explicitly unavailable in '
+                    'this engine; do not assume FK enforcement.'),
+    },
+    'index_email': {
+        'title': 'Index: Unique Email Index',
+        'description': 'Create a unique index on demo_users.email.',
+        'warning': ('Duplicate data will make index creation fail; clean/'
+                    'deduplicate first.'),
+    },
+    'view_users': {
+        'title': 'View: User Overview',
+        'description': 'Read-only view over demo_users (column subset).',
+        'warning': ('View support depends on the engine; failures are '
+                    'reported explicitly.'),
+    },
+    'procedure_counter': {
+        'title': 'Procedure: Local Variable + Parameter',
+        'description': ("This engine's CALL-compatible subset: IN parameter, "
+                        'DECLARE, SET; no result set returned.'),
+        'warning': ('CALL does not return a result set: avoid SELECT that '
+                    'returns rows inside the procedure; the example only '
+                    'computes a variable.'),
+    },
+    'query_users': {
+        'title': 'Query: Pagination + Filter + Sort',
+        'description': 'Demonstrates common pagination with WHERE / ORDER BY '
+                       '/ LIMIT.',
+        'warning': ('The engine reports missing tables/columns explicitly '
+                    '(the example uses demo_users).'),
+    },
+    'update_user': {
+        'title': 'Update: Single Row by Primary Key',
+        'description': ('Demonstrates single-row UPDATE with a primary-key '
+                        'WHERE (prevents accidental full-table updates).'),
+        'warning': ('Confirm the WHERE clause before executing; examples '
+                    'never issue UPDATE without WHERE.'),
+    },
+}
+
 EXAMPLES = [
     {
         'id': 'create_users',
@@ -116,6 +179,21 @@ def get_example(example_id):
         if example['id'] == example_id:
             return dict(example)
     return None
+
+
+def category_label(category, lang='zh_CN'):
+    if str(lang).lower().startswith('en'):
+        return CATEGORY_LABELS_EN.get(category, category)
+    return CATEGORY_LABELS.get(category, category)
+
+
+def localized_example(example, lang='zh_CN'):
+    """Return a display copy with English title/description/warning if asked."""
+    if example is None or not str(lang).lower().startswith('en'):
+        return example
+    out = dict(example)
+    out.update(ENGLISH_EXAMPLES.get(example.get('id'), {}))
+    return out
 
 
 def validate_examples():

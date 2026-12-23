@@ -71,9 +71,10 @@ class AISQLDialog(QDialog):
         self.generate_btn.clicked.connect(self.generate)
         row.addWidget(self.generate_btn)
         self.example_combo = QComboBox()
-        for example in ai_examples.all_examples():
+        for raw_example in ai_examples.all_examples():
+            example = ai_examples.localized_example(raw_example, i18n.lang)
             self.example_combo.addItem(
-                f'[{ai_examples.CATEGORY_LABELS[example["category"]]}] '
+                f'[{ai_examples.category_label(example["category"], i18n.lang)}] '
                 f'{example["title"]}', example['id'])
         self.example_combo.setAccessibleName(i18n.t('ai_sql.examples'))
         row.addWidget(self.example_combo, 1)
@@ -156,9 +157,14 @@ class AISQLDialog(QDialog):
         text = i18n.t('ai_sql.context_tables').format(
             n=len(self.context_tables))
         if self.context_tables:
+            self.context_label.setStyleSheet(
+                'color: %s;' % theme_color('fg_dim'))
             text += i18n.t('ai_sql.context_ref').format(
                 names=', '.join(map(str, self.context_tables[:8])))
         else:
+            # 明确提示没有库表上下文；生成仍可用于纯描述性 DDL，
+            # 但不能让用户误以为已经参考了当前库。
+            self.context_label.setStyleSheet('color: #d7ba7d;')
             text += i18n.t('ai_sql.context_unavailable')
         self.context_label.setText(text)
 
@@ -200,6 +206,7 @@ class AISQLDialog(QDialog):
         if example is None:
             self._show_error(i18n.t('ai_sql.example_missing'))
             return None
+        example = ai_examples.localized_example(example, i18n.lang)
         self.last_result = None
         self.last_error = ''
         self.preview.setPlainText(example['sql'])

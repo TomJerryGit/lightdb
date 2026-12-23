@@ -361,3 +361,22 @@ v4.1.1，但不能把未验收的默认布局带进正式版本。
   全量连续 **3 次 2299 passed, 45 skipped, 1 xfailed**；0 GUI 失败。
 - **G1：PASS**。下一步是 G2（按 G0-2 修正：修截图采集、不改主题 QSS），
   仍不进入 v4.1.0 工作区改造。
+
+## 10. G2 完成记录（2026-12-23）
+
+证据见 [GUI_G2_EVIDENCE_2026-12-23](GUI_G2_EVIDENCE_2026-12-23.md)。
+
+- 截图脚本：`--theme` 默认 dark，先 apply_theme 再建对话框；同一主题
+  会话重拍 11 张英文基线；临时 HOME + 空快照索引隔离真实用户数据；
+  第二次采集与基线逐像素 11/11 ratio=0%。
+- 补正 G0-2：完整主题采集后发现并修复连接对话框 QScrollArea 的白色
+  QLabel 底条（`ui_fit.make_scrollable`）与右栏 Tab 滚动按钮白块
+  （主题 QSS）。
+- 布局/文案：右栏 Tab 溢出滚动、不省略；表设计器 Auto Increment 等表头
+  完整；Query Builder WHERE 标题与 AND/OR 一致、`(无)`/`(None)` 走
+  i18n；快照去掉 `(no background thread)` 并加可理解的调度说明；
+  AI SQL 无 schema 明确提示，英文示例本地化。
+- 验证：G2 定向集合 64 passed；G2 后全量 **2307 passed, 45 skipped,
+  1 xfailed**；架构 / i18n / claims / 截图基线通过。
+- **G2：PASS**。下一步 G3：Windows 真实桌面 GUI 验收 + v4.0.12 发布；
+  仍不进入 v4.1.0。

@@ -49,7 +49,13 @@ def make_scrollable(body):
     scroll = QScrollArea()
     scroll.setWidgetResizable(True)
     scroll.setFrameShape(QFrame.NoFrame)
+    # 滚动区内容与 viewport 默认 autoFillBackground=True，会使用系统浅色
+    # Window 角色，在暗色主题里露出白色条带（连接对话框左边标签列）。
+    # 让背景透出 QDialog 的主题底色。
     scroll.setWidget(body)
+    scroll.setAutoFillBackground(False)
+    scroll.viewport().setAutoFillBackground(False)
+    scroll.widget().setAutoFillBackground(False)
     return scroll
 
 

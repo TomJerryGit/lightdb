@@ -38,6 +38,35 @@ def test_png_size_reads_header():
     assert w > 300 and h > 200
 
 
+def test_english_baselines_are_dark_themed():
+    """Baseline must be captured in one applied theme, not default-light dialogs."""
+    from PySide6.QtGui import QImage
+    for name in EXPECTED:
+        img = QImage(str(ROOT / 'docs' / 'screenshots' / 'english'
+                         / f'{name}.png'))
+        assert not img.isNull(), name
+        c = img.pixelColor(2, 2)
+        assert c.red() + c.green() + c.blue() < 300, (
+            name, c.name())
+
+
+def test_connection_baseline_label_column_is_dark():
+    """The scroll-area content must not expose the old light QLabel bands."""
+    from PySide6.QtGui import QImage
+    img = QImage(str(ROOT / 'docs' / 'screenshots' / 'english'
+                     / 'connection.png'))
+    assert not img.isNull()
+    bright = 0
+    total = 0
+    for y in range(15, min(410, img.height())):
+        for x in range(8, 125):
+            c = img.pixelColor(x, y)
+            total += 1
+            if c.red() + c.green() + c.blue() > 450:
+                bright += 1
+    assert total and bright / total < 0.15, (bright, total)
+
+
 def test_pixel_diff_detects_change_and_tolerance(tmp_path):
     a = tmp_path / 'a.png'
     b = tmp_path / 'b.png'

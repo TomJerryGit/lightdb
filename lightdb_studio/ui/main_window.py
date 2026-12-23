@@ -408,6 +408,11 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         self.right_tabs = QTabWidget()
         self.right_tabs.setTabPosition(QTabWidget.North)
         self.right_tabs.setDocumentMode(True)
+        # 六个工具页在默认窄右栏下会超出宽度；禁止挤压/省略，保留
+        # 完整文字并用滚动箭头访问被折叠的页签（G2 布局修复）。
+        self.right_tabs.setUsesScrollButtons(True)
+        self.right_tabs.setElideMode(Qt.ElideNone)
+        self.right_tabs.tabBar().setExpanding(False)
         self._right_tab_title_keys = {}
 
         # 首屏可见的右侧标签（右侧工具面板的第一个标签是"历史"）：

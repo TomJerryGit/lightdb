@@ -111,7 +111,8 @@ class QueryBuilderDialog(QDialog):
         order_group = QGroupBox("ORDER BY")
         og_layout = QHBoxLayout(order_group)
         self.order_col = QComboBox()
-        self.order_col.addItems(['(无)'] + self.column_names)
+        self.none_option = i18n.t('qbuilder.none_option')
+        self.order_col.addItems([self.none_option] + self.column_names)
         self.order_col.currentTextChanged.connect(self._rebuild_sql)
         og_layout.addWidget(self.order_col)
 
@@ -270,7 +271,7 @@ class QueryBuilderDialog(QDialog):
 
         # ORDER BY
         oc = self.order_col.currentText()
-        if oc and oc != '(无)':
+        if oc and oc != self.none_option:
             sql += f"\nORDER BY `{oc}` {self.order_dir.currentText()}"
 
         # LIMIT

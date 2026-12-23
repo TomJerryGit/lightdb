@@ -94,7 +94,9 @@ class TableDesigner(QDialog):
             i18n.t('table_designer.headers').split('|'))
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        widths = [150, 110, 70, 55, 55, 55, 55, 140, 130]
+        # 英文 Auto Increment 表头至少需要 ~100px；旧 55px 会截成
+        # “o Increm”（G2 视觉验收发现）。
+        widths = [140, 100, 90, 55, 82, 72, 132, 110, 100]
         for i, width in enumerate(widths):
             self.table.setColumnWidth(i, width)
         layout.addWidget(self.table, 1)
