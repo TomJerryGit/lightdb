@@ -6,6 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from lightdb.db.database import Database
 from lightdb.sql.executor import Executor
+from lightdb.storage.btree import BTree
 
 
 def test_count_visible_excludes_deleted_and_uses_latest_version(tmp_path):
@@ -65,3 +66,87 @@ def test_visible_count_cache_persists_and_invalidates(tmp_path):
         assert db2.get_table('t').count_visible() == 5
     finally:
         db2.shutdown()
+
+
+def test_first_count_uses_incremental_cache_without_btree_scan(
+        tmp_path, monkeypatch):
+    db = Database(str(tmp_path / 'db'))
+    ex = Executor(db)
+    try:
+        ex.execute_sql('CREATE TABLE t (id INT PRIMARY KEY, v INT)', {})
+        for i in range(2100):
+            assert ex.execute_sql(
+                'INSERT INTO t VALUES (%d, %d)' % (i, i), {})['type'] == 'ok'
+        tbl = db.get_table('t')
+        assert tbl._visible_count_cache == 2100
+
+        def forbidden_scan(*args, **kwargs):
+            raise AssertionError('COUNT(*) should use the maintained cache')
+
+        monkeypatch.setattr(BTree, 'scan', forbidden_scan)
+        assert ex.execute_sql('SELECT COUNT(*) FROM t', {})['rows'] == [(2100,)]
+        ex.olap_dispatch = False
+        assert ex.execute_sql('SELECT COUNT(*) FROM t', {})['rows'] == [(2100,)]
+    finally:
+        db.shutdown()
+
+
+def test_old_parallel_path_excludes_tombstones(tmp_path):
+    db = Database(str(tmp_path / 'db'))
+    ex = Executor(db)
+    try:
+        ex.execute_sql('CREATE TABLE t (id INT PRIMARY KEY, v INT)', {})
+        for i in range(2100):
+            ex.execute_sql('INSERT INTO t VALUES (%d, %d)' % (i, i), {})
+        for i in range(10):
+            assert ex.execute_sql(
+                'DELETE FROM t WHERE id = %d' % i, {})['type'] == 'ok'
+        ex.olap_dispatch = False
+        assert ex.execute_sql('SELECT COUNT(*) FROM t', {})['rows'] == [(2090,)]
+        # 无缓存时也必须走单遍可见计数，不能把墓碑算进去。
+        db.get_table('t')._visible_count_cache = None
+        assert ex.execute_sql('SELECT COUNT(*) FROM t', {})['rows'] == [(2090,)]
+    finally:
+        db.shutdown()
+
+
+def test_visible_count_cache_invalidated_by_explicit_txn(tmp_path):
+    db = Database(str(tmp_path / 'db'))
+    ex = Executor(db)
+    try:
+        ex.execute_sql('CREATE TABLE t (id INT PRIMARY KEY, v INT)', {})
+        for i in range(3):
+            ex.execute_sql('INSERT INTO t VALUES (%d, %d)' % (i, i), {})
+        assert db.get_table('t')._visible_count_cache == 3
+        s = {}
+        assert ex.execute_sql('BEGIN', s).get('type') != 'error'
+        assert ex.execute_sql('INSERT INTO t VALUES (9, 9)', s).get('type') == 'ok'
+        assert ex.execute_sql('SELECT COUNT(*) FROM t', s)['rows'] == [(4,)]
+        assert db.get_table('t')._visible_count_cache is None
+        assert ex.execute_sql('ROLLBACK', s).get('type') != 'error'
+        assert ex.execute_sql('SELECT COUNT(*) FROM t', {})['rows'] == [(3,)]
+    finally:
+        db.shutdown()
+
+
+def test_visible_count_cache_not_used_for_old_snapshot(tmp_path):
+    db = Database(str(tmp_path / 'db'))
+    ex = Executor(db)
+    try:
+        ex.execute_sql('CREATE TABLE t (id INT PRIMARY KEY, v INT)', {})
+        for i in range(3):
+            ex.execute_sql('INSERT INTO t VALUES (%d, %d)' % (i, i), {})
+        tbl = db.get_table('t')
+        assert tbl._visible_count_cache == 3
+        a = {}
+        assert ex.execute_sql('BEGIN', a).get('type') != 'error'
+        rv_a = a['txn']['read_view']
+        b = {}
+        assert ex.execute_sql('BEGIN', b).get('type') != 'error'
+        assert ex.execute_sql('INSERT INTO t VALUES (9, 9)', b)['type'] == 'ok'
+        assert ex.execute_sql('COMMIT', b)['type'] != 'error'
+        # A 的旧快照仍应看到 3 行；先让当前提交态查询把缓存置为 4。
+        assert tbl.count_visible() == 4
+        assert tbl.count_visible(rv_a) == 3
+    finally:
+        db.shutdown()

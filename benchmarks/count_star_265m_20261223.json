@@ -1,0 +1,15 @@
+{
+  "schema": "lightdb-count-star/2",
+  "date": "2026-12-23",
+  "dataset": "D:\\lightdb_capacity\\data_1m_v405",
+  "btree_count": 2651613,
+  "visible_count": 2651589,
+  "clean_reopen_open_seconds": 0.265,
+  "first_count_olap_seconds": 0.186,
+  "first_count_olap_result": 2651589,
+  "first_count_olap_dispatch_off_seconds": 0.001,
+  "first_count_olap_dispatch_off_result": 2651589,
+  "incremental_cache": "New empty table starts 0; autocommit INSERT/DELETE update it; UPDATE preserves; explicit txn/rollback invalidates; recovery fast path recomputes hint_visible + committed INSERT - committed DELETE.",
+  "old_parallel_path": "LIGHTDB_OLAP_DISPATCH=0 now calls Table.count_visible() instead of TableColumnView (which counted tombstones).",
+  "remaining": "Tables created before v4.0.11 without btstats.visible_count still need one count_visible scan on first COUNT."
+}

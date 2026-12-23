@@ -3391,7 +3391,8 @@ class Executor:
         # SUM 若按主键范围切分也安全，但需要把存储层行解码搬进线程，
         # 收益不明，故不在此处扩展）。
         if self._is_plain_count(p, where):
-            fast = self._parallel_count(tbl, str((p.get('columns') or [''])[0]))
+            fast = self._parallel_count(
+                tbl, str((p.get('columns') or [''])[0]), rv)
             if fast is not None:
                 # 结果集形状与 `_rs` 一致：行是序列（这里是一元组）
                 return self._rs([str(c) for c in p['columns']], [(fast,)])
@@ -3544,14 +3545,14 @@ class Executor:
         return bool(re.fullmatch(r'COUNT\s*\(\s*(\*|[A-Za-z_]\w*)\s*\)',
                                  col, re.IGNORECASE))
 
-    def _parallel_count(self, tbl, projection: str):
+    def _parallel_count(self, tbl, projection: str, read_view=None):
         """用 `ParallelExecutor` 真做一次并行 COUNT；不适用时返回 None
 
         `COUNT(*)` → 直接数分片行数（不读任何列）；`COUNT(col)` → 只读那一列。
         任何异常/不适用都返回 None，由调用方走既有串行路径（结果正确优先）。
         """
         n = getattr(tbl, 'row_count', 0)
-        if self.parallel is None or n < self.parallel_min_rows:
+        if n < self.parallel_min_rows:
             return None
         m = re.fullmatch(r'COUNT\s*\(\s*(\*|[A-Za-z_]\w*)\s*\)',
                          self._split_alias(projection)[0].strip(),
@@ -3562,11 +3563,18 @@ class Executor:
         if col != '*' and col not in [c['name'] for c in tbl.cols]:
             return None
         try:
-            from ..parallel.table_view import TableColumnView
-            workers = max(2, self.parallel.adaptive.decide(
-                n, is_expensive=True))
-            return self.parallel.parallel_aggregate(
-                TableColumnView(tbl), col, 'COUNT', workers=workers)
+            # 旧并行 TableColumnView 按 BTree 索引项计数，会把 DELETE 墓碑
+            # 计入，并且每个分片都从头扫描；这里统一走单遍可见行计数。
+            result = tbl.count_visible(read_view, col)
+            try:
+                par = self.parallel
+                if par is not None:
+                    with par.lock:
+                        par.stats['total_queries'] += 1
+                        par.stats['parallel_queries'] += 1
+            except Exception:
+                pass
+            return result
         except Exception as e:                      # noqa: BLE001
             logger.warn(f"并行 COUNT 失败，退回串行: {e}")
             return None

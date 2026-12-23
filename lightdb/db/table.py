@@ -1508,6 +1508,8 @@ class Table:
             self.bt._count = int(stats['btree_count'])
             self._next_pk = int(stats['next_pk'])
             self._init_last_heap_pid(stats.get('last_heap_pid'))
+            if self._visible_count_cache is None and int(stats['btree_count']) == 0:
+                self._visible_count_cache = 0
             return
         count, max_pk = self._scan_btree_stats()
         self.bt._count = count
@@ -1515,6 +1517,7 @@ class Table:
         if count == 0:
             count, max_pk = self._scan_btree_stats()
             self.bt._count = count
+            self._visible_count_cache = 0
         self._next_pk = max_pk + 1
         self._init_last_heap_pid(None)
 
@@ -1583,6 +1586,9 @@ class Table:
         # WAL 非空时侧车不能直接信任，但这份 count 可作为“恢复前已索引行数”
         # 的提示；只有后续 BTree 完整扫描计数与顺序校验都通过才用于跳过重建。
         self._btstats_hint = {'btree_count': count, 'next_pk': next_pk}
+        _vc = stats.get('visible_count')
+        if isinstance(_vc, int) and _vc >= 0:
+            self._btstats_hint['visible_count'] = _vc
         try:
             if int(stats.get('data_size', -1)) != os.path.getsize(self.heap_path):
                 return None
@@ -2202,6 +2208,7 @@ class Table:
                 if page is not None and page.page_type == PAGE_TYPE_HEAP:
                     self._register_space_page(pid)
             self._secondary_dirty = True
+            self._visible_count_cache = 0
             return {'deleted_versions': dropped}
 
     def index_specs(self):
@@ -2369,6 +2376,9 @@ class Table:
         WAL 仍按 0 号记录（WAL.find_committed_transactions 把 0 号
         当隐式提交），锁则挂在合成号上并在语句结束释放。
         """
+        had_visible_cache = self._visible_count_cache
+        if txn_id:
+            had_visible_cache = self._visible_count_cache
         self._visible_count_cache = None
         with self._lock:
             tid = self._stmt_tid(txn_id)
@@ -2384,6 +2394,8 @@ class Table:
             finally:
                 self._cleanup_stmt(tid, txn_id)
                 if ok:
+                    if not txn_id and had_visible_cache is not None:
+                        self._visible_count_cache = had_visible_cache + n
                     self._safe_maybe_checkpoint()
 
     def _safe_maybe_checkpoint(self):
@@ -2750,6 +2762,7 @@ class Table:
         旧行完整字节同时压入物理 undo，回滚时按原页原槽位写回并把
         新版本清掉。xmax 用真实事务号，供读视图过滤并发未提交的更新。
         """
+        had_visible_cache = self._visible_count_cache
         self._visible_count_cache = None
         with self._lock:
             tid = self._stmt_tid(txn_id)
@@ -2770,6 +2783,8 @@ class Table:
                 else:
                     self._abort_autocommit_stmt(tid)
                 if ok:
+                    if not txn_id and had_visible_cache is not None:
+                        self._visible_count_cache = had_visible_cache
                     self._safe_maybe_checkpoint()
 
     def _update_locked(self, set_pairs, where, tid,
@@ -2895,6 +2910,7 @@ class Table:
         这个墓碑，这样重启后老快照沿链仍能读到被删除的旧值。
         同时把旧行完整字节压入物理 undo，回滚时按原页原槽位复活。
         """
+        had_visible_cache = self._visible_count_cache
         self._visible_count_cache = None
         with self._lock:
             tid = self._stmt_tid(txn_id)
@@ -2914,6 +2930,9 @@ class Table:
                 else:
                     self._abort_autocommit_stmt(tid)
                 if ok:
+                    if not txn_id and had_visible_cache is not None:
+                        self._visible_count_cache = max(
+                            0, had_visible_cache - n)
                     self._safe_maybe_checkpoint()
 
     def _delete_locked(self, where, tid, read_view, owned) -> int:
@@ -3680,8 +3699,8 @@ class Table:
         COUNT(*) 为了确认行数而解码每一行的 JSON 负载。DELETE 留下的
         墓碑索引项会被正确排除。
         """
-        if column in (None, '*') and getattr(
-                self, '_visible_count_cache', None) is not None:
+        cache_usable = self._visible_cache_usable(read_view)
+        if column in (None, '*') and cache_usable:
             return int(self._visible_count_cache)
         col_idx = None
         if column not in (None, '*'):
@@ -3717,11 +3736,20 @@ class Table:
                 if pp == NO_PREV:
                     break
                 loc = (pp, ps)
-        if column in (None, '*') and not any(
-                self.mvcc.physical_undo.get(tid)
-                for tid in self.mvcc.active_txns):
+        if column in (None, '*') and cache_usable \
+                and not any(self.mvcc.physical_undo.get(tid)
+                            for tid in self.mvcc.active_txns):
             self._visible_count_cache = n
         return n
+
+    def _visible_cache_usable(self, read_view) -> bool:
+        """当前可见计数缓存代表提交态；显式事务快照不能直接使用。"""
+        if getattr(self, '_visible_count_cache', None) is None:
+            return False
+        tid = getattr(read_view, 'txn_id', None)
+        if tid is not None and tid in self.mvcc.active_txns:
+            return False
+        return True
 
     # ==================== 事务回滚 / 恢复 ====================
 
@@ -4017,6 +4045,8 @@ class Table:
             skipped_rebuild = False
             committed_insert_count = sum(
                 1 for op in committed_ops if op[2] == 'INSERT')
+            committed_delete_count = sum(
+                1 for op in committed_ops if op[2] == 'DELETE')
             if (btree_fast_recovery and not failed
                     and self._btstats_count_matches_btree(
                         hint_count, committed_insert_count)):
@@ -4029,6 +4059,11 @@ class Table:
                     self._rebuild_index_after_recovery()
                 except Exception as e:           # pragma: no cover - 防御
                     logger.warn(f"{self.name}: 恢复后重建索引失败: {e}")
+            if skipped_rebuild and not failed \
+                    and hint.get('visible_count') is not None:
+                self._visible_count_cache = max(
+                    0, int(hint['visible_count'])
+                    + committed_insert_count - committed_delete_count)
             logger.info(
                 f"崩溃恢复 {self.name}: redo {replayed} 条, "
                 f"undo {undone} 条")
@@ -4920,7 +4955,6 @@ class Table:
 
         返回回收的版本数。不会删除任何仍可能被读到的版本。
         """
-        self._visible_count_cache = None
         with self._lock:
             caller_horizon = horizon
             horizon, uncommitted_floor = self._vacuum_bounds()

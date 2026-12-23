@@ -1,5 +1,24 @@
 # Changelog
 
+## v4.0.11（2026-12-23）— COUNT 首次查询缓存、旧 COUNT 路径与恢复回退测试
+
+- `COUNT(*)` 可见计数改为**增量维护**：新建空表为 0，autocommit INSERT/DELETE
+  直接增减，UPDATE 保持，显式事务/回滚使缓存失效，恢复快路径按
+  `hint_visible + committed INSERT − committed DELETE` 重算。
+- 2.65M clean reopen 首次 COUNT（使用持久化 visible_count）：
+  OLAP **0.186s**；`LIGHTDB_OLAP_DISPATCH=0` **0.001s**；结果 2,651,589。
+- 修复 `LIGHTDB_OLAP_DISPATCH=0` 旧并行 COUNT 路径：改用
+  `count_visible`，不再计入 DELETE 墓碑；保留 parallel_queries 统计兼容。
+- 新增 `tests/test_recovery_fastpath_fallback.py`：覆盖 BTree 计数校验
+  失败回退、UPDATE 目标不在 BTree 回退全堆索引、同事务 INSERT+UPDATE、
+  多表 WAL；4 passed。
+- `tests/test_count_visible_fast.py` 新增首次缓存不触发 BTree.scan、
+  旧路径无缓存时排除墓碑、显式事务 ROLLBACK 缓存失效测试。
+- 全量回归：2295 passed, 45 skipped, 1 xfailed, 2 failed（两个已知
+  GUI 异步时序用例；单用例运行通过）。
+- 详见 [COUNT_STAR_20261223](docs/COUNT_STAR_20261223.md)、
+  [RECOVERY_FASTPATH_TESTS_20261223](docs/RECOVERY_FASTPATH_TESTS_20261223.md)。
+
 ## v4.0.10（2026-12-22）— 混合 WAL 恢复 4.8 分钟→5.6 秒；COUNT(*) 优化
 
 - 新增 `crash_recovery_test.py --mode mixed`：已提交 INSERT/UPDATE/DELETE

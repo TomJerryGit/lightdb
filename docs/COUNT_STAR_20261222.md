@@ -1,5 +1,9 @@
 # SELECT COUNT(*) 排查与优化（2026-12-22）
 
+> v4.0.11 已进一步加入增量 visible_count 缓存并修复
+> `LIGHTDB_OLAP_DISPATCH=0` 旧路径；见
+> [COUNT_STAR_20261223](COUNT_STAR_20261223.md)。本文保留为 4.0.10 基线。
+
 ## 发现
 
 在 `data_1m_v405`（2.65M 行、约 11.6GB）上：

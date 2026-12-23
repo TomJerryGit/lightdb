@@ -116,8 +116,12 @@
   [CRASH_RECOVERY_MIXED_20261222](CRASH_RECOVERY_MIXED_20261222.md)。
 - 2026-12-22 `COUNT(*)`：2.65M 优化前 >10 分钟；单遍 BTree 行头可见性
   计数首次 **302.284s**，btstats 缓存后 clean reopen **0.059s**；200k
-  22.57s→3.334s。首次计数仍需扫描 11.6GB 堆页；`LIGHTDB_OLAP_DISPATCH=0`
-  旧并行路径未修复。详见 [COUNT_STAR_20261222](COUNT_STAR_20261222.md)。
+  22.57s→3.334s。详见 [COUNT_STAR_20261222](COUNT_STAR_20261222.md)。
+- 2026-12-23 `COUNT(*)` 增量可见计数与旧路径修复：新表/autocommit 写入
+  直接维护缓存；2.65M clean reopen 首次 **0.186s**（OLAP）/ **0.001s**
+  （`LIGHTDB_OLAP_DISPATCH=0`，结果 2,651,589）；旧路径不再计入墓碑。
+  无 visible_count 的旧表首次仍需一次扫描。详见
+  [COUNT_STAR_20261223](COUNT_STAR_20261223.md)。
 
 ## 3. SQL / 兼容性
 
