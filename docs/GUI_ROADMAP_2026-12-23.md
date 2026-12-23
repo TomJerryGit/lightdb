@@ -326,3 +326,23 @@ v4.1.1，但不能把未验收的默认布局带进正式版本。
    对话框问题；
 2. 拿到证据后，先修测试稳定性，再进入主题/文案清理；
 3. 不在 G1 稳定前进入 v4.1.0 的信息架构改造。
+
+## 8. G0 结果与计划修正（2026-12-23）
+
+证据见 [GUI_G0_EVIDENCE_2026-12-23](GUI_G0_EVIDENCE_2026-12-23.md)。
+
+1. **G0-1 已定位真实根因**：`test_studio_async_query.py` 连续 6 次中 5 次
+   失败；不是 worker 信号顺序，而是 `MainWindow._ensure_toolbar` 的 80ms
+   延迟 QTimer 在查询进行中触发 `_retranslate_ui()` →
+   `DBConnection.is_connected()` → 无锁 `ping()`，与 worker 的
+   `query_chunked` 共用同一 pymysql 连接，导致
+   `Packet sequence number wrong - got N expected 1`。
+   - **G1 修订**：先修 UI 不应用网络 ping 判断连接、给 `is_connected`
+     增加并发保护，再用“延迟工具栏构建撞上慢查询”的回归覆盖；
+     不要只改测试 sleep/断言。
+2. **G0-2 结论修订**：同一 `apply_theme('dark')` 会话下，全部关键对话框
+   背景均为 `#1e1e1e`，产品主题一致；浅色对话框只存在于
+   `capture_english_screens.py` 生成的英文基线中，因为该脚本从未调用
+   `apply_theme`。
+   - **G2-1 修订**：不改主题 QSS/对话框主题；修截图脚本为同一主题会话，
+     重拍英文基线并更新 manifest/SHA256；可另增 light 主题基线。
