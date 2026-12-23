@@ -110,10 +110,14 @@
   （50 个 loser ops 全部回滚）。详见
   [CRASH_RECOVERY_FULL_20261221](CRASH_RECOVERY_FULL_20261221.md)。
 - 2026-12-22 2.65M 混合 WAL/undo 崩溃恢复：已提交 + loser 的
-  INSERT/UPDATE/DELETE 组合 gate PASS；**恢复 open 288.907s（约 4.8 分钟）**，
-  比纯 INSERT 的 5.6s 慢，仍走全堆扫描 + 整树重建。200k 混合对照 8.721s。
-  详见 [CRASH_RECOVERY_MIXED_20261222](CRASH_RECOVERY_MIXED_20261222.md)。
-- 2.65M 上 `SELECT COUNT(*)` 超过 10 分钟未返回（已中止），后续调查。
+  INSERT/UPDATE/DELETE 组合 gate PASS；BTree 校验快路径把恢复 open
+  **288.907s→5.633s**；200k 混合 8.721s→0.870s。BTree 校验失败/目标
+  不在树时回退完整重建。详见
+  [CRASH_RECOVERY_MIXED_20261222](CRASH_RECOVERY_MIXED_20261222.md)。
+- 2026-12-22 `COUNT(*)`：2.65M 优化前 >10 分钟；单遍 BTree 行头可见性
+  计数首次 **302.284s**，btstats 缓存后 clean reopen **0.059s**；200k
+  22.57s→3.334s。首次计数仍需扫描 11.6GB 堆页；`LIGHTDB_OLAP_DISPATCH=0`
+  旧并行路径未修复。详见 [COUNT_STAR_20261222](COUNT_STAR_20261222.md)。
 
 ## 3. SQL / 兼容性
 

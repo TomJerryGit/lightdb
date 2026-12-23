@@ -479,6 +479,32 @@ def _execute_plan(executor, parsed, session, plan) -> Dict:
     workers = int(getattr(executor, 'olap_parallel_workers', 0) or 0)
 
     # 延迟 import 引擎模块：默认关闭时 SQL 路径不会加载这里
+    if (not plan['group_cols'] and where is None
+            and plan['agg_specs']
+            and all(s['func'] == 'COUNT' and s['column'] == '*'
+                    for s in plan['agg_specs'])):
+        # 纯 COUNT(*) 不需要取出第一列的 JSON 负载：单遍 BTree 行头按
+        # read_view 判可见性；仍保持 OLAP 分派/统计和列名语义。
+        n = tbl.count_visible(read_view)
+        values = [n] * len(plan['agg_specs'])
+        if plan['advanced']:
+            rows = [list(values)] if n > 0 else []
+            return executor._project_rows(
+                parsed, [s['text'] for s in plan['agg_specs']], rows,
+                session=session, read_view=read_view)
+        out_cols = [str(c).upper().strip() for c in plan['raw_cols']]
+        rows = [list(values)]
+        limit = parsed.get('limit')
+        offset = int(parsed.get('offset') or 0)
+        if limit is not None and (int(limit) + offset):
+            rows = rows[:int(limit) + offset]
+        if offset:
+            rows = rows[offset:]
+            if limit is not None:
+                rows = rows[:int(limit)]
+        return {'type': 'resultset', 'columns': list(out_cols),
+                'rows': [tuple(r) for r in rows]}
+
     from .vectorized_engine import (
         VectorizedScan, VectorizedGroupBy, VectorizedAggregateSet)
 

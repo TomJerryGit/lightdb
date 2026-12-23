@@ -393,7 +393,7 @@ def _recover_and_verify(work_dir: Path, report: dict):
         expected_rows = base_rows + len(c_ins)
         expected_next = base_next + len(c_ins)
         report['expected_rows'] = expected_rows
-        report['expected_visible_rows'] = expected_rows - len(c_del)
+        report['expected_visible_delta'] = len(c_ins) - len(c_del)
         report['expected_next_pk'] = expected_next
         report['rows_match_expected'] = (rows_after == expected_rows)
         report['next_pk_match_expected'] = (next_after == expected_next)

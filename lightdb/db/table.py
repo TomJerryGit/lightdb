@@ -1555,6 +1555,7 @@ class Table:
     def _load_btstats(self):
         path = self._btstats_path()
         self._btstats_hint = None
+        self._visible_count_cache = None
         try:
             stats = json.loads(path.read_text(encoding='utf-8'))
         except (OSError, ValueError):
@@ -1596,6 +1597,12 @@ class Table:
             return None
         stats['btree_count'] = count
         stats['next_pk'] = next_pk
+        try:
+            vc = stats.get('visible_count')
+            if isinstance(vc, int) and vc >= 0:
+                self._visible_count_cache = vc
+        except Exception:
+            pass
         return stats
 
     def _write_btstats(self):
@@ -1612,6 +1619,8 @@ class Table:
                 'last_heap_pid': (int(self._last_heap_pid)
                                   if self._last_heap_pid is not None else None),
             }
+            if self._visible_count_cache is not None:
+                stats['visible_count'] = int(self._visible_count_cache)
             path = self._btstats_path()
             tmp = path.with_suffix('.tmp')
             with open(tmp, 'w', encoding='utf-8') as fh:
@@ -2145,6 +2154,7 @@ class Table:
         **不**删除/重建 `.dat`/`.wal` 文件：换文件句柄会让任何还持有本
         `Table` 对象的调用方（同一个 Executor / 统计管理器）读到旧文件。
         """
+        self._visible_count_cache = None
         with self._lock:
             for pid in range(1, self.bp.total_pages()):
                 page = self.bp.get_page(pid)
@@ -2359,6 +2369,7 @@ class Table:
         WAL 仍按 0 号记录（WAL.find_committed_transactions 把 0 号
         当隐式提交），锁则挂在合成号上并在语句结束释放。
         """
+        self._visible_count_cache = None
         with self._lock:
             tid = self._stmt_tid(txn_id)
             if txn_id:
@@ -2739,6 +2750,7 @@ class Table:
         旧行完整字节同时压入物理 undo，回滚时按原页原槽位写回并把
         新版本清掉。xmax 用真实事务号，供读视图过滤并发未提交的更新。
         """
+        self._visible_count_cache = None
         with self._lock:
             tid = self._stmt_tid(txn_id)
             # 2026-12-01 审计 P1：autocommit 的多行 UPDATE 也压物理 undo，
@@ -2883,6 +2895,7 @@ class Table:
         这个墓碑，这样重启后老快照沿链仍能读到被删除的旧值。
         同时把旧行完整字节压入物理 undo，回滚时按原页原槽位复活。
         """
+        self._visible_count_cache = None
         with self._lock:
             tid = self._stmt_tid(txn_id)
             # 同 update()：autocommit 的多行 DELETE 也压 undo，失败整条回滚
@@ -3660,6 +3673,56 @@ class Table:
     def row_count(self) -> int:
         return self.bt.count()
 
+    def count_visible(self, read_view=None, column=None) -> int:
+        """单遍统计当前 read_view 可见行（可选列非 NULL 计数）。
+
+        只读取行头的 xmin/xmax；头版本不可见时才沿 prev 链回溯，避免
+        COUNT(*) 为了确认行数而解码每一行的 JSON 负载。DELETE 留下的
+        墓碑索引项会被正确排除。
+        """
+        if column in (None, '*') and getattr(
+                self, '_visible_count_cache', None) is not None:
+            return int(self._visible_count_cache)
+        col_idx = None
+        if column not in (None, '*'):
+            col_idx = self._col_idx(column)
+        n = 0
+        for _pk, pid, sid in self.bt.scan():
+            loc = (pid, sid)
+            seen = set()
+            while loc is not None and loc not in seen:
+                seen.add(loc)
+                page = self.bp.get_page(loc[0])
+                rb = page.get_row(loc[1]) if page is not None else None
+                if not rb or len(rb) < ROW_HEADER:
+                    break
+                try:
+                    xmin, xmax = struct.unpack_from('<II', rb, 0)
+                except struct.error:
+                    break
+                if self._is_visible(xmin, xmax, read_view):
+                    if col_idx is None:
+                        n += 1
+                    else:
+                        r = self._decode_row_ver(rb)
+                        values = r[0] if r is not None else None
+                        if values is not None and col_idx < len(values) \
+                                and values[col_idx] is not None:
+                            n += 1
+                    break
+                try:
+                    pp, ps = struct.unpack_from('<II', rb, 13)
+                except struct.error:
+                    break
+                if pp == NO_PREV:
+                    break
+                loc = (pp, ps)
+        if column in (None, '*') and not any(
+                self.mvcc.physical_undo.get(tid)
+                for tid in self.mvcc.active_txns):
+            self._visible_count_cache = n
+        return n
+
     # ==================== 事务回滚 / 恢复 ====================
 
     def abort_txn(self, txn_id: int) -> int:
@@ -3674,6 +3737,7 @@ class Table:
         倒序（LIFO）是必须的：同一行被改多次时只有逆序才能回到
         事务前状态。
         """
+        self._visible_count_cache = None
         actions = self.mvcc.pop_undo(txn_id, table=self.name)
         restored = 0
         for act in actions:
@@ -3705,6 +3769,7 @@ class Table:
         不可见，但物理形态不同；`_next_pk` 在进程内按 `_calc_next_pk()`
         重算（不留下"已消耗"的空洞）。
         """
+        self._visible_count_cache = None
         actions = self.mvcc.pop_undo_after(tid, marks)
         restored = 0
         for act in actions:
@@ -3865,6 +3930,8 @@ class Table:
         # ★ loser 事务号登记进 MVCC 的 aborted 集合：它们写下的新版本
         #   从此被判为不可见（可见性规则的第 2 条），回滚语义在重启后
         #   依然成立，不依赖页上的物理清理是否彻底。
+        if committed_ops or loser_ops:
+            self._visible_count_cache = None
         loser_tids = {tid for _lsn, tid, _t, _d in loser_ops
                       if not is_implicit_commit_tid(tid)}
         for t in loser_tids:
@@ -3881,6 +3948,30 @@ class Table:
             committed_ops and not loser_ops
             and hint_count is not None
             and all(op[2] == 'INSERT' for op in committed_ops))
+        btree_fast_recovery = use_fast_recovery
+        target_keys = set()
+        for op in committed_ops + loser_ops:
+            data = op[3] if isinstance(op, tuple) else None
+            if isinstance(data, dict):
+                for key in ('pk', 'old_pk'):
+                    if key in data:
+                        target_keys.add(data[key])
+        if (not btree_fast_recovery and hint_count is not None
+                and (committed_ops or loser_ops)):
+            need_full = False
+            for op in committed_ops + loser_ops:
+                data = op[3] if isinstance(op, tuple) else None
+                if not isinstance(data, dict):
+                    continue
+                if op[2] in ('UPDATE', 'DELETE'):
+                    pk = data.get('pk')
+                    if pk is None or self.bt.search(pk) is None:
+                        need_full = True
+                        break
+            if not need_full:
+                self._recovery_heap_index = \
+                    self._build_recovery_heap_index_from_btree(target_keys)
+                btree_fast_recovery = True
         # 只有确实存在 redo/undo 操作时，才需要扫描全表堆页建立
         # pk -> 版本位置索引。干净重启（常见情况）WAL 为空，旧实现仍
         # 每次扫 1M 堆页，1M×2KB 打开因此被拖到 20 分钟量级。
@@ -3890,15 +3981,9 @@ class Table:
                 # 校验失败仍会走 _rebuild_index_after_recovery 的完整重建。
                 self._recovery_heap_index = {}
             else:
-                target_keys = set()
-                for op in committed_ops + loser_ops:
-                    data = op[3] if isinstance(op, tuple) else None
-                    if isinstance(data, dict):
-                        for key in ('pk', 'old_pk'):
-                            if key in data:
-                                target_keys.add(data[key])
-                self._recovery_heap_index = self._build_recovery_heap_index(
-                    target_keys or None)
+                if not btree_fast_recovery:
+                    self._recovery_heap_index = \
+                        self._build_recovery_heap_index(target_keys or None)
         else:
             self._recovery_heap_index = {}
 
@@ -3930,9 +4015,11 @@ class Table:
             # 版本去重（每 pk 只保留一个链头）。干净重启（WAL 为空、无重放）
             # 保持原有 free-page/索引布局，不做任何重建。
             skipped_rebuild = False
-            if (use_fast_recovery and not failed
+            committed_insert_count = sum(
+                1 for op in committed_ops if op[2] == 'INSERT')
+            if (btree_fast_recovery and not failed
                     and self._btstats_count_matches_btree(
-                        hint_count, len(committed_ops))):
+                        hint_count, committed_insert_count)):
                 skipped_rebuild = True
                 logger.info(
                     f"恢复 {self.name}: BTree 计数/顺序校验通过，"
@@ -4042,6 +4129,35 @@ class Table:
         self.bt = new_bt
         self._save_btree_root(new_bt.root_page_id, sync=True)
         self.bp.flush()
+
+    def _build_recovery_heap_index_from_btree(self, target_keys):
+        """从 BTree 版本链为 WAL 涉及的 pk 建立堆索引（不扫全堆）。
+
+        仅作为 BTree 校验快路径的辅助：完整回退路径仍使用
+        _build_recovery_heap_index() 的全堆扫描。
+        """
+        index = {}
+        for pk in target_keys or ():
+            try:
+                loc = self.bt.search(pk)
+            except Exception:
+                loc = None
+            seen = set()
+            while loc is not None and loc not in seen:
+                seen.add(loc)
+                page = self.bp.get_page(loc[0])
+                rb = page.get_row(loc[1]) if page is not None else None
+                r = self._decode_row_ver(rb)
+                if r is None:
+                    break
+                values, _xmin, xmax, pp, ps = r
+                if xmax == 0:
+                    index.setdefault(pk, []).append(
+                        (loc[0], loc[1], bytes(rb), values))
+                if pp == NO_PREV:
+                    break
+                loc = (pp, ps)
+        return index
 
     def _build_recovery_heap_index(self, only_keys=None):
         """扫描全部堆页，建立 pk -> [(page_id, slot, row_bytes, values)]（仅 xmax=0）。
@@ -4804,6 +4920,7 @@ class Table:
 
         返回回收的版本数。不会删除任何仍可能被读到的版本。
         """
+        self._visible_count_cache = None
         with self._lock:
             caller_horizon = horizon
             horizon, uncommitted_floor = self._vacuum_bounds()

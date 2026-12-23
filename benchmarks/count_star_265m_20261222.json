@@ -1,0 +1,17 @@
+{
+  "schema": "lightdb-count-star/1",
+  "date": "2026-12-22",
+  "dataset": "D:\\lightdb_capacity\\data_1m_v405",
+  "btree_count": 2651613,
+  "visible_count": 2651589,
+  "first_count_seconds_without_cache": 302.284,
+  "reopen_cache_seconds": 0.059,
+  "count_result_after_reopen": 2651589,
+  "before_optimization": "SELECT COUNT(*) on 2.65M did not return within 10 minutes (client aborted); 200k took 22.57s",
+  "after_200k": {
+    "seconds": 3.334,
+    "visible_count": 205405,
+    "btree_count": 205429
+  },
+  "notes": "OLAP COUNT(*) no longer fetches all rows/JSON; single-pass BTree header visibility scan, then cached in btstats. Any write/rollback/recovery invalidates the cache. Clean reopen loads it. First count on a cold table still needs one full scan (302s for 2.65M)."
+}

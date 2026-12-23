@@ -1,16 +1,22 @@
 # Changelog
 
-## 未发布（v4.0.9 之后）— 2.65M 混合 WAL/undo 崩溃恢复
+## v4.0.10（2026-12-22）— 混合 WAL 恢复 4.8 分钟→5.6 秒；COUNT(*) 优化
 
 - 新增 `crash_recovery_test.py --mode mixed`：已提交 INSERT/UPDATE/DELETE
   各 8 条 + 未提交事务各 8 条，强杀后恢复并逐行校验。
 - 2.65M 混合 WAL/undo：**gate PASS**；WAL committed 24 / loser 24，
-  committed 生效、loser 全部回滚、next_pk 正确、WAL=0；
-  **恢复 open 288.907s（约 4.8 分钟）**，clean reopen 0.084s。
-- 200k 混合对照：8.721s（优化前 81.2s）。
-- 恢复优化：堆索引仅保留 WAL 涉及的 pk；loser UPDATE 后继标记改用
-  按 pk 索引，避免每个 loser UPDATE 全堆扫描。
-- 详见 [CRASH_RECOVERY_MIXED_20261222](docs/CRASH_RECOVERY_MIXED_20261222.md)。
+  committed 生效、loser 全部回滚、next_pk 正确、WAL=0。
+  恢复 open **288.907s → 5.633s**；200k 混合 **8.721s → 0.870s**。
+- 混合 BTree 校验快路径：btstats hint 有效且 UPDATE/DELETE 目标都在
+  BTree 时，从版本链构建 WAL 所需堆索引，跳过 11GB 全堆扫描；恢复后
+  计数/顺序校验通过则跳过整树重建，失败回退。
+- `COUNT(*)`：默认 OLAP 路径不再加载首列 JSON；单遍 BTree 行头按
+  read_view 判可见性（排除墓碑）。200k **22.57s→3.334s**；2.65M
+  >10 分钟→首次 302.284s、写入 btstats 缓存后 clean reopen 再查
+  **0.059s**；任意写/回滚/恢复使缓存失效。
+- 详见 [CRASH_RECOVERY_MIXED_20261222](docs/CRASH_RECOVERY_MIXED_20261222.md)、
+  [COUNT_STAR_20261222](docs/COUNT_STAR_20261222.md)。
+- 全量回归：2289 passed, 45 skipped, 1 xfailed。
 
 ## v4.0.9（2026-12-21）— 崩溃恢复从约 100 分钟降到 5.6 秒
 

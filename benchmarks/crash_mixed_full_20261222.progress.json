@@ -1,168 +1,168 @@
 {
   "mode": "mixed",
-  "base_rows": 2651589,
-  "base_next": 2656011,
+  "base_rows": 2651605,
+  "base_next": 2656027,
   "committed": {
     "inserts": [
       {
-        "id": 2656011,
+        "id": 2656027,
         "v": 0,
-        "payload": "committed-ins-2656011"
+        "payload": "committed-ins-2656027"
       },
       {
-        "id": 2656012,
+        "id": 2656028,
         "v": 0,
-        "payload": "committed-ins-2656012"
+        "payload": "committed-ins-2656028"
       },
       {
-        "id": 2656013,
+        "id": 2656029,
         "v": 0,
-        "payload": "committed-ins-2656013"
+        "payload": "committed-ins-2656029"
       },
       {
-        "id": 2656014,
+        "id": 2656030,
         "v": 0,
-        "payload": "committed-ins-2656014"
+        "payload": "committed-ins-2656030"
       },
       {
-        "id": 2656015,
+        "id": 2656031,
         "v": 0,
-        "payload": "committed-ins-2656015"
+        "payload": "committed-ins-2656031"
       },
       {
-        "id": 2656016,
+        "id": 2656032,
         "v": 0,
-        "payload": "committed-ins-2656016"
+        "payload": "committed-ins-2656032"
       },
       {
-        "id": 2656017,
+        "id": 2656033,
         "v": 0,
-        "payload": "committed-ins-2656017"
+        "payload": "committed-ins-2656033"
       },
       {
-        "id": 2656018,
+        "id": 2656034,
         "v": 0,
-        "payload": "committed-ins-2656018"
+        "payload": "committed-ins-2656034"
       }
     ],
     "updates": [
       {
-        "id": 2656010,
+        "id": 2656026,
         "old": 0,
         "new": 1000000
       },
       {
-        "id": 2656009,
+        "id": 2656025,
         "old": 0,
         "new": 1000001
       },
       {
-        "id": 2656008,
+        "id": 2656024,
         "old": 0,
         "new": 1000002
       },
       {
-        "id": 2656007,
+        "id": 2656023,
         "old": 0,
         "new": 1000003
       },
       {
-        "id": 2656006,
+        "id": 2656022,
         "old": 0,
         "new": 1000004
       },
       {
-        "id": 2656005,
+        "id": 2656021,
         "old": 0,
         "new": 1000005
       },
       {
-        "id": 2656004,
+        "id": 2656020,
         "old": 0,
         "new": 1000006
       },
       {
-        "id": 2656003,
+        "id": 2656019,
         "old": 0,
         "new": 1000007
       }
     ],
     "deletes": [
       {
-        "id": 2656002,
-        "old": 0
+        "id": 2656018,
+        "old": 1000000
       },
       {
-        "id": 2656001,
-        "old": 0
+        "id": 2656017,
+        "old": 1000001
       },
       {
-        "id": 2656000,
-        "old": 0
+        "id": 2656016,
+        "old": 1000002
       },
       {
-        "id": 2655999,
-        "old": 0
+        "id": 2656015,
+        "old": 1000003
       },
       {
-        "id": 2655998,
-        "old": 0
+        "id": 2656014,
+        "old": 1000004
       },
       {
-        "id": 2655997,
-        "old": 0
+        "id": 2656013,
+        "old": 1000005
       },
       {
-        "id": 2655996,
-        "old": 0
+        "id": 2656012,
+        "old": 1000006
       },
       {
-        "id": 2655995,
-        "old": 0
+        "id": 2656011,
+        "old": 1000007
       }
     ]
   },
   "loser": {
     "inserts": [
       {
-        "id": 2656019,
+        "id": 2656035,
         "v": 0,
-        "payload": "loser-ins-2656019"
+        "payload": "loser-ins-2656035"
       },
       {
-        "id": 2656020,
+        "id": 2656036,
         "v": 0,
-        "payload": "loser-ins-2656020"
+        "payload": "loser-ins-2656036"
       },
       {
-        "id": 2656021,
+        "id": 2656037,
         "v": 0,
-        "payload": "loser-ins-2656021"
+        "payload": "loser-ins-2656037"
       },
       {
-        "id": 2656022,
+        "id": 2656038,
         "v": 0,
-        "payload": "loser-ins-2656022"
+        "payload": "loser-ins-2656038"
       },
       {
-        "id": 2656023,
+        "id": 2656039,
         "v": 0,
-        "payload": "loser-ins-2656023"
+        "payload": "loser-ins-2656039"
       },
       {
-        "id": 2656024,
+        "id": 2656040,
         "v": 0,
-        "payload": "loser-ins-2656024"
+        "payload": "loser-ins-2656040"
       },
       {
-        "id": 2656025,
+        "id": 2656041,
         "v": 0,
-        "payload": "loser-ins-2656025"
+        "payload": "loser-ins-2656041"
       },
       {
-        "id": 2656026,
+        "id": 2656042,
         "v": 0,
-        "payload": "loser-ins-2656026"
+        "payload": "loser-ins-2656042"
       }
     ],
     "updates": [
@@ -244,6 +244,6 @@
   },
   "errors": 0,
   "ready": true,
-  "pid": 10184,
-  "ts": "2026-12-22T16:00:57"
+  "pid": 13408,
+  "ts": "2026-12-22T17:05:30"
 }
