@@ -59,7 +59,7 @@
 ```text
 Studio 打包版 --smoke：PASS
 4.0.11 --smoke-payload：silent_install / installed_exe / exe_smoke PASS
-COUNT / 缓存 / 回退测试：9 passed
+COUNT / 缓存 / 回退测试：10 passed
 全量：2295 passed, 45 skipped, 1 xfailed, 2 failed
   （已知 GUI 异步时序用例 test_truncation_and_load_more /
    test_truncated_result_keeps_p0_sort_and_filter；单用例运行通过）
