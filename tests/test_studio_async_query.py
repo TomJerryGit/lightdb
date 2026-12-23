@@ -470,6 +470,72 @@ def test_query_chunked_bounds_and_thread_id(gui):
     assert res_all['truncated'] is False
 
 
+def _slow_query_holding_conn_lock(conn, monkeypatch, delay=0.7):
+    """让查询在持有 DBConnection.lock 时变慢，确定性地与 UI 刷新相撞。"""
+    orig = conn.query_chunked
+
+    def slow(sql, params=None, max_rows=None, chunk_size=1000):
+        with conn.lock:
+            time.sleep(delay)
+            return orig(sql, params=params, max_rows=max_rows,
+                        chunk_size=chunk_size)
+
+    monkeypatch.setattr(conn, 'query_chunked', slow)
+
+
+def _conn_lock_held(conn):
+    if conn.lock.acquire(blocking=False):
+        conn.lock.release()
+        return False
+    return True
+
+
+def test_delayed_toolbar_build_during_slow_query(gui, monkeypatch):
+    """查询锁被 worker 持有时，延迟工具栏构建/翻译刷新不得 ping 同一连接。"""
+    win, conn = gui
+    _slow_query_holding_conn_lock(conn, monkeypatch)
+    from PySide6.QtCore import QTimer
+
+    _, result = start_async(
+        win, 'SELECT id, name FROM async_items ORDER BY id')
+    assert wait_until(lambda: win._query_busy, 2.0)
+    assert wait_until(lambda: _conn_lock_held(conn), 2.0), \
+        'worker 未进入持锁查询阶段'
+
+    fired = []
+
+    def delayed_toolbar_build():
+        fired.append(True)
+        win._ribbon = None
+        win._ensure_toolbar()
+
+    QTimer.singleShot(40, delayed_toolbar_build)
+    assert wait_idle(win, 10.0), '慢查询未完成'
+    assert fired == [True], '延迟工具栏构建未在查询期间触发'
+    assert result.table.rowCount() == 250, result.table.rowCount()
+    assert grid(result)[1][-1][0] == '250'
+
+
+def test_is_connected_does_not_ping_while_query_holds_lock(
+        gui, monkeypatch):
+    """查询持锁期间直接 is_connected 不得发 ping，也不能阻塞等待整条查询。"""
+    win, conn = gui
+    _slow_query_holding_conn_lock(conn, monkeypatch)
+    _, result = start_async(
+        win, 'SELECT id, name FROM async_items ORDER BY id')
+    assert wait_until(lambda: win._query_busy, 2.0)
+    assert wait_until(lambda: _conn_lock_held(conn), 2.0), \
+        'worker 未进入持锁查询阶段'
+    t0 = time.perf_counter()
+    assert conn.is_connected() is True
+    elapsed = time.perf_counter() - t0
+    assert elapsed < 0.4, f'is_connected 阻塞了 {elapsed:.2f}s'
+    assert conn.is_connected(probe=False) is True
+    assert wait_idle(win, 10.0), '慢查询未完成'
+    assert result.table.rowCount() == 250, result.table.rowCount()
+    assert grid(result)[1][-1][0] == '250'
+
+
 if __name__ == '__main__':
     import traceback
     failed = 0

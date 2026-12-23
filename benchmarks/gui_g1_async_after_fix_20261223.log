@@ -1,0 +1,19 @@
+G1 async after fix 2026-12-23T11:26:02
+[run 1] rc=0
+...........                                                              [100%]
+11 passed in 17.77s
+[run 2] rc=0
+...........                                                              [100%]
+11 passed in 16.50s
+[run 3] rc=0
+...........                                                              [100%]
+11 passed in 16.44s
+[run 4] rc=0
+...........                                                              [100%]
+11 passed in 16.52s
+[run 5] rc=0
+...........                                                              [100%]
+11 passed in 15.48s
+[run 6] rc=0
+...........                                                              [100%]
+11 passed in 16.49s

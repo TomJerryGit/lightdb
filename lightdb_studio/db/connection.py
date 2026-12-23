@@ -288,14 +288,40 @@ class DBConnection:
     def ssh_tunnel(self):
         return self._ssh_tunnel
 
-    def is_connected(self) -> bool:
-        if self.conn is None:
+    def is_connected(self, probe: bool = True) -> bool:
+        """连接是否仍可用。
+
+        ``probe=False`` 只做本地状态检查，绝不发网络包；UI 刷新、主题/语言
+        切换等被动路径必须用它。默认 probe 会 ping，但只在能非阻塞拿到
+        ``self.lock`` 时执行：查询进行中锁被 worker 持有，此时直接返回
+        本地状态，避免主线程与 worker 共用 pymysql 连接造成协议包交错。
+        """
+        conn = self.conn
+        if conn is None:
             return False
+
+        def _locally_open() -> bool:
+            try:
+                if getattr(conn, 'open', True) is False:
+                    return False
+                return not bool(getattr(conn, '_closed', False))
+            except Exception:
+                return False
+
+        if not probe:
+            return _locally_open()
+        if not self.lock.acquire(blocking=False):
+            return _locally_open()
         try:
-            self.conn.ping(reconnect=False)
-            return True
-        except Exception:
-            return False
+            if self.conn is None:
+                return False
+            try:
+                self.conn.ping(reconnect=False)
+                return True
+            except Exception:
+                return False
+        finally:
+            self.lock.release()
 
     def close(self):
         with self.lock:

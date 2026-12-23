@@ -346,3 +346,18 @@ v4.1.1，但不能把未验收的默认布局带进正式版本。
    `apply_theme`。
    - **G2-1 修订**：不改主题 QSS/对话框主题；修截图脚本为同一主题会话，
      重拍英文基线并更新 manifest/SHA256；可另增 light 主题基线。
+
+## 9. G1 完成记录（2026-12-23）
+
+证据见 [GUI_G1_EVIDENCE_2026-12-23](GUI_G1_EVIDENCE_2026-12-23.md)。
+
+- 修复 `DBConnection.is_connected()`：新增 `probe=False` 本地检查；默认
+  probe 仅在非阻塞获得 `self.lock` 时 ping；查询进行中直接返回本地状态。
+- `MainWindow._on_tab_changed`、`_refresh_schema_cache_async`、
+  `_retranslate_ui` 改用 `_conn_ui_connected()`（`probe=False`，兼容 fake）。
+- 新增确定性回归：延迟工具栏构建撞上持锁慢查询、持锁期间直接
+  `is_connected()`；均验证结果完整、无协议包错乱。
+- 验证：`test_studio_async_query.py` 整文件 **6/6 通过（11 passed）**；
+  全量连续 **3 次 2299 passed, 45 skipped, 1 xfailed**；0 GUI 失败。
+- **G1：PASS**。下一步是 G2（按 G0-2 修正：修截图采集、不改主题 QSS），
+  仍不进入 v4.1.0 工作区改造。

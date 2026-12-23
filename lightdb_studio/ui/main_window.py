@@ -1223,10 +1223,31 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         base = f"{i18n.t('app.title')} v{_STUDIO_VERSION}"
         self.setWindowTitle(f"{base} - {conn_name}" if conn_name else base)
 
+    @staticmethod
+    def _conn_ui_connected(conn) -> bool:
+        """UI 显示/刷新用：优先 probe=False，绝不因主题/翻译刷新而 ping。
+
+        兼容测试中的简化 fake connection（is_connected 不接受 probe 参数）。
+        """
+        if conn is None:
+            return False
+        fn = getattr(conn, 'is_connected', None)
+        if fn is None:
+            return False
+        try:
+            return bool(fn(probe=False))
+        except TypeError:
+            try:
+                return bool(fn())
+            except Exception:
+                return False
+        except Exception:
+            return False
+
     @timed('tab-change')
     def _on_tab_changed(self, idx):
         conn = self._get_current_conn()
-        if conn and conn.is_connected():
+        if self._conn_ui_connected(conn):
             info = conn.config
             self.conn_label.setText(
                 i18n.t('status.connected_full').format(
@@ -1333,7 +1354,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
     def _refresh_schema_cache_async(self, conn=None, max_tables: int = 200):
         """后台线程刷新库/表/列缓存（供自动补全）；失败静默保留旧缓存。"""
         conn = conn or self._get_current_conn()
-        if conn is None or not conn.is_connected():
+        if not self._conn_ui_connected(conn):
             return False
         if self._schema_thread is not None and self._schema_thread.is_alive():
             return False
@@ -3533,7 +3554,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         except Exception:
             conn = None
         self._update_window_title(
-            conn.config.name if conn is not None and conn.is_connected()
+            conn.config.name if self._conn_ui_connected(conn)
             else '')
         # 刷新 key 列表（供测试/下一次热切换使用；只存字符串 key，不存 QWidget）
         try:
