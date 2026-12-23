@@ -1,0 +1,49 @@
+G0-1 async flake probe 2026-12-23T11:07:21
+[run 1] rc=0 dur=17.4s 11:07:38
+.........                                                                [100%]
+9 passed in 15.75s
+[run 2] rc=1 dur=17.4s 11:07:56
+E    +      where <PySide6.QtWidgets.QTableWidget(0x24c1ae7e0a0) at 0x0000024C1B0531C0> = <lightdb_studio.ui.result_table.ResultTable(0x24c1adda420) at 0x0000024C1B052440>.table
+---------------------------- Captured stdout setup ----------------------------
+[2026-12-23 11:07:49.104] [INFO ] [lightdb] 用户 root 从 127.0.0.1 登录成功 (sid=11)
+---------------------------- Captured stdout call -----------------------------
+[2026-12-23 11:07:49.248] [INFO ] [lightdb] 用户 root 断开连接 (sid=11)
+=========================== short test summary info ===========================
+FAILED tests/test_studio_async_query.py::test_truncation_and_load_more - Asse...
+1 failed, 8 passed in 15.58s
+[run 3] rc=1 dur=15.3s 11:08:11
+E   assert 0 > 0
+---------------------------- Captured stdout setup ----------------------------
+[2026-12-23 11:08:06.124] [INFO ] [lightdb] 用户 root 从 127.0.0.1 登录成功 (sid=12)
+---------------------------- Captured stdout call -----------------------------
+[2026-12-23 11:08:06.223] [INFO ] [lightdb] 用户 root 断开连接 (sid=12)
+=========================== short test summary info ===========================
+FAILED tests/test_studio_async_query.py::test_truncated_result_keeps_p0_sort_and_filter
+1 failed, 8 passed in 14.02s
+[run 4] rc=1 dur=15.2s 11:08:26
+---------------------------- Captured stdout setup ----------------------------
+[2026-12-23 11:08:21.189] [INFO ] [lightdb] 用户 root 从 127.0.0.1 登录成功 (sid=12)
+---------------------------- Captured stdout call -----------------------------
+[2026-12-23 11:08:21.289] [INFO ] [lightdb] 用户 root 断开连接 (sid=12)
+=========================== short test summary info ===========================
+FAILED tests/test_studio_async_query.py::test_truncation_and_load_more - Asse...
+FAILED tests/test_studio_async_query.py::test_truncated_result_keeps_p0_sort_and_filter
+2 failed, 7 passed in 14.04s
+[run 5] rc=1 dur=15.2s 11:08:42
+E   assert 0 > 0
+---------------------------- Captured stdout setup ----------------------------
+[2026-12-23 11:08:36.417] [INFO ] [lightdb] 用户 root 从 127.0.0.1 登录成功 (sid=12)
+---------------------------- Captured stdout call -----------------------------
+[2026-12-23 11:08:36.525] [INFO ] [lightdb] 用户 root 断开连接 (sid=12)
+=========================== short test summary info ===========================
+FAILED tests/test_studio_async_query.py::test_truncated_result_keeps_p0_sort_and_filter
+1 failed, 8 passed in 14.01s
+[run 6] rc=1 dur=16.2s 11:08:58
+E    +      where <PySide6.QtWidgets.QTableWidget(0x260b274df40) at 0x00000260B3693040> = <lightdb_studio.ui.result_table.ResultTable(0x260b3514de0) at 0x00000260B36222C0>.table
+---------------------------- Captured stdout setup ----------------------------
+[2026-12-23 11:08:51.439] [INFO ] [lightdb] 用户 root 从 127.0.0.1 登录成功 (sid=11)
+---------------------------- Captured stdout call -----------------------------
+[2026-12-23 11:08:51.538] [INFO ] [lightdb] 用户 root 断开连接 (sid=11)
+=========================== short test summary info ===========================
+FAILED tests/test_studio_async_query.py::test_truncation_and_load_more - Asse...
+1 failed, 8 passed in 15.07s
