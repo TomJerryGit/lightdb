@@ -22,6 +22,8 @@ def main(argv=None):
     parser.add_argument('--scale', type=float, default=1.0)
     parser.add_argument('--width', type=int, default=1440)
     parser.add_argument('--height', type=int, default=900)
+    parser.add_argument('--new-query', action='store_true',
+                        help='显示一页查询工作区（不连接数据库）')
     parser.add_argument('--out', required=True)
     args = parser.parse_args(argv)
 
@@ -52,9 +54,12 @@ def main(argv=None):
         apply_theme(app, args.theme)
         window = MainWindow(cfg)
         window.do_startup_restore = lambda: None
+        window.ensure_on_screen = lambda: None
         window.resize(args.width, args.height)
         window.show()
         window._ensure_toolbar()
+        if args.new_query:
+            window._add_new_query_tab(auto_switch=True)
         for _ in range(4):
             app.processEvents()
         pixmap = window.grab()

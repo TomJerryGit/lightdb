@@ -430,3 +430,31 @@ v4.1.1，但不能把未验收的默认布局带进正式版本。
 - 遗留：4.1.0 packaged 进程退出后 `history.json` 未写入（自动测试通过、
   原因未定位）；真实桌面截图中部分图标为占位方框（离屏基线正常）；
   4.1.0 未重跑完整安装/升级向导（最近通过仍为 4.0.8）。
+
+## 13. v4.1.1 修复记录（2026-12-25）
+
+证据见 [GUI_ACCEPTANCE_V4.1.1_2026-12-25](GUI_ACCEPTANCE_V4.1.1_2026-12-25.md)，
+发布说明见 [RELEASE_NOTES_4.1.1](RELEASE_NOTES_4.1.1.md)。
+
+- **对象浏览器 dock 宽度**：refresh 状态 QLabel 不再驱动最小宽度
+  （292 → 436–462px），刷新后 300px 稳定、可缩到 280，浮动到 430 再停靠
+  恢复 280，Reset 重新停靠并回 300；新增 `workspace_layout.py` 与
+  `tests/test_workspace_layout.py`（4 passed）。
+- **packaged 图标**：spec SVG 目标路径修正为
+  `_internal/lightdb_studio/assets/icons`（17 SVG），toolbar 加旧路径
+  fallback；真实桌面 4.1.1 图标正常。
+- **键盘可达性**：起始页动态最近连接/查询按钮补 Tab 顺序；Ctrl+N 走
+  “新建并聚焦编辑器”；真实桌面纯键盘走通 Tab×3 → Space 连接 →
+  Ctrl+N → 输入 → Ctrl+Enter → 3 行结果 → Ctrl+K CSV → 导出 3 行。
+- **125%/150% 缩放**：离屏 QT_SCALE_FACTOR 截图检查 start/query 工作区通过
+  （1600×1000 / 1920×1200，dpr 1.25/1.5），未做真实多显示器 DPI 切换。
+- **4.1.0 遗留复核**：history 未写入归因为 CUA 写权限（同轮 settings
+  也未落盘）；图标已修；完整 `--smoke --upgrade-from 4.1.0` 在 DSH 会话
+  因 HKCU/开始菜单 Error 5 失败、Inno 自动卸载且无残留；`--smoke-payload`
+  PASS，完整安装/升级最近通过仍为 4.0.8。
+- **验证**：**连续 3 次全量均通过**（每次 2319 passed, 50 skipped,
+  1 xfailed, 0 failed；31:16 / 28:12 / 26:41，日志分别在
+  `_analysis_tmp/full_pytest_v411_1/2/3.log`）；新增 home Tab 顺序/焦点
+  回归共 +2、workspace_layout +4、icons +1。
+- **发布**：4.1.1 安装包 63,347,616 B、便携 zip 88,163,430 B、
+  wheel 1,711,122 B；未签名 beta。

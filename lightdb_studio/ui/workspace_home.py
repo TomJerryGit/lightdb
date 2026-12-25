@@ -25,6 +25,8 @@ class WorkspaceHome(QWidget):
         self.setObjectName('workspaceHome')
         self._connections = []
         self._queries = []
+        self._conn_buttons = []
+        self._query_buttons = []
         self._build_ui()
         self.retranslate()
 
@@ -110,11 +112,13 @@ class WorkspaceHome(QWidget):
 
     def _render_connections(self):
         self._clear_layout(self.conn_body)
+        self._conn_buttons = []
         if not self._connections:
             empty = QLabel(i18n.t('home.no_connections'))
             empty.setObjectName('workspaceHomeEmpty')
             empty.setWordWrap(True)
             self.conn_body.addWidget(empty)
+            self._apply_tab_order()
             return
         for item in self._connections[:5]:
             name = str(item.get('name') or '')
@@ -135,14 +139,18 @@ class WorkspaceHome(QWidget):
                 lambda _checked=False, n=name:
                 self.connection_requested.emit(n))
             self.conn_body.addWidget(button)
+            self._conn_buttons.append(button)
+        self._apply_tab_order()
 
     def _render_queries(self):
         self._clear_layout(self.query_body)
+        self._query_buttons = []
         if not self._queries:
             empty = QLabel(i18n.t('home.no_queries'))
             empty.setObjectName('workspaceHomeEmpty')
             empty.setWordWrap(True)
             self.query_body.addWidget(empty)
+            self._apply_tab_order()
             return
         for item in self._queries[:5]:
             sql = str(item.get('sql') or '')
@@ -158,6 +166,18 @@ class WorkspaceHome(QWidget):
                 lambda _checked=False, value=sql:
                 self.query_requested.emit(value))
             self.query_body.addWidget(button)
+            self._query_buttons.append(button)
+        self._apply_tab_order()
+
+    def _apply_tab_order(self):
+        """Include dynamically-created recent rows in the keyboard loop."""
+        chain = ([self.new_connection_btn, self.new_query_btn,
+                  self.browse_tables_btn]
+                 + self._conn_buttons + self._query_buttons)
+        owner = self.window()
+        set_order = getattr(owner, 'setTabOrder', self.setTabOrder)
+        for first, second in zip(chain, chain[1:]):
+            set_order(first, second)
 
     def retranslate(self):
         self.title.setText(i18n.t('home.title'))

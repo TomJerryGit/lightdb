@@ -1,5 +1,31 @@
 # Changelog
 
+## v4.1.1（2026-12-25）— 对象浏览器 dock 宽度、图标资源与键盘可达性修复
+
+- 修复对象浏览器刷新后变宽/缩不回/浮动停靠弹宽：refresh 状态 QLabel
+  不再参与最小宽度计算，按钮刷新/过滤反馈改 toast；新增
+  `workspace_layout.TreeDockLayout`：默认 300px、可缩到 280、浮动到 430
+  停靠恢复 280、Reset 重新停靠回 300；`ui_layout.json` 持久化
+  `tree_dock.width`。新增 4 项回归。
+- 修复 packaged 分类/工具栏图标占位方框：PyInstaller spec 的 SVG 目标
+  改为 `_internal/lightdb_studio/assets/icons`（17 个），toolbar 保留旧
+  `_internal/assets/icons` fallback。真实桌面 4.1.1 图标显示正常。
+- 键盘可达性：起始页动态最近连接/查询按钮接入 Tab 顺序；菜单/Ribbon
+  Ctrl+N 聚焦 SQL 编辑器。真实桌面纯键盘完成 Tab×3 → Space 连接 →
+  Ctrl+N → 输入 → Ctrl+Enter → 3 行结果 → Ctrl+K CSV → 导出 3 行。
+- 125% / 150% 缩放：start page 与 query workspace 离屏截图检查通过
+  （1600×1000 / 1920×1200，dpr 1.25 / 1.5）。
+- 复核更正：4.1.0 的 history 未写入与同轮 settings 未落盘都是 CUA
+  用户目录写权限受限，不是已证实产品缺陷；完整安装/升级 `--smoke`
+  尝试因 DSH 会话 HKCU 写权限 Error 5 失败且无残留，`--smoke-payload`
+  PASS，完整交互安装/升级最近通过仍为 4.0.8。
+- 验证：连续 3 次全量均 **2319 passed, 50 skipped, 1 xfailed, 0 failed**
+  （31:16 / 28:12 / 26:41）；详见
+  [GUI_ACCEPTANCE_V4.1.1_2026-12-25](docs/GUI_ACCEPTANCE_V4.1.1_2026-12-25.md)；
+  `main_window` 架构 ≤4500；i18n/claims/docs/11 张英文基线通过。
+- 发布：4.1.1 安装包 63,347,616 B、便携 zip 88,163,430 B、
+  wheel 1,711,122 B；未签名 beta。
+
 ## v4.1.0（2026-12-25）— 默认工作区收敛：起始页、折叠右栏、三分类 Ribbon
 
 - 新增起始工作区：未连接/无恢复标签时显示最近连接、最近查询与

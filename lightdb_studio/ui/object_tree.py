@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QTreeWidget, QTreeWidgetItem,
     QMenu, QMessageBox, QInputDialog, QToolBar, QLineEdit,
     QPushButton, QHBoxLayout, QLabel, QApplication, QAbstractItemView,
-    QToolButton, QFileDialog, QComboBox,
+    QToolButton, QFileDialog, QComboBox, QSizePolicy,
 )
 from PySide6.QtCore import Qt, Signal, QMimeData, QTimer, QSize, QObject
 from PySide6.QtGui import (
@@ -239,11 +239,19 @@ class ObjectTree(QWidget):
         refresh_btn.setFixedWidth(28)
         refresh_btn.setAutoRaise(True)
         refresh_btn.setToolTip(i18n.t('tree.refresh_tip'))
-        refresh_btn.clicked.connect(self.refresh_all)
+        refresh_btn.clicked.connect(self._refresh_with_feedback)
+        self.refresh_btn = refresh_btn
         bar_layout.addWidget(refresh_btn)
         self.refresh_status_label = QLabel('')
         self.refresh_status_label.setStyleSheet('color: #8a8a8a;')
         self.refresh_status_label.setObjectName('tree_refresh_status')
+        # v4.1.1: 状态文案不再参与最小宽度计算。之前刷新后的
+        # "已刷新对象树（N 个连接）" 会把 left dock 的最小宽度从 292
+        # 推到 436–462px，导致拖不回去、浮动后停靠又弹宽。
+        self.refresh_status_label.setSizePolicy(
+            QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.refresh_status_label.setMinimumWidth(0)
+        self.refresh_status_label.setVisible(False)
         bar_layout.addWidget(self.refresh_status_label)
 
         layout.addWidget(bar)
@@ -525,6 +533,14 @@ class ObjectTree(QWidget):
                 i18n.t('status.refreshed_connections').format(
                     n=len(self.connections)))
             self.refresh_status_label.setStyleSheet('color: #89d185;')
+        return errors
+
+    def _refresh_with_feedback(self):
+        """刷新按钮：保留文本状态（测试/无障碍可读），同时用 toast 告知用户。"""
+        errors = self.refresh_all()
+        label = getattr(self, 'refresh_status_label', None)
+        if label is not None and label.text():
+            self.notified.emit(label.text())
         return errors
 
     def get_current_connection(self):
@@ -1373,6 +1389,8 @@ class ObjectTree(QWidget):
         count = self._visible_table_count()
         label.setText(f'匹配 {count} 张表' if count else '无匹配表')
         label.setStyleSheet('color: #8a8a8a;')
+        if self.isVisible() and label.text():
+            self.notified.emit(label.text())
 
     def _filter_node(self, parent):
         for i in range(parent.childCount()):

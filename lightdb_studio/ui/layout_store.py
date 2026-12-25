@@ -155,6 +155,28 @@ def load_window_state(window, key: str = 'main_window') -> dict:
     return state
 
 
+def load_layout_section(name: str) -> dict:
+    """读取 ui_layout.json 中一个独立命名段（例如 tree_dock）。"""
+    value = _load().get(str(name))
+    return dict(value) if isinstance(value, dict) else {}
+
+
+def save_layout_section(name: str, values: dict) -> bool:
+    """合并保存命名段；不碰其他 splitter/窗口状态。"""
+    try:
+        data = _load()
+        data[str(name)] = dict(values)
+        p = layout_path()
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix('.tmp')
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2),
+                       encoding='utf-8')
+        tmp.replace(p)
+        return True
+    except Exception:
+        return False
+
+
 def save_window_flag(key: str, name: str, value) -> bool:
     try:
         data = _load()
@@ -172,4 +194,3 @@ def save_window_flag(key: str, name: str, value) -> bool:
         return True
     except Exception:
         return False
-

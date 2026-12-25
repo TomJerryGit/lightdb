@@ -8,6 +8,7 @@ task-52：图标加载优先级 **本地单色 SVG → QtAwesome（若安装）�
 保留 N1 既有接口：`icon_backend()` 仍表示 QtAwesome 是否可用，`make_icon()`
 不传 `local_name` 时行为不变（qtawesome → qt-standard，并记录 fallback）。
 """
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -22,7 +23,26 @@ from PySide6.QtWidgets import (
 from .theme import DESIGN_TOKENS, icon_color
 from ..utils.i18n import i18n
 
-ASSET_ICON_DIR = Path(__file__).resolve().parent.parent / 'assets' / 'icons'
+def _icon_asset_dir():
+    """Find local SVG icons in source and PyInstaller layouts.
+
+    v4.1.0's one-dir bundle placed the SVGs at _MEIPASS/assets/icons while
+    this module expected _MEIPASS/lightdb_studio/assets/icons.  Keep both
+    locations as candidates and make the spec place them in the latter.
+    """
+    source = Path(__file__).resolve().parent.parent / 'assets' / 'icons'
+    candidates = [source]
+    meipass = getattr(sys, '_MEIPASS', None)
+    if meipass:
+        candidates.append(Path(meipass) / 'lightdb_studio' / 'assets' / 'icons')
+        candidates.append(Path(meipass) / 'assets' / 'icons')
+    for candidate in candidates:
+        if candidate.is_dir():
+            return candidate
+    return source
+
+
+ASSET_ICON_DIR = _icon_asset_dir()
 
 _FALLBACK_STANDARD = {
     'connect': QStyle.SP_DriveNetIcon,

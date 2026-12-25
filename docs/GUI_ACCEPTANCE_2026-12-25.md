@@ -125,3 +125,16 @@ unconnected start page → 最近连接 → 连接 → Query → Ctrl+Enter → 
   未在本轮定位；文本、UIA 与功能不受影响。
 - 上述未走查项与 packaged history.json 写入疑点建议在 v4.1.1 补充；
   4.1.0 以未签名 beta 发布。
+
+## v4.1.1 复核更正（2026-12-25）
+
+- `history.json` 未写入复查为验收环境写权限问题：同轮 CUA 启动的
+  Studio 的 `settings.save()`（Show All Categories 的 `ribbon_compact`）
+  也未落盘；`test_studio_async_query.py` 的 history 持久化断言通过。
+  不再将它列为已证实的产品缺陷；仍未在可写 packaged 环境单独复核。
+- 图标占位方框已定位（spec 放错 SVG 目标路径）并在 4.1.1 修复；真实桌面
+  4.1.1 已显示正常图标。
+- 4.1.1 已对 125%/150% 缩放、纯键盘连接→查询→结果→导出做实际走查，
+  见 [GUI_ACCEPTANCE_V4.1.1_2026-12-25](GUI_ACCEPTANCE_V4.1.1_2026-12-25.md)。
+- 4.1.1 的完整安装/升级烟测被 DSH 会话 HKCU 写权限 Error 5 阻止
+  （无残留），`--smoke-payload` PASS；完整交互安装/升级最近通过仍是 4.0.8。

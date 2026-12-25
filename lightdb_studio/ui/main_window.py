@@ -87,6 +87,7 @@ from .import_export import (
 from .snippet_panel import SnippetPanel
 from .catalog_panel import CatalogPanel
 from .workspace_home import WorkspaceHome
+from .workspace_layout import TreeDockLayout
 from .profiler_view import ProfilerView
 from .db_compare import DBCompareDialog
 from .er_diagram import ERDiagramDialog
@@ -404,6 +405,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             QDockWidget.DockWidgetMovable | QDockWidget.DockWidgetFloatable)
         self.addDockWidget(Qt.LeftDockWidgetArea, self.tree_dock)
         self.tree_dock.setMinimumWidth(260)
+        self._tree_dock_layout = TreeDockLayout(self, self.tree_dock)
 
         # 右侧：多功能 Tab
         self.right_tabs = QTabWidget()
@@ -483,7 +485,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         self.home_page.new_connection_requested.connect(
             self._new_connection)
         self.home_page.new_query_requested.connect(
-            self._new_query_from_home)
+            self._new_query_tab_focused)
         self.home_page.browse_tables_requested.connect(
             self._browse_tables_from_home)
         self.home_page.connection_requested.connect(
@@ -1163,6 +1165,9 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             if getattr(self, '_tree_hidden_for_home', False):
                 self.tree_dock.setVisible(True)
                 self._tree_hidden_for_home = False
+                layout = getattr(self, '_tree_dock_layout', None)
+                if layout is not None and self.isVisible():
+                    layout.apply_initial_width()
 
     def _refresh_home(self):
         """起始页数据：最近连接/最近查询（有界，失败不影响主流程）。"""
@@ -1205,7 +1210,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         except Exception:
             pass
 
-    def _new_query_from_home(self):
+    def _new_query_tab_focused(self):
         idx = self._add_new_query_tab(auto_switch=True)
         editor, _ = self._current_widgets()
         if editor is not None:
@@ -3294,6 +3299,9 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             self.right_dock.setVisible(False)
         except Exception:
             pass
+        layout = getattr(self, '_tree_dock_layout', None)
+        if layout is not None:
+            layout.reset_layout()
         try:
             self.settings.ribbon_compact = True
             self.settings.save()
@@ -3931,6 +3939,10 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
     def showEvent(self, event):
         super().showEvent(event)
         self.ensure_on_screen()
+        try:
+            self._tree_dock_layout.apply_initial_width()
+        except Exception:
+            pass
         if self.isMinimized():
             QTimer.singleShot(0, self.showNormal)
         if not getattr(self, '_shown_once', False):
@@ -4201,6 +4213,8 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         try:
             from .layout_store import save_window_state
             save_window_state(self)
+            if getattr(self, '_tree_dock_layout', None) is not None:
+                self._tree_dock_layout.save_state()
         except Exception:
             pass
         tray = getattr(self, '_tray_icon', None)

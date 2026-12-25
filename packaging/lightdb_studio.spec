@@ -32,7 +32,9 @@ for pattern in ('*.qss', '*.json', '*.png', '*.ico', '*.svg'):
     for p in (ROOT / 'lightdb_studio').rglob(pattern):
         if '\\__pycache__\\' in str(p):
             continue
-        datas.append((str(p), str(p.parent.relative_to(ROOT / 'lightdb_studio'))))
+        # Keep the package prefix: toolbar.py resolves assets relative to
+        # _MEIPASS/lightdb_studio/, not the _MEIPASS root.
+        datas.append((str(p), str(p.parent.relative_to(ROOT))))
 
 # 仓库根 plugins/（示例插件）打到 _MEIPASS/plugins，主窗口按 "包目录/../plugins" 能找到
 plugins_dir = ROOT / 'plugins'

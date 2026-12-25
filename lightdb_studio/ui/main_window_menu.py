@@ -52,7 +52,7 @@ class MainWindowMenuMixin:
 
         a = QAction(i18n.t('action.new_query'), self)
         a.setShortcut(QKeySequence("Ctrl+N"))
-        a.triggered.connect(lambda: self._add_new_query_tab(True))
+        a.triggered.connect(self._new_query_tab_focused)
         m_file.addAction(a)
 
         m_file.addSeparator()
@@ -655,8 +655,8 @@ class MainWindowMenuMixin:
                 local_icon='panel'),
             RibbonActionSpec(
                 'new_query', i18n.t('toolbar.query'),
-                strip_emoji(i18n.t('action.new_query')),
-                lambda: self._add_new_query_tab(True), 'mdi.file-document-plus',
+            strip_emoji(i18n.t('action.new_query')),
+                self._new_query_tab_focused, 'mdi.file-document-plus',
                 'query', '查询', local_icon='new_query'),
             RibbonActionSpec(
                 'execute', i18n.t('toolbar.execute'),

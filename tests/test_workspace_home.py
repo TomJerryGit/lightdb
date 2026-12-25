@@ -161,3 +161,40 @@ def test_reset_layout_restores_compact_defaults(home_window, qapp):
     assert win.settings.ribbon_compact is True
     assert win._category_bar._pinned == {'连接', '表', '查询'}
     assert win._ribbon_show_all_action.isChecked() is False
+
+
+def test_tab_order_includes_dynamic_recent_connection_rows(home_window,
+                                                             qapp):
+    win = home_window
+    win.config.connections = [
+        ConnectionInfo(name='Local Demo', host='127.0.0.1', port=8898,
+                       user='root'),
+    ]
+    win.settings.recent_connections = ['Local Demo']
+    win._refresh_home()
+    win.show()
+    qapp.processEvents()
+    home = win.home_page
+    chain = []
+    current = home.new_connection_btn
+    for _ in range(4):
+        current = current.nextInFocusChain()
+        chain.append(current)
+    assert chain[0] is home.new_query_btn
+    assert chain[1] is home.browse_tables_btn
+    assert chain[2] is home.conn_body.itemAt(0).widget()
+
+
+def test_new_query_action_focuses_editor(home_window, qapp):
+    from PySide6.QtGui import QAction
+
+    win = home_window
+    win.show()
+    qapp.processEvents()
+    action = next(a for a in win.findChildren(QAction)
+                  if a.shortcut().toString() == 'Ctrl+N')
+    action.trigger()
+    qapp.processEvents()
+    editor, _ = win._current_widgets()
+    assert editor is not None
+    assert win.focusWidget() is editor

@@ -158,3 +158,20 @@ def test_ribbon_uses_local_svg_icons(home, tmp_path, monkeypatch):
     finally:
         win.close()
         qapp().processEvents()
+
+
+def test_icon_asset_dir_supports_legacy_and_new_meipass_layouts(
+        tmp_path, monkeypatch):
+    from lightdb_studio.ui import toolbar
+
+    me = tmp_path / 'me'
+    legacy = me / 'assets' / 'icons'
+    legacy.mkdir(parents=True)
+    monkeypatch.setattr(toolbar, '__file__',
+                        str(me / 'lightdb_studio' / 'ui' / 'toolbar.py'))
+    monkeypatch.setattr(toolbar.sys, '_MEIPASS', str(me), raising=False)
+    assert toolbar._icon_asset_dir() == legacy
+
+    new = me / 'lightdb_studio' / 'assets' / 'icons'
+    new.mkdir(parents=True)
+    assert toolbar._icon_asset_dir() == new
