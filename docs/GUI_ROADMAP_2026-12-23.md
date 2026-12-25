@@ -458,3 +458,29 @@ v4.1.1，但不能把未验收的默认布局带进正式版本。
   回归共 +2、workspace_layout +4、icons +1。
 - **发布**：4.1.1 安装包 63,347,616 B、便携 zip 88,163,430 B、
   wheel 1,711,122 B；未签名 beta。
+
+## 14. 对象浏览器优化记录（v4.1.2，2026-12-25）
+
+证据见 [GUI_ACCEPTANCE_V4.1.2_2026-12-25](GUI_ACCEPTANCE_V4.1.2_2026-12-25.md)，
+发布说明见 [RELEASE_NOTES_4.1.2](RELEASE_NOTES_4.1.2.md)。
+按批准的顺序落地：刷新保持状态+重放过滤 → 搜索闭环+快捷聚焦 →
+异步 token/加载态 → 工具条精简/状态持久化 → 可访问性/测试。
+
+- 新增 `object_tree_state.py`：稳定路径 state、refresh/reload 保持展开/
+  当前/多选/滚动/过滤/焦点；异步 `resume_view_state`；已删节点回退祖先。
+- 搜索：Ctrl+Alt+F（View action）、Enter 打开首匹配、Esc 清空、树上浮层
+  badge（匹配 N 张表 / 无匹配表，不占工具栏宽度）；i18n 中英文。
+- 异步：表加载 token 丢弃旧结果；失败行“双击重试”、空表提示；
+  `_on_tables_ready` 签名/调用更新。
+- 工具条：分组筛选收进 ⋯ 菜单，加刷新当前/全部、折叠全部；按钮
+  accessibleName；状态持久化到 `ui_layout.json#object_browser`。
+- 真实桌面 4.1.2：Ctrl+Alt+F 聚焦、输入 demo_customers、badge
+  “匹配 2 张表”、⋯ 菜单截图通过；CUA Enter/F9 结果不可靠（Enter
+  未打开数据编辑 Tab、F9 页签跳“计划”），未计入验收；CUA 用户目录
+  写入受限，object_browser 桌面落盘未宣称，round-trip 测试通过。
+- 自动化：新增 `tests/test_object_tree_state.py` 7 项；GUI 子集 152 passed；
+  最终全量 **2327 passed, 50 skipped, 1 xfailed, 0 failed**（29:11）；
+  未实现列名/仅当前连接搜索、QTreeWidget 重写、
+  socket 级强制取消；完整安装/升级仍仅 `--smoke-payload` PASS。
+- 发布：4.1.2 安装包 63,360,535 B、便携 zip 88,179,893 B、
+  wheel 1,716,871 B；未签名 beta。

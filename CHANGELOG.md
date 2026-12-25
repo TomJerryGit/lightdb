@@ -1,5 +1,25 @@
 # Changelog
 
+## v4.1.2（2026-12-25）— 对象浏览器：刷新保持、搜索闭环、异步 token、工具条与状态持久化
+
+- 刷新保持状态：新增 `object_tree_state.py`，`refresh_all` / 单连接 reload
+  保留展开路径、当前项/多选、滚动、过滤文本与焦点，并重放过滤；异步表
+  加载通过 `resume_view_state` 续恢复；已删节点回退到最深祖先。
+- 搜索闭环：`Ctrl+Alt+F` 聚焦过滤框（View 菜单）、`Enter` 打开第一张匹配表、
+  `Esc` 清空回树、树上浮层 badge 显示 `匹配 N 张表 / 无匹配表`。
+- 异步健壮性：每次表加载分配 token，旧/过期结果丢弃；加载失败显示
+  “双击重试”，空表显示“（无表）”。
+- 工具条精简：分组筛选收进 `⋯` 菜单，并提供刷新当前/全部、折叠全部；
+  过滤/＋/刷新/⋯ 控件补充 accessibleName。
+- 状态持久化：`ui_layout.json` 的 `object_browser` 保存展开/选择/滚动/
+  过滤并在下一会话恢复；MainWindow 启动和首个连接出现时应用。
+- 验证：新增 `tests/test_object_tree_state.py` 7 项；
+  定向 GUI 子集 152 passed；最终全量 **2327 passed, 50 skipped,
+  1 xfailed, 0 failed**（2378 用例，29:11）；见
+  [GUI_ACCEPTANCE_V4.1.2_2026-12-25](docs/GUI_ACCEPTANCE_V4.1.2_2026-12-25.md)。
+- 发布：4.1.2 安装包 63,360,535 B、便携 zip 88,179,893 B、
+  wheel 1,716,871 B；未签名 beta。
+
 ## v4.1.1（2026-12-25）— 对象浏览器 dock 宽度、图标资源与键盘可达性修复
 
 - 修复对象浏览器刷新后变宽/缩不回/浮动停靠弹宽：refresh 状态 QLabel

@@ -198,3 +198,17 @@ def test_new_query_action_focuses_editor(home_window, qapp):
     editor, _ = win._current_widgets()
     assert editor is not None
     assert win.focusWidget() is editor
+
+
+def test_focus_tree_filter_action_shortcut(home_window, qapp):
+    from PySide6.QtGui import QAction
+
+    win = home_window
+    win.show()
+    win._add_new_query_tab(auto_switch=True)
+    qapp.processEvents()
+    action = next(a for a in win.findChildren(QAction)
+                  if a.shortcut().toString() == 'Ctrl+Alt+F')
+    action.trigger()
+    qapp.processEvents()
+    assert win.focusWidget() is win.object_tree.filter_edit

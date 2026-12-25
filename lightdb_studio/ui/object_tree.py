@@ -13,12 +13,13 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt, Signal, QMimeData, QTimer, QSize, QObject
 from PySide6.QtGui import (
-    QAction, QIcon, QFont, QColor, QDrag, QPixmap, QPainter, QPen)
+    QAction, QIcon, QFont, QColor, QDrag, QPixmap, QPainter, QPen,
+    QKeySequence, QShortcut)
 
 from ..db.connection import DBConnection
 from ..db.metadata import MetadataLoader
 from ..utils.i18n import i18n
-from .theme import icon_color
+from .theme import icon_color, theme_color
 from .state_views import EmptyStateLabel
 from .perf import timed
 
@@ -136,6 +137,7 @@ NODE_TRIGGER_FOLDER = 'triggers'
 NODE_TRIGGER = 'trigger'
 NODE_EVENT_FOLDER = 'events'
 NODE_EVENT = 'event'
+NODE_TABLES_RETRY = 'tables_retry'
 
 # task-89：大树防护 —— 单库一次最多插入 500 张表，避免 1000+ 表瞬间建节点
 TABLE_RENDER_LIMIT = 500
@@ -170,7 +172,7 @@ class _DraggableTree(QTreeWidget):
 
 
 class _TreeLoadSignals(QObject):
-    tables_ready = Signal(object, object, str)   # folder, tables, error
+    tables_ready = Signal(object, int, object, str)  # folder, token, tables, error
 
 
 class ObjectTree(QWidget):
@@ -213,7 +215,17 @@ class ObjectTree(QWidget):
         self.filter_edit.setMinimumWidth(90)
         self.filter_edit.setPlaceholderText(
             i18n.t('tree.filter_placeholder'))
+        self.filter_edit.setAccessibleName(
+            i18n.t('tree.filter_placeholder'))
+        self.filter_edit.setClearButtonEnabled(True)
         self.filter_edit.textChanged.connect(self._apply_filter)
+        self.filter_edit.returnPressed.connect(
+            self._open_first_filter_match)
+        self._filter_clear_shortcut = QShortcut(
+            QKeySequence(Qt.Key_Escape), self.filter_edit)
+        self._filter_clear_shortcut.setContext(
+            Qt.WidgetWithChildrenShortcut)
+        self._filter_clear_shortcut.activated.connect(self._clear_filter)
         bar_layout.addWidget(self.filter_edit)
 
         self.group_filter = QComboBox()
@@ -229,6 +241,7 @@ class ObjectTree(QWidget):
         new_btn.setFixedWidth(26)
         new_btn.setAutoRaise(True)
         new_btn.setToolTip(i18n.t('tree.new_tip'))
+        new_btn.setAccessibleName(i18n.t('tree.new_tip'))
         new_btn.clicked.connect(
             lambda: self.new_connection_requested.emit())
         bar_layout.addWidget(new_btn)
@@ -239,6 +252,7 @@ class ObjectTree(QWidget):
         refresh_btn.setFixedWidth(28)
         refresh_btn.setAutoRaise(True)
         refresh_btn.setToolTip(i18n.t('tree.refresh_tip'))
+        refresh_btn.setAccessibleName(i18n.t('tree.refresh_tip'))
         refresh_btn.clicked.connect(self._refresh_with_feedback)
         self.refresh_btn = refresh_btn
         bar_layout.addWidget(refresh_btn)
@@ -277,6 +291,16 @@ class ObjectTree(QWidget):
         self.tree.setSelectionBehavior(QAbstractItemView.SelectRows)
         layout.addWidget(self.tree)
 
+        # 过滤结果 badge 浮在树上，不参与工具栏最小宽度计算。
+        self.filter_count_label = QLabel(self.tree)
+        self.filter_count_label.setObjectName('treeFilterCount')
+        self.filter_count_label.setAttribute(
+            Qt.WA_TransparentForMouseEvents, True)
+        self.filter_count_label.setStyleSheet(
+            'QLabel#treeFilterCount { color: %s; padding: 2px 5px; }'
+            % theme_color('fg_dim'))
+        self.filter_count_label.setVisible(False)
+
         # 隐藏的刷新用
         self._filter_text = ""
         # task-89：过滤防抖（大树才启用；小树保持即时，兼容既有交互）
@@ -285,6 +309,8 @@ class ObjectTree(QWidget):
         self._filter_timer.setInterval(TABLE_FILTER_DEBOUNCE_MS)
         self._filter_timer.timeout.connect(self._apply_filter_now)
         self._table_count = 0
+        from .object_tree_toolbar import install_more_menu
+        install_more_menu(self)
 
     # ==================== 对外接口 ====================
 
@@ -468,72 +494,9 @@ class ObjectTree(QWidget):
             self.tree.setVisible(not empty)
 
     def refresh_all(self):
-        """重建整棵树；保留展开的库/当前选择，反馈刷新结果（task-87）。"""
-        # 记录展开的 DB 节点与当前节点，刷新后恢复（多库切换状态保持）
-        expanded = set()
-        current = self.tree.currentItem()
-        current_key = None
-        if current is not None:
-            d = current.data(0, Qt.UserRole)
-            if d:
-                current_key = (d[0], d[1])
-        def scan_expanded(parent):
-            for i in range(parent.childCount()):
-                node = parent.child(i)
-                data = node.data(0, Qt.UserRole)
-                if data and data[0] == NODE_DB and node.isExpanded():
-                    expanded.add((data[1],))
-                scan_expanded(node)
-        scan_expanded(self.tree.invisibleRootItem())
-        self._table_cache.clear()
-        self._table_count = 0
-        self.tree.clear()
-        errors = []
-        for name, conn in list(self.connections.items()):
-            info = conn.config
-            try:
-                self.add_connection(info, conn)
-            except Exception as exc:                  # noqa: BLE001
-                errors.append(f'{name}: {exc}')
-        # 恢复展开的库 & 当前项
-        try:
-            def restore(parent):
-                for i in range(parent.childCount()):
-                    node = parent.child(i)
-                    data = node.data(0, Qt.UserRole)
-                    if data and data[0] == NODE_CONN:
-                        for j in range(node.childCount()):
-                            dbnode = node.child(j)
-                            dd = dbnode.data(0, Qt.UserRole)
-                            if dd and dd[0] == NODE_DB and (dd[1],) in expanded:
-                                dbnode.setExpanded(True)
-                    restore(node)
-            restore(self.tree.invisibleRootItem())
-            if current_key:
-                def find(parent):
-                    for i in range(parent.childCount()):
-                        node = parent.child(i)
-                        d = node.data(0, Qt.UserRole)
-                        if d == current_key:
-                            self.tree.setCurrentItem(node)
-                            return True
-                        if find(node):
-                            return True
-                    return False
-                find(self.tree.invisibleRootItem())
-        except Exception:
-            pass
-        if errors:
-            self.refresh_status_label.setText(
-                i18n.t('status.refresh_failed').format(
-                    error='; '.join(errors)))
-            self.refresh_status_label.setStyleSheet('color: #f48771;')
-        else:
-            self.refresh_status_label.setText(
-                i18n.t('status.refreshed_connections').format(
-                    n=len(self.connections)))
-            self.refresh_status_label.setStyleSheet('color: #89d185;')
-        return errors
+        """重建整棵树，保留展开/选择/滚动/过滤状态（v4.1.2）。"""
+        from .object_tree_state import refresh_preserving
+        return refresh_preserving(self)
 
     def _refresh_with_feedback(self):
         """刷新按钮：保留文本状态（测试/无障碍可读），同时用 toast 告知用户。"""
@@ -728,6 +691,9 @@ class ObjectTree(QWidget):
     def _start_table_loader(self, conn, conn_name, db_name, folder):
         """后台线程读取表清单（用独立连接，避免阻塞/抢占 GUI 连接）。"""
         config = conn.config
+        self._table_load_seq = getattr(self, '_table_load_seq', 0) + 1
+        token = self._table_load_seq
+        folder.setData(0, Qt.UserRole + 2, token)
 
         def _run():
             tables = []
@@ -748,7 +714,7 @@ class ObjectTree(QWidget):
                         pass
             try:
                 self._tree_load_signals.tables_ready.emit(
-                    folder, tables, error)
+                    folder, token, tables, error)
             except RuntimeError:
                 pass
 
@@ -803,11 +769,20 @@ class ObjectTree(QWidget):
             err = QTreeWidgetItem(item)
             err.setText(0, f"⚠ {exc}")
 
-    def _on_tables_ready(self, folder, tables, error):
+    def _on_tables_ready(self, folder, token, tables, error):
         try:
+            if folder.data(0, Qt.UserRole + 2) != token:
+                return
             if error:
                 folder.setText(
                     0, i18n.t('tree.tables_error').format(error=error))
+                folder.setData(0, Qt.UserRole + 2, None)
+                retry = QTreeWidgetItem(folder)
+                retry.setText(0, i18n.t('tree.tables_retry'))
+                retry.setData(0, Qt.UserRole,
+                              (NODE_TABLES_RETRY, 'tables_retry'))
+                retry.setData(0, Qt.UserRole + 1,
+                              folder.data(0, Qt.UserRole + 1))
                 return
             folder.setText(
                 0, i18n.t('tree.tables_count').format(count=len(tables)))
@@ -818,6 +793,9 @@ class ObjectTree(QWidget):
             for table in tables[:TABLE_RENDER_LIMIT]:
                 self._add_table_node(folder, conn_name, db_name, table)
                 shown += 1
+            if not tables:
+                QTreeWidgetItem(folder).setText(
+                    0, i18n.t('tree.no_tables'))
             if len(tables) > TABLE_RENDER_LIMIT:
                 note = QTreeWidgetItem(folder)
                 note.setText(
@@ -825,9 +803,12 @@ class ObjectTree(QWidget):
                         limit=TABLE_RENDER_LIMIT, total=len(tables)))
                 note.setForeground(0, QColor('#d7ba7d'))
             self._table_count += shown
+            folder.setData(0, Qt.UserRole + 2, None)
             if self._filter_text:
                 self._filter_timer.stop()
                 self._apply_filter_now()
+            from .object_tree_state import resume_view_state
+            resume_view_state(self)
         except RuntimeError:
             pass
 
@@ -975,6 +956,13 @@ class ObjectTree(QWidget):
         if not data:
             return
         node_type, name = data
+
+        if node_type == NODE_TABLES_RETRY:
+            folder = item.parent()
+            db_item = folder.parent() if folder is not None else None
+            if db_item is not None:
+                self._load_db_children(db_item)
+            return
 
         if node_type == NODE_TABLE:
             # task-87：双击表 → 打开数据编辑器（信号由主窗口接线）
@@ -1137,15 +1125,8 @@ class ObjectTree(QWidget):
     # ---------- 菜单动作实现 ----------
 
     def _reload_connection(self, item, name):
-        conn = self.connections.get(name)
-        if not conn:
-            return
-        item.takeChildren()
-        try:
-            for db in MetadataLoader(conn).databases():
-                self._add_db_node(item, name, db)
-        except Exception:
-            pass
+        from .object_tree_state import reload_connection_preserving
+        reload_connection_preserving(self, item, name)
 
     def _reload_db(self, item):
         self._load_db_children(item)
@@ -1317,6 +1298,40 @@ class ObjectTree(QWidget):
 
     # ==================== 过滤 ====================
 
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._place_filter_count()
+
+    def _place_filter_count(self):
+        badge = getattr(self, 'filter_count_label', None)
+        if badge is None or not badge.isVisible():
+            return
+        badge.adjustSize()
+        badge.move(max(4, self.tree.width() - badge.width() - 14), 6)
+        badge.raise_()
+
+    def focus_filter(self):
+        """Ctrl+Alt+F：聚焦并全选对象浏览器过滤框。"""
+        self.filter_edit.setFocus()
+        self.filter_edit.selectAll()
+
+    def _clear_filter(self):
+        if self.filter_edit.text():
+            self.filter_edit.clear()
+        self.tree.setFocus()
+
+    def _open_first_filter_match(self):
+        """过滤框 Enter：打开第一张可见匹配表。"""
+        if self._filter_text:
+            self.flush_filter()
+        for item in self.tree.findItems(
+                '*', Qt.MatchWildcard | Qt.MatchRecursive, 0):
+            data = item.data(0, Qt.UserRole)
+            if data and data[0] == NODE_TABLE and not item.isHidden():
+                self.tree.setCurrentItem(item)
+                self._open_table_item(item)
+                return
+
     def _apply_filter(self, text):
         self._filter_text = text.strip().lower()
         # task-89：大树输入防抖（>200 表），避免每次按键都遍历/懒加载
@@ -1385,12 +1400,20 @@ class ObjectTree(QWidget):
         if not self._filter_text:
             if label.text().startswith(('匹配 ', '无匹配表')):
                 label.setText('')
+            badge = getattr(self, 'filter_count_label', None)
+            if badge is not None:
+                badge.setVisible(False)
             return
         count = self._visible_table_count()
-        label.setText(f'匹配 {count} 张表' if count else '无匹配表')
+        text = (i18n.t('tree.filter_match_count').format(count=count)
+                if count else i18n.t('tree.filter_no_match'))
+        label.setText(text)
         label.setStyleSheet('color: #8a8a8a;')
-        if self.isVisible() and label.text():
-            self.notified.emit(label.text())
+        badge = getattr(self, 'filter_count_label', None)
+        if badge is not None:
+            badge.setText(text)
+            badge.setVisible(True)
+            self._place_filter_count()
 
     def _filter_node(self, parent):
         for i in range(parent.childCount()):

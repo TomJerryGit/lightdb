@@ -380,6 +380,11 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
     def _build_ui(self):
         # 左侧：对象浏览器
         self.object_tree = ObjectTree()
+        try:
+            from .object_tree_state import load_persisted_view
+            self._pending_browser_state = load_persisted_view()
+        except Exception:
+            self._pending_browser_state = None
         self.object_tree.tree.setUniformRowHeights(True)
         self.object_tree.tree.currentItemChanged.connect(
             self._on_tree_current_changed)
@@ -1409,6 +1414,19 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         self._update_ribbon_state()
 
         self._show_workspace_tabs()
+        pending = getattr(self, '_pending_browser_state', None)
+        if pending is not None and self.object_tree.tree.topLevelItemCount():
+            try:
+                from .object_tree_state import restore_view_state
+                restore_view_state(self.object_tree, pending)
+                self._pending_browser_state = None
+            except Exception:
+                pass
+        try:
+            from .object_tree_state import resume_view_state
+            resume_view_state(self.object_tree)
+        except Exception:
+            pass
 
     def _current_widgets(self):
         w = self.tabs.currentWidget()
@@ -4215,6 +4233,9 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             save_window_state(self)
             if getattr(self, '_tree_dock_layout', None) is not None:
                 self._tree_dock_layout.save_state()
+            if getattr(self, 'object_tree', None) is not None:
+                from .object_tree_state import save_persisted_view
+                save_persisted_view(self.object_tree)
         except Exception:
             pass
         tray = getattr(self, '_tray_icon', None)

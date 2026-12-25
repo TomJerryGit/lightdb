@@ -158,6 +158,10 @@ class MainWindowMenuMixin:
         a = QAction(i18n.t('action.refresh_tree'), self)
         a.triggered.connect(self._refresh_tree)
         m_view.addAction(a)
+        a = QAction(i18n.t('action.focus_tree_filter'), self)
+        a.setShortcut(QKeySequence("Ctrl+Alt+F"))
+        a.triggered.connect(lambda: self.object_tree.focus_filter())
+        m_view.addAction(a)
         a = QAction(i18n.t('action.toggle_object_browser'), self)
         a.triggered.connect(
             lambda: self.tree_dock.setVisible(not self.tree_dock.isVisible()))
