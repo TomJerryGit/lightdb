@@ -36,10 +36,11 @@ python scripts/check_screenshot_baseline.py --pixel `
 
 | 文件 | 关注点 |
 |---|---|
-| `main_window.png` | 菜单/Ribbon/对象树/结果区是否英文；右栏 Tab 溢出控制 |
+| `main_window.png` | start page / Ribbon 三分类 + More / 对象树与右栏是否按默认折叠 |
 | `connection.png` | Database Type 下拉、密码/端口布局 |
 | `settings.png` | 主题/语言下拉项是否英文 |
 | `query_builder.png` | WHERE 表头/按钮是否拥挤 |
 | `audit.png` / `health.png` | 过滤栏、指标、表头 |
 
-`main_window.png` 使用未连接的空工作区；快照列表为空，AI 为未配置状态。
+`main_window.png` 使用未连接首屏（start page）：最近连接/最近查询与快捷按钮；
+右栏默认折叠，Ribbon 默认只显示 连接/表/查询，其余在 More。

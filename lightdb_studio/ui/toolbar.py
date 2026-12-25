@@ -242,7 +242,7 @@ class NavicatCategoryBar(QToolBar):
 
     category_selected = Signal(str)
 
-    def __init__(self, categories, parent=None):
+    def __init__(self, categories, parent=None, pinned=None):
         super().__init__('NavicatCategories', parent)
         self.setObjectName('NavicatCategoryBar')
         self.setMovable(False)
@@ -253,6 +253,7 @@ class NavicatCategoryBar(QToolBar):
         self._category_actions = {}
         self._hidden_categories = set()
         self._overflow_guard = False
+        self._pinned = set(pinned) if pinned is not None else None
         self._current_group = categories[0][0] if categories else ''
         for group, label, icon_name in categories:
             button = QToolButton(self)
@@ -294,6 +295,14 @@ class NavicatCategoryBar(QToolBar):
         super().showEvent(event)
         QTimer.singleShot(0, self._update_overflow)
 
+    def set_pinned_categories(self, pinned=None):
+        """固定默认可见分类；None 恢复经典全部分类（宽屏时）。"""
+        self._pinned = set(pinned) if pinned is not None else None
+        try:
+            self._update_overflow()
+        except Exception:
+            pass
+
     def _update_overflow(self):
         if self._overflow_guard or not self.isVisible() or self.width() <= 0:
             return
@@ -310,6 +319,14 @@ class NavicatCategoryBar(QToolBar):
             widths = {group: button.sizeHint().width()
                       for group, button in self.buttons.items()}
             visible = list(self.buttons)
+            if self._pinned is not None:
+                visible = [g for g in visible if g in self._pinned]
+                for group in list(self.buttons):
+                    if group in visible:
+                        continue
+                    self._hidden_categories.add(group)
+                    self.buttons[group].setVisible(False)
+                    self._category_actions[group].setVisible(False)
             while (visible
                    and sum(widths[g] for g in visible) + overflow_width
                    > available):

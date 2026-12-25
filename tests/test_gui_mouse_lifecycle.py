@@ -126,6 +126,7 @@ def test_main_window_internal_splitter_drag_changes_sizes(tmp_path,
         win.do_startup_restore = lambda: None
         win.resize(1100, 760)
         win.show()
+        win._add_new_query_tab(auto_switch=True)
         app.processEvents()
         splitters = [s for s in win.findChildren(QSplitter)
                      if s.isVisible() and len(s.sizes()) > 1

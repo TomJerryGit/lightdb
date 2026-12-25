@@ -169,6 +169,14 @@ class MainWindowMenuMixin:
         self._always_on_top_action.toggled.connect(
             self._toggle_always_on_top)
         m_view.addAction(self._always_on_top_action)
+        self._ribbon_show_all_action = QAction(
+            i18n.t('action.ribbon_show_all'), self)
+        self._ribbon_show_all_action.setCheckable(True)
+        self._ribbon_show_all_action.setChecked(
+            not bool(getattr(self.settings, 'ribbon_compact', True)))
+        self._ribbon_show_all_action.toggled.connect(
+            self._on_ribbon_show_all_toggled)
+        m_view.addAction(self._ribbon_show_all_action)
         m_theme = m_view.addMenu("主题")
         for theme_id, label in (
                 ('dark', '深色 (Dark)'),
@@ -368,6 +376,11 @@ class MainWindowMenuMixin:
         a.triggered.connect(lambda: self._show_right_tab('ai_chat'))
         m_tools.addAction(a)
 
+        a = QAction(i18n.t('action.agent'), self)
+        a.setProperty('tool_group', 'AI 与协作')
+        a.triggered.connect(lambda: self._show_right_tab('agent_chat'))
+        m_tools.addAction(a)
+
         # task-43：AI SQL 助手（建表/存储过程生成）+ 离线示例库
         a = QAction(i18n.t('action.ai_sql'), self)
         a.setToolTip(i18n.t('action.ai_sql_tip'))
@@ -387,6 +400,7 @@ class MainWindowMenuMixin:
             pass
 
         a = QAction(i18n.t('action.collab'), self)
+        a.setProperty('tool_group', 'AI 与协作')
         a.triggered.connect(lambda: self._show_right_tab('collab_panel'))
         m_tools.addAction(a)
 
@@ -717,6 +731,8 @@ class MainWindowMenuMixin:
         self.addToolBarBreak()
         self.addToolBar(tb)
         self._category_bar = category_bar
+        if getattr(self.settings, 'ribbon_compact', True):
+            category_bar.set_pinned_categories(('连接', '表', '查询'))
         tb.setAccessibleName(i18n.t('a11y.toolbar'))
         if getattr(self, 'env_bar', None) is not None:
             self._env_action = tb.addWidget(self.env_bar)

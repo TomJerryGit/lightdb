@@ -294,6 +294,49 @@ QLabel {{
     color: {c['fg']};
     background: transparent;
 }}
+QWidget#workspaceHome {{
+    background: {c['bg']};
+}}
+QLabel#workspaceHomeTitle {{
+    font-size: 26px;
+    font-weight: 600;
+    color: {c['fg']};
+}}
+QLabel#workspaceHomeSubtitle {{
+    font-size: 14px;
+    color: {c['fg_dim']};
+}}
+QLabel#workspaceHomeSection {{
+    font-size: 15px;
+    font-weight: 600;
+    color: {c['fg']};
+}}
+QLabel#workspaceHomeEmpty {{
+    color: {c['fg_dim']};
+    padding: 8px 0;
+}}
+QFrame#workspaceHomeCard {{
+    background: {c['panel']};
+    border: 1px solid {c['border']};
+    border-radius: 6px;
+}}
+QPushButton#workspaceHomePrimary {{
+    padding: 8px 18px;
+    font-weight: 600;
+}}
+QPushButton#workspaceHomeAction {{
+    padding: 8px 16px;
+}}
+QPushButton[homeRecent="true"] {{
+    background: transparent;
+    border: none;
+    text-align: left;
+    padding: 6px 4px;
+    color: {c['fg']};
+}}
+QPushButton[homeRecent="true"]:hover {{
+    background: {c['hover']};
+}}
 QProgressBar {{
     background: {c['input_bg']};
     border: 1px solid {c['border']};

@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
     QMainWindow, QDockWidget, QTabWidget, QWidget, QVBoxLayout,
     QHBoxLayout, QToolBar, QStatusBar, QMessageBox, QFileDialog,
     QSplitter, QLabel, QInputDialog, QDialog, QLineEdit, QMenu, QStyle,
-    QToolButton,
+    QToolButton, QStackedWidget,
 )
 from PySide6.QtCore import Qt, QSize, QTimer, QThreadPool, QObject, Signal
 from PySide6.QtGui import QAction, QKeySequence, QTextCursor
@@ -86,6 +86,7 @@ from .import_export import (
     ImportCSVDialog, ExportCSVDialog, write_export_chunked)
 from .snippet_panel import SnippetPanel
 from .catalog_panel import CatalogPanel
+from .workspace_home import WorkspaceHome
 from .profiler_view import ProfilerView
 from .db_compare import DBCompareDialog
 from .er_diagram import ERDiagramDialog
@@ -456,6 +457,14 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             | QDockWidget.DockWidgetClosable)
         self.addDockWidget(Qt.RightDockWidgetArea, self.right_dock)
         self.right_dock.setMinimumWidth(320)
+        # v4.1.0：默认折叠右栏，把首屏空间让给查询/结果。
+        # 显式隐藏状态记在 ui_layout.json 的 main_window.right_dock_visible；
+        # 用户展开/关闭/通过“工具面板”入口打开时自动保存。
+        self._restoring_right_dock = True
+        self.right_dock.setVisible(False)
+        self.right_dock.visibilityChanged.connect(
+            self._on_right_dock_visibility_changed)
+        self._restoring_right_dock = False
 
         # 中间：Tab 容器
         self.tabs = QTabWidget()
@@ -467,7 +476,25 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         self.tabs.tabBar().setContextMenuPolicy(Qt.CustomContextMenu)
         self.tabs.tabBar().customContextMenuRequested.connect(
             self._show_tab_context_menu)
-        self.setCentralWidget(self.tabs)
+
+        # v4.1.0: 未连接/首屏显示起始页，而不是三块空面板。
+        # QStackedWidget 包住现有 tabs，保持 tabs 的所有 API 和行为不变。
+        self.home_page = WorkspaceHome()
+        self.home_page.new_connection_requested.connect(
+            self._new_connection)
+        self.home_page.new_query_requested.connect(
+            self._new_query_from_home)
+        self.home_page.browse_tables_requested.connect(
+            self._browse_tables_from_home)
+        self.home_page.connection_requested.connect(
+            self._connect_recent_connection)
+        self.home_page.query_requested.connect(
+            self._open_sql_in_new_tab)
+        self.workspace = QStackedWidget()
+        self.workspace.setObjectName('workspaceStack')
+        self.workspace.addWidget(self.home_page)
+        self.workspace.addWidget(self.tabs)
+        self.setCentralWidget(self.workspace)
 
         # 环境条
         self.env_bar = EnvironmentBar(self.env_mgr)
@@ -475,6 +502,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
 
         # 添加一个空白查询标签
         self._add_new_query_tab(auto_switch=True)
+        self._show_workspace_home()
 
     # ---------- 右侧面板的延迟构建 ----------
 
@@ -561,6 +589,19 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
 
 
 
+
+    def _on_ribbon_show_all_toggled(self, checked):
+        """视图 → 显示全部分类：切换精简/经典 Ribbon 分类。"""
+        compact = not bool(checked)
+        self.settings.ribbon_compact = compact
+        try:
+            self.settings.save()
+        except Exception:
+            pass
+        bar = getattr(self, '_category_bar', None)
+        if bar is not None:
+            bar.set_pinned_categories(
+                ('连接', '表', '查询') if compact else None)
 
     @timed('category')
     def _select_navicat_category(self, group):
@@ -1041,13 +1082,13 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         splitter.addWidget(result)
         splitter.setStretchFactor(0, 1)
         splitter.setStretchFactor(1, 2)
-        splitter.setSizes([220, 460])
+        splitter.setSizes([400, 320])
         # task-88：分栏比例可拖动并持久化
         try:
             from .layout_store import (connect_splitter_persistence,
                                        restore_splitter_ratios)
             restore_splitter_ratios('query_editor_result', splitter,
-                                    default_sizes=[220, 460])
+                                    default_sizes=[400, 320])
             connect_splitter_persistence('query_editor_result', splitter)
         except Exception:
             pass
@@ -1091,7 +1132,101 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
 
         if auto_switch:
             self.tabs.setCurrentIndex(idx)
+        self._show_workspace_tabs()
         return idx
+
+    # ==================== v4.1.0 起始页 / 工作区 ====================
+
+    def _show_workspace_home(self):
+        """显示起始工作区（未连接/无恢复标签时的首屏）。"""
+        if not hasattr(self, 'workspace'):
+            return
+        self._refresh_home()
+        # 未连接时对象浏览器没有内容；先隐藏，给起始页完整宽度。
+        if (not getattr(self, '_tree_hidden_for_home', False)
+                and not self.tree_dock.isHidden()):
+            self.tree_dock.setVisible(False)
+            self._tree_hidden_for_home = True
+        self.workspace.setCurrentWidget(self.home_page)
+        try:
+            QTimer.singleShot(0, self.home_page.new_connection_btn.setFocus)
+        except Exception:
+            pass
+
+    def _show_workspace_tabs(self):
+        """切回查询/数据标签工作区。"""
+        if (hasattr(self, 'workspace')
+                and hasattr(self, 'home_page')
+                and hasattr(self, 'tabs')):
+            if self.workspace.currentWidget() is not self.tabs:
+                self.workspace.setCurrentWidget(self.tabs)
+            if getattr(self, '_tree_hidden_for_home', False):
+                self.tree_dock.setVisible(True)
+                self._tree_hidden_for_home = False
+
+    def _refresh_home(self):
+        """起始页数据：最近连接/最近查询（有界，失败不影响主流程）。"""
+        home = getattr(self, 'home_page', None)
+        if home is None:
+            return
+        try:
+            connections = []
+            by_name = {str(c.name): c
+                       for c in getattr(self.config, 'connections', []) or []}
+            names = []
+            for name in (list(getattr(self.settings, 'recent_connections',
+                                      []) or [])
+                         + [getattr(self.config, 'last_connection', '')]
+                         + list(by_name)):
+                if name and name in by_name and name not in names:
+                    names.append(name)
+            for name in names[:5]:
+                info = by_name[name]
+                connections.append({
+                    'name': str(getattr(info, 'name', '') or ''),
+                    'host': str(getattr(info, 'host', '') or ''),
+                    'port': getattr(info, 'port', ''),
+                    'database': str(getattr(info, 'database', '') or ''),
+                })
+            queries = []
+            try:
+                before = getattr(self, 'history', None)
+                for entry in (before.recent(5) if before is not None
+                              else []):
+                    if isinstance(entry, dict) and entry.get('sql'):
+                        queries.append({
+                            'sql': str(entry.get('sql') or ''),
+                            'conn': str(entry.get('conn') or ''),
+                        })
+            except Exception:
+                queries = []
+            home.retranslate()
+            home.set_data(connections, queries)
+        except Exception:
+            pass
+
+    def _new_query_from_home(self):
+        idx = self._add_new_query_tab(auto_switch=True)
+        editor, _ = self._current_widgets()
+        if editor is not None:
+            try:
+                editor.setFocus()
+            except Exception:
+                pass
+        return idx
+
+    def _browse_tables_from_home(self):
+        """从起始页进入对象/表列表（即使尚未连接也可查看空态）。"""
+        self._show_workspace_tabs()
+        try:
+            self.tree_dock.setVisible(True)
+        except Exception:
+            pass
+        self._select_navicat_category('表')
+        try:
+            self.object_tree.tree.setFocus()
+        except Exception:
+            pass
 
     def _open_data_editor(self, table_name, db_name=None):
         conn = self._get_current_conn()
@@ -1267,6 +1402,8 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         self._update_cursor_status()
         # N1：Ribbon 依赖连接的动作显式禁用/启用
         self._update_ribbon_state()
+
+        self._show_workspace_tabs()
 
     def _current_widgets(self):
         w = self.tabs.currentWidget()
@@ -1456,6 +1593,12 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             self.config.save()
             self.status_label.setText(
                 i18n.t('status.saved_connection').format(name=info.name))
+            try:
+                if (getattr(self, 'workspace', None) is not None
+                        and self.workspace.currentWidget() is self.home_page):
+                    self._refresh_home()
+            except Exception:
+                pass
             return
         try:
             conn = DBConnection(info)
@@ -2630,7 +2773,18 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
     # ==================== 历史 ====================
 
     def _toggle_right_dock(self):
-        self.right_dock.setVisible(not self.right_dock.isVisible())
+        self.right_dock.setVisible(self.right_dock.isHidden())
+
+    def _on_right_dock_visibility_changed(self, _visible):
+        if getattr(self, '_restoring_right_dock', False):
+            return
+        try:
+            from .layout_store import save_window_flag
+            save_window_flag(
+                'main_window', 'right_dock_visible',
+                not self.right_dock.isHidden())
+        except Exception:
+            pass
 
     # ==================== 文件操作 ====================
 
@@ -3137,7 +3291,20 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         self.resize(1480, 940)
         try:
             self.tree_dock.setVisible(True)
-            self.right_dock.setVisible(True)
+            self.right_dock.setVisible(False)
+        except Exception:
+            pass
+        try:
+            self.settings.ribbon_compact = True
+            self.settings.save()
+            action = getattr(self, '_ribbon_show_all_action', None)
+            if action is not None and action.isChecked():
+                action.blockSignals(True)
+                action.setChecked(False)
+                action.blockSignals(False)
+            bar = getattr(self, '_category_bar', None)
+            if bar is not None:
+                bar.set_pinned_categories(('连接', '表', '查询'))
         except Exception:
             pass
         self.ensure_on_screen()
@@ -3579,6 +3746,8 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             self._setup_i18n_refs()
         except Exception:
             pass
+        if getattr(self, 'home_page', None) is not None:
+            self._refresh_home()
 
     def _setup_tab_order(self):
         """合理 Tab 顺序：对象树 → SQL 编辑器 → 结果表 → 中央标签 → 右侧面板。"""
@@ -3797,6 +3966,12 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         try:
             from .layout_store import load_window_state
             state = load_window_state(self)
+            self._restoring_right_dock = True
+            try:
+                self.right_dock.setVisible(
+                    bool(state.get('right_dock_visible', False)))
+            finally:
+                self._restoring_right_dock = False
             self._always_on_top = bool(state.get('always_on_top'))
             if self._always_on_top:
                 self.setWindowFlag(Qt.WindowStaysOnTopHint, True)

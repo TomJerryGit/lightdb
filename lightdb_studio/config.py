@@ -86,6 +86,8 @@ class Settings:
     # 2026-12-03：工具栏自定义（隐藏的动作 / 分组顺序）
     hidden_ribbon_actions: list = field(default_factory=list)
     ribbon_group_order: list = field(default_factory=list)
+    # v4.1.0: 默认只固定连接/表/查询三个分类；False = 经典全部分类。
+    ribbon_compact: bool = True
     recent_connections: list = field(default_factory=list)
 
     @classmethod

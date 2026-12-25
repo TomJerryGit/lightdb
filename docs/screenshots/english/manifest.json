@@ -2,10 +2,10 @@
   "schema": "lightdb-en-screenshots/1",
   "files": {
     "main_window": {
-      "sha256": "c5389df2a6cb56779dc73fdab72ce588f1ad715b086961f92f397bbc7204f547",
+      "sha256": "363f76491d102297f1246b8edca4cb81fa01794690ea7a4f47db144b8b6bb70d",
       "width": 1148,
       "height": 760,
-      "bytes": 49094
+      "bytes": 39156
     },
     "connection": {
       "sha256": "82d8590ab03c658ecd19e2225022e321d11928f2a0d3e7ad1ccb1c1f4759bfd2",

@@ -394,4 +394,39 @@ v4.1.1，但不能把未验收的默认布局带进正式版本。
   5 个额外 skip 为沙箱多进程限制）；定向 23 passed。
 - 发布：4.0.12 安装包 63,329,131 B、便携 zip 88,148,880 B、
   wheel 1,703,650 B；安装载荷冒烟 PASS；发布校验 PASS（未签名）。
-- **G3：PASS；v4.0.12 发布。** v4.1.0 工作区改造尚未开始。
+- **G3：PASS；v4.0.12 发布。** v4.1.0 工作区改造见第 12 节。
+
+## 12. v4.1.0 完成记录（2026-12-25）
+
+证据见 [GUI_ACCEPTANCE_2026-12-25](GUI_ACCEPTANCE_2026-12-25.md)。
+
+- **G4 起始页**：新增 `lightdb_studio/ui/workspace_home.py`，`QStackedWidget`
+  包住原 tabs（API 不变）。未连接/无恢复标签时显示最近连接、最近查询、
+  新建连接/新建查询/浏览表；连接或新建查询后切回工作区。起始页期间
+  暂时隐藏空对象浏览器。语言切换/空态/按钮 accessibleName 均覆盖。
+- **G5 默认布局**：右工具面板默认折叠，`ui_layout.json`
+  `main_window.right_dock_visible` 记忆展开状态，Reset 回默认；
+  `NavicatCategoryBar` 支持 pinned 分类，默认只显示连接/表/查询，
+  其余进 More；View → Show All Categories 切回经典布局；
+  `Settings.ribbon_compact` 持久化。全部菜单/命令/快捷键保留。
+- **G6 高级能力**：Tools 的“AI 与协作”分组改名“高级 / 实验室”
+  （英文 Advanced / Lab），新增 Agent 对话入口（复用既有面板）；
+  右栏/历史/片段/AI 等默认折叠或进 More；不新增 AI 功能。
+  G2 的表设计器/Query Builder/snapshot 文案修正继续生效。
+- **G7 键盘/可访问性**：起始页 accessibleName、Tab 顺序、首焦点；
+  桌面实测编辑器内 Ctrl+Enter 执行成功；`test_gui_focus_order.py` 通过。
+  默认查询分栏 400/320，1366×768 新布局实测编辑器 312px（旧 218px）。
+- **自动化**：`tests/test_workspace_home.py` 新增 9 项；全量最终结果
+  **2312 passed, 50 skipped, 1 xfailed, 0 failed**（首次 2 个测试适配失败
+  修复后复跑；未按字面连续 3 次）；`check_gui_architecture` OK（main_window 4412/4500）；
+  i18n/claims/docs/11 张英文截图基线均通过。
+- **发布**：4.1.0 安装包 63,339,130 B、便携 zip 88,160,137 B、
+  wheel 1,708,083 B；Studio `--smoke` OK；安装载荷冒烟 PASS；
+  发布校验 PASS（未签名 WARN 1）。未签名 beta。
+- **G4–G6：PASS；G7-2：真实桌面主流程 PASS**（start page → 连接 →
+  Ctrl+Enter → 10 行结果；最近查询入口）。**G7-1 完整纯键盘
+  连接→查询→结果→导出链、125%/150% 缩放逐项走查未在桌面完成，
+  留待 v4.1.1；4.1.0 以 beta 发布，不宣称 G7 全项通过。**
+- 遗留：4.1.0 packaged 进程退出后 `history.json` 未写入（自动测试通过、
+  原因未定位）；真实桌面截图中部分图标为占位方框（离屏基线正常）；
+  4.1.0 未重跑完整安装/升级向导（最近通过仍为 4.0.8）。

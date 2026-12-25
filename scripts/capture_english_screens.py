@@ -130,6 +130,9 @@ def main() -> int:
         cfg.settings.theme = args.theme
         win = MainWindow(cfg)
         win.do_startup_restore = lambda: None
+        # Baseline dimension is fixed; offscreen's virtual screen can be 800px
+        # wide and ensure_on_screen() would clamp this capture to 760px.
+        win.ensure_on_screen = lambda: None
         win.resize(1148, 760)
         win._ensure_toolbar()
         made.append(_shot(app, 'main_window', win, out_dir))
