@@ -640,11 +640,13 @@ class MainWindowMenuMixin:
                 self._toggle_right_dock, 'mdi.view-dashboard', 'view', '视图',
                 local_icon='panel'),
             RibbonActionSpec(
-                'new_query', i18n.t('toolbar.query'), '新建查询',
+                'new_query', i18n.t('toolbar.query'),
+                strip_emoji(i18n.t('action.new_query')),
                 lambda: self._add_new_query_tab(True), 'mdi.file-document-plus',
                 'query', '查询', local_icon='new_query'),
             RibbonActionSpec(
-                'execute', i18n.t('toolbar.execute'), '执行',
+                'execute', i18n.t('toolbar.execute'),
+                strip_emoji(i18n.t('action.execute')),
                 self._exec_current, 'mdi.play', 'run', '查询',
                 needs_connection=True, local_icon='execute'),
             RibbonActionSpec(

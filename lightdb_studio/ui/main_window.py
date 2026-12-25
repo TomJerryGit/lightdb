@@ -3493,6 +3493,15 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
                 if key:
                     act.setText(strip_emoji(i18n.t(key)))
                     act.setToolTip(strip_emoji(i18n.t(key)))
+            # Ribbon 的可见按钮是独立 QToolButton（非 QAction），
+            # 也需要随语言热切换刷新文本/可访问名。
+            for btn in getattr(tb, 'buttons_by_id', {}).values():
+                key = key_of_text.get(btn.text())
+                if key:
+                    label = strip_emoji(i18n.t(key))
+                    btn.setText(label)
+                    btn.setToolTip(label)
+                    btn.setAccessibleName(label)
         cancel = getattr(self, '_cancel_action', None)
         if cancel is not None:
             cancel.setToolTip(i18n.t('action.cancel_query_tip'))

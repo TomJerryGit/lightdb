@@ -173,6 +173,28 @@ def test_right_tab_bar_uses_scroll_buttons_for_overflow(studio_window):
     assert win.right_tabs.elideMode() == Qt.ElideNone, 'Tab 文字不应省略'
 
 
+def test_ribbon_query_labels_retranslate_on_language_switch(studio_window):
+    _require_gui()
+    from lightdb_studio.utils.i18n import i18n
+    win = studio_window
+    old = i18n.lang
+    tb = win._ensure_toolbar()
+    assert tb is not None
+    try:
+        i18n.set_lang('en_US')
+        win._retranslate_ui()
+        assert tb.button('new_query').text() == 'New Query'
+        assert tb.button('execute').text() == 'Execute'
+        assert tb.button('new_query').accessibleName() == 'New Query'
+        i18n.set_lang('zh_CN')
+        win._retranslate_ui()
+        assert tb.button('new_query').text() == '新建查询'
+        assert tb.button('execute').text() == '执行'
+    finally:
+        i18n.set_lang(old)
+        win._retranslate_ui()
+
+
 # ==================== 3. 延迟的启动期恢复最终一定发生 ====================
 
 def test_startup_restore_happens_and_is_idempotent(studio_window):

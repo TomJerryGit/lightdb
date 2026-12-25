@@ -2,7 +2,7 @@
 
 ## Current state
 
-LightDB Studio 4.0.11 安装包当前**未签名**（Authenticode: NotSigned）。
+LightDB Studio 4.0.12 安装包当前**未签名**（Authenticode: NotSigned）。
 本项目没有代码签名证书，按未签名 beta 发布；SmartScreen 可能提示，
 发布说明与 README 已明确写出，不应宣称“已签名”。下载后请核对
 `SHA256SUMS`/发布说明中的 SHA256。

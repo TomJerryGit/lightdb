@@ -1,5 +1,37 @@
 # Changelog
 
+## v4.0.12（2026-12-23）— GUI 稳定性修复、同主题英文基线与布局文案清理
+
+- 修复 GUI 异步查询间歇失败的真实根因：工具栏 80ms 延迟构建触发
+  `_retranslate_ui()` → `DBConnection.is_connected()` 主线程无锁 `ping()`，
+  与 worker 的 `query_chunked` 共用同一 pymysql 连接，导致
+  `Packet sequence number wrong`。`is_connected(probe=False)` 改为本地
+  状态检查；默认 probe 仅在非阻塞取得 `self.lock` 时 ping；UI
+  标签/翻译/schema 刷新路径不再发 ping。
+- 新增 2 个确定性回归测试（延迟工具栏构建撞持锁慢查询、持锁期间
+  `is_connected()`）；修复后 `test_studio_async_query.py` 连续 6/6
+  通过（11 passed），全量连续 3 次 2299 passed, 45 skipped, 1 xfailed。
+- `capture_english_screens.py` 改为同一主题会话（默认 dark）采集，
+  隔离临时 HOME/快照/AI 配置；重拍 11 张英文基线；再次采集
+  11/11 逐像素 ratio=0.0000%；新增暗色基线与连接标签列回归。
+- 修复连接对话框 QScrollArea 白色 QLabel 底条与右栏 Tab 滚动按钮白块；
+  右栏 Tab 溢出改用滚动箭头且不省略；表设计器 Auto Increment 等表头
+  完整；Query Builder 标题不再误写 AND；快照删除
+  `(no background thread)` 并给出用户可理解的调度说明；AI SQL 无
+  schema 时明确提示；AI 英文示例本地化。
+- 新增 G2 polish 5 个测试、Tab 溢出 1 个、截图基线 2 个；G2 后全量
+  2307 passed, 45 skipped, 1 xfailed。
+- 真实 Windows 桌面验收（4.0.12 exe，本地 Demo）：查询、100 行截断、
+  Load More 至 200 行、暗色主题、英文界面、表设计器、快照、连接对话框；
+  验收中发现并修复 Query Ribbon `new_query`/`execute` 按钮英文硬编码与
+  语言热切换时 Ribbon 按钮不刷新，新增 1 个回归测试。验收记录见
+  [GUI_ACCEPTANCE_2026-12-23](docs/GUI_ACCEPTANCE_2026-12-23.md)。
+- G3 后全量：2303 passed, 50 skipped, 1 xfailed（0 failed；其中 5 个额外
+  skip 为受限沙箱禁用多进程原语，非失败）。
+- 详见 [GUI_G1_EVIDENCE_2026-12-23](docs/GUI_G1_EVIDENCE_2026-12-23.md)、
+  [GUI_G2_EVIDENCE_2026-12-23](docs/GUI_G2_EVIDENCE_2026-12-23.md)、
+  [GUI_ACCEPTANCE_2026-12-23](docs/GUI_ACCEPTANCE_2026-12-23.md)。
+
 ## v4.0.11（2026-12-23）— COUNT 首次查询缓存、旧 COUNT 路径与恢复回退测试
 
 - `COUNT(*)` 可见计数改为**增量维护**：新建空表为 0，autocommit INSERT/DELETE
