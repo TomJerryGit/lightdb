@@ -34,7 +34,9 @@
 ## 验证摘要
 
 ```text
-v4.1.3 全量：2331 passed, 50 skipped, 1 xfailed, 0 failed（2382 用例，27:07）
+v4.1.3 全量：主仓 2331 passed, 50 skipped, 1 xfailed, 0 failed（27:07）；
+  tag worktree 两次 2330 passed, 51 skipped, 1 xfailed, 0 failed（25:57/26:42）；
+  另 1 次 worktree 仅 test_memory_stability 非 GUI 内存阈值失败（隔离复跑通过）
 新增/更新 tests/test_object_tree_state.py：列名搜索、当前连接范围、
   分批渲染、cancel(Event+KILL) 等
 载荷冒烟（--smoke-payload）：silent_install / installed_exe / exe_smoke PASS
@@ -59,6 +61,10 @@ i18n 门禁：0 条硬编码 UI 中文
 - **4.1.2 的连续 3 次全量已补齐**（2026-12-28）：第 1 次 2327 passed/50
   skipped；在 v4.1.2 tag worktree 补跑第 2/3 次各 2326 passed/51 skipped，
   均 0 failed（多 1 个 8898 服务不可用的环境 skip）。4.1.3 按实际结果另记。
+- **4.1.3 全量**：3 次完整 0 failed（主仓 2331/50；tag worktree 两次
+  2330/51，多 1 个 8898 不可用 skip）；另 1 次 worktree 仅非 GUI
+  `test_memory_stability` 阈值波动失败（隔离复跑通过）。4 次均无 GUI 失败；
+  严格连续 0 failed 被该次非 GUI 波动打断。
 - **完整安装/升级**仍未通过：4.1.1 的 `--smoke --upgrade-from` 曾因 DSH HKCU
   Error 5 失败；本轮尝试 CUA 启动普通 cmd，但后台键盘注入对传统控制台
   不支持，`useSystemInput:true` 等待未完成（超时），未取得 installer 结果。

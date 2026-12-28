@@ -12,7 +12,9 @@
   取消 worker。
 - 验证：新增 4 项测试（列名、当前连接范围、批渲染、KILL 取消）；定向对象树/
   搜索集合 96 passed；全量 **2331 passed, 50 skipped, 1 xfailed, 0 failed**
-  （2382 用例，27:07）；见
+  （2382 用例，27:07）；v4.1.3 tag worktree 补跑两次 2330 passed/51 skipped/
+  1 xfailed/0 failed（25:57、26:42），另 1 次仅非 GUI `test_memory_stability`
+  内存阈值波动失败（隔离复跑通过）；见
   [GUI_ACCEPTANCE_V4.1.3_2026-12-28](docs/GUI_ACCEPTANCE_V4.1.3_2026-12-28.md)。
 - 4.1.2 连续 3 次全量已补齐（2026-12-28 tag worktree：2327/2326/2326
   passed，0 failed；两次 51 skip 因 8898 不可用）；遗留：完整安装/升级仍

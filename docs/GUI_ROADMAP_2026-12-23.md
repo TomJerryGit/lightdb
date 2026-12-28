@@ -499,10 +499,13 @@ v4.1.1，但不能把未验收的默认布局带进正式版本。
   重载/移除连接先取消 worker。
 - 测试：`test_object_tree_state.py` 11 passed（+4 列名/范围/分批/KILL）；
   对象树/搜索定向 96 passed；全量 **2331 passed, 50 skipped, 1 xfailed,
-  0 failed**（27:07）。
+  0 failed**（27:07，主仓）；v4.1.3 tag worktree 补跑：第 2 次 2330/51/1
+  0 failed（25:57），第 3 次 2329 passed + 1 failed（test_memory_stability
+  内存阈值 112.9MB，非 GUI；隔离复跑通过），第 4 次 2330/51/1 0 failed
+  （26:42）。3 次完整 0 failed，另 1 次仅非 GUI 波动；4 次均无 GUI 失败。
 - 4.1.2 连续 3 次全量已补齐（2026-12-28，tag worktree：2327/2326/2326
   passed，0 failed，两次 51 skip 因 8898 不可用）；仍未完成：完整安装/升级
-  （4.1.1 Error 5，4.1.3 CUA cmd 输入不支持）；QTreeWidget 模型重写
-  （按建议暂不做）；4.1.3 未重拍真实桌面截图。
+  （4.1.1 Error 5，4.1.3 CUA cmd 输入不支持，CUA 安装器未出窗口）；
+  QTreeWidget 模型重写（按建议暂不做）；4.1.3 未重拍真实桌面截图。
 - 发布：4.1.3 安装包 63,362,511 B、便携 zip 88,190,188 B、
   wheel 1,721,035 B；未签名 beta。

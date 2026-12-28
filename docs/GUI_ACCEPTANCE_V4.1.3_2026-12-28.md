@@ -53,17 +53,30 @@
 **4.1.3 全量（`_analysis_tmp/full_pytest_v413_1.log`，27:07）：
 2331 passed, 50 skipped, 1 xfailed, 1 warning, 0 failed（2382 用例）**。
 较 4.1.2 的 2327 passed 增加 4 项（列名搜索、当前连接范围、分批渲染、
-KILL 取消）。4.1.3 只跑了 1 次完整全量；4.1.2 的 3 次门禁仍按实际记录
-（1 次通过 + 2 次中断）不计作通过。
+KILL 取消）。
+
+后续（2026-12-28）在 v4.1.3 tag `4864dc6` 的独立 worktree 补跑：
+- 第 2 次（`full_pytest_v413_wt_2.log`，25:57）：**2330 passed, 51 skipped,
+  1 xfailed, 0 failed**（多 1 个 8898 服务不可用 skip）。
+- 第 3 次（`full_pytest_v413_wt_3.log`，26:56）：2329 passed, 51 skipped,
+  1 xfailed, **1 failed = `tests/regression/test_performance.py::test_memory_stability`**
+  （长跑内存增长 112.9MB > 50MB；非 GUI）；该测试在 worktree 隔离复跑
+  0.68s 通过，主仓隔离也通过。不是 GUI 失败，但严格“连续 3 次 0 failed”
+  被这一次非 GUI 波动打断。
+- 重跑第 4 次（`full_pytest_v413_wt_4.log`，26:42）：**2330 passed,
+  51 skipped, 1 xfailed, 0 failed**。
+
+**净结果：4.1.3 有 3 次完整 0 failed 全量（1 次主仓 + 2 次 worktree），
+另 1 次仅有非 GUI 内存阈值波动（隔离复跑通过）；4 次均无 GUI 失败。**
+不把 4.1.2 的 3 次计作 4.1.3 的成绩。
 
 - 定向：`test_object_tree_state.py` 11 passed；对象树/搜索/工作区/生命周期
   集合 96 passed（4.1.2 时）；4.1.3 改动后的完整全量见上。
 
 ## 4. 仍未完成 / 未宣称通过
 
-- **4.1.2 连续 3 次全量**：4.1.2 只完整通过 1 次（2327 passed, 29:11）；
-  后续 2 次尝试分别在会话切换时被 Job runner 中断（`full_pytest_v412_2.log`
-  57%、`full_pytest_v412_2b.log` 30%，无测试失败迹象）。不补记为通过。
+- **4.1.2 连续 3 次全量**已补齐（见 4.1.2 验收文档：2327/2326/2326 三连，
+  两次 51 skip 因 8898 不可用）。
 - **完整安装/升级**：4.1.1 `--smoke --upgrade-from 4.1.0` 在 DSH 会话因
   HKCU/开始菜单 Error 5 失败（Inno 自动回滚、无残留）；4.1.3 尝试用 CUA
   启动 cmd，传统控制台不支持后台键盘注入，`useSystemInput:true` 等待超时，
