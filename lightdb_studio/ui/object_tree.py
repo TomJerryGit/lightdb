@@ -461,6 +461,11 @@ class ObjectTree(QWidget):
         return False
 
     def remove_connection(self, name: str):
+        try:
+            from .object_tree_async import cancel_table_loaders
+            cancel_table_loaders(self, conn_name=name)
+        except Exception:
+            pass
         item = self._find_connection_item(name)
         if item is not None:
             parent = item.parent()
@@ -689,37 +694,8 @@ class ObjectTree(QWidget):
         return (meta.get('conn'), meta.get('db'), data[1])
 
     def _start_table_loader(self, conn, conn_name, db_name, folder):
-        """后台线程读取表清单（用独立连接，避免阻塞/抢占 GUI 连接）。"""
-        config = conn.config
-        self._table_load_seq = getattr(self, '_table_load_seq', 0) + 1
-        token = self._table_load_seq
-        folder.setData(0, Qt.UserRole + 2, token)
-
-        def _run():
-            tables = []
-            error = ''
-            work = None
-            try:
-                work = DBConnection(config)
-                work.connect()
-                work.switch_database(db_name)
-                tables = list(MetadataLoader(work).tables())
-            except Exception as exc:                  # noqa: BLE001
-                error = str(exc)
-            finally:
-                if work is not None:
-                    try:
-                        work.close()
-                    except Exception:
-                        pass
-            try:
-                self._tree_load_signals.tables_ready.emit(
-                    folder, token, tables, error)
-            except RuntimeError:
-                pass
-
-        threading.Thread(target=_run, daemon=True,
-                         name='tree-tables').start()
+        from .object_tree_async import start_table_loader
+        return start_table_loader(self, conn, conn_name, db_name, folder)
 
     def _create_lazy_info_folders(self, item, conn_name, db_name):
         """异步模式下只建文件夹；存储过程/函数/触发器/事件展开时才查。"""
@@ -770,47 +746,8 @@ class ObjectTree(QWidget):
             err.setText(0, f"⚠ {exc}")
 
     def _on_tables_ready(self, folder, token, tables, error):
-        try:
-            if folder.data(0, Qt.UserRole + 2) != token:
-                return
-            if error:
-                folder.setText(
-                    0, i18n.t('tree.tables_error').format(error=error))
-                folder.setData(0, Qt.UserRole + 2, None)
-                retry = QTreeWidgetItem(folder)
-                retry.setText(0, i18n.t('tree.tables_retry'))
-                retry.setData(0, Qt.UserRole,
-                              (NODE_TABLES_RETRY, 'tables_retry'))
-                retry.setData(0, Qt.UserRole + 1,
-                              folder.data(0, Qt.UserRole + 1))
-                return
-            folder.setText(
-                0, i18n.t('tree.tables_count').format(count=len(tables)))
-            meta = folder.data(0, Qt.UserRole + 1) or {}
-            conn_name = meta.get('conn', '')
-            db_name = meta.get('db', '')
-            shown = 0
-            for table in tables[:TABLE_RENDER_LIMIT]:
-                self._add_table_node(folder, conn_name, db_name, table)
-                shown += 1
-            if not tables:
-                QTreeWidgetItem(folder).setText(
-                    0, i18n.t('tree.no_tables'))
-            if len(tables) > TABLE_RENDER_LIMIT:
-                note = QTreeWidgetItem(folder)
-                note.setText(
-                    0, i18n.t('tree.limit_note').format(
-                        limit=TABLE_RENDER_LIMIT, total=len(tables)))
-                note.setForeground(0, QColor('#d7ba7d'))
-            self._table_count += shown
-            folder.setData(0, Qt.UserRole + 2, None)
-            if self._filter_text:
-                self._filter_timer.stop()
-                self._apply_filter_now()
-            from .object_tree_state import resume_view_state
-            resume_view_state(self)
-        except RuntimeError:
-            pass
+        from .object_tree_async import on_tables_ready
+        return on_tables_ready(self, folder, token, tables, error)
 
     def _fetch_table_children(self, conn_name, db_name, table) -> dict:
         """查一次表元数据（列/索引/触发器），结果进缓存。失败不抛（返回空）。"""
@@ -1362,6 +1299,8 @@ class ObjectTree(QWidget):
                 i18n.t('tree.filter_failed').format(error=exc))
                     self.refresh_status_label.setStyleSheet(
                         'color: #f48771;')
+        from .object_tree_search import prepare_search
+        prepare_search(self)
         self._filter_node(self.tree.invisibleRootItem())
         # 搜索时自动展开库/表文件夹，否则匹配项藏在折叠节点里看不见
         if self._filter_text:
@@ -1423,8 +1362,8 @@ class ObjectTree(QWidget):
                 continue
             node_type, name = data
             if node_type == NODE_TABLE:
-                visible = (not self._filter_text or
-                           self._filter_text in name.lower())
+                from .object_tree_search import table_matches
+                visible = table_matches(self, child)
                 child.setHidden(not visible)
             else:
                 self._filter_node(child)

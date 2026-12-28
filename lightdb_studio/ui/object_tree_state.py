@@ -63,6 +63,9 @@ def capture_view_state(tree):
         'filter_text': tree.filter_edit.text(),
         'focus_filter': tree.filter_edit.hasFocus(),
         'focus_tree': tree.tree.hasFocus(),
+        'search_columns': bool(getattr(tree, '_search_columns', False)),
+        'search_current_connection': bool(
+            getattr(tree, '_search_current_connection', False)),
     }
 
 
@@ -94,6 +97,11 @@ def _find_key(tree, key):
 def restore_view_state(tree, state):
     if not state:
         return
+    if 'search_columns' in state:
+        tree._search_columns = bool(state['search_columns'])
+    if 'search_current_connection' in state:
+        tree._search_current_connection = bool(
+            state['search_current_connection'])
     pending = set(state.get('expanded') or ())
     # Expanding a database/tables folder can create the next level of nodes
     # synchronously (LIGHTDB_SYNC_TREE/unit tests); iterate to reach deep
@@ -204,6 +212,13 @@ def refresh_preserving(tree):
     """Full rebuild that preserves the user's view/filter/selection."""
     from ..utils.i18n import i18n
 
+    try:
+        from .object_tree_async import cancel_table_loaders
+        cancel_table_loaders(tree)
+    except Exception:
+        pass
+    tree._column_index = None
+    tree._column_index_signature = None
     state = capture_view_state(tree)
     flags = _suspend_paint(tree)
     errors = []
@@ -234,6 +249,13 @@ def reload_connection_preserving(tree, item, name):
     flags = _suspend_paint(tree)
     errors = []
     try:
+        try:
+            from .object_tree_async import cancel_table_loaders
+            cancel_table_loaders(tree, conn_name=name)
+        except Exception:
+            pass
+        tree._column_index = None
+        tree._column_index_signature = None
         item.takeChildren()
         conn = tree.connections.get(name)
         if conn:
@@ -288,6 +310,9 @@ def save_persisted_view(tree):
             'scroll_y': int(state['scroll_y']),
             'scroll_x': int(state['scroll_x']),
             'filter_text': state['filter_text'],
+            'search_columns': bool(getattr(tree, '_search_columns', False)),
+            'search_current_connection': bool(
+                getattr(tree, '_search_current_connection', False)),
         }
         return save_layout_section('object_browser', payload)
     except Exception:
@@ -312,6 +337,9 @@ def load_persisted_view():
             'scroll_y': int(raw.get('scroll_y') or 0),
             'scroll_x': int(raw.get('scroll_x') or 0),
             'filter_text': str(raw.get('filter_text') or ''),
+            'search_columns': bool(raw.get('search_columns')),
+            'search_current_connection': bool(
+                raw.get('search_current_connection')),
             'focus_filter': False,
             'focus_tree': False,
         }

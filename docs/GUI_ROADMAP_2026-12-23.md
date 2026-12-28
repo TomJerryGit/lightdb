@@ -484,3 +484,24 @@ v4.1.1，但不能把未验收的默认布局带进正式版本。
   socket 级强制取消；完整安装/升级仍仅 `--smoke-payload` PASS。
 - 发布：4.1.2 安装包 63,360,535 B、便携 zip 88,179,893 B、
   wheel 1,716,871 B；未签名 beta。
+
+## 15. 对象浏览器补齐搜索/分批/取消（v4.1.3，2026-12-28）
+
+证据见 [GUI_ACCEPTANCE_V4.1.3_2026-12-28](GUI_ACCEPTANCE_V4.1.3_2026-12-28.md)，
+发布说明见 [RELEASE_NOTES_4.1.3](RELEASE_NOTES_4.1.3.md)。
+
+- 列名搜索：`object_tree_search.py`，`⋯ → 搜索选项` 可开“搜索列名（较慢）”
+  与“仅搜索当前连接”；information_schema.COLUMNS 批量列索引（demo 实测 16
+  列），失败逐表回退；列索引/签名缓存，刷新/重载/移除连接失效；当前连接
+  切换重放过滤；选项进入 object_browser 持久化。
+- 异步：`object_tree_async.py`，120 表/批渲染、500 上限、token 校验旧 batch；
+  `cancel_table_loaders` 置位 Event + `kill_connection(thread_id)`；刷新/
+  重载/移除连接先取消 worker。
+- 测试：`test_object_tree_state.py` 11 passed（+4 列名/范围/分批/KILL）；
+  对象树/搜索定向 96 passed；全量 **2331 passed, 50 skipped, 1 xfailed,
+  0 failed**（27:07）。
+- 仍未完成：4.1.2 的 3 次全量（1 次完整通过 2327，2 次会话切换中断在
+  57%/30%）；完整安装/升级（4.1.1 Error 5，4.1.3 CUA cmd 输入不支持）；
+  QTreeWidget 模型重写（按建议暂不做）；4.1.3 未重拍真实桌面截图。
+- 发布：4.1.3 安装包 63,362,511 B、便携 zip 88,190,188 B、
+  wheel 1,721,035 B；未签名 beta。

@@ -37,6 +37,17 @@ def _select_group(tree, data):
     _sync_tooltip(tree)
 
 
+def _on_tree_current_changed(tree, *_args):
+    if getattr(tree, '_search_current_connection', False):
+        if getattr(tree, '_filter_text', ''):
+            tree._apply_filter_now()
+
+
+def _set_search_option(tree, name, enabled):
+    from .object_tree_search import set_search_option
+    set_search_option(tree, name, enabled)
+
+
 def populate_more_menu(tree, menu):
     menu.clear()
     actions = (
@@ -47,6 +58,16 @@ def populate_more_menu(tree, menu):
     for key, callback in actions:
         action = menu.addAction(i18n.t(key))
         action.triggered.connect(lambda _checked=False, cb=callback: cb())
+    menu.addSeparator()
+    search_menu = menu.addMenu(i18n.t('tree.search_options'))
+    tree._more_search_menu = search_menu
+    for key, name in (('tree.search_columns', 'columns'),
+                      ('tree.search_current_conn', 'current_connection')):
+        action = search_menu.addAction(i18n.t(key))
+        action.setCheckable(True)
+        action.setChecked(bool(getattr(tree, '_search_' + name, False)))
+        action.toggled.connect(
+            lambda checked, n=name: _set_search_option(tree, n, checked))
     menu.addSeparator()
     sub = menu.addMenu(i18n.t('tree.group_filter_menu'))
     tree._more_group_menu = sub
@@ -81,6 +102,8 @@ def install_more_menu(tree):
     button.setMenu(menu)
     tree.more_btn = button
     tree.group_filter.setVisible(False)
+    tree.tree.currentItemChanged.connect(
+        lambda *_args: _on_tree_current_changed(tree, *_args))
     bar.layout().addWidget(button)
     _sync_tooltip(tree)
     return button

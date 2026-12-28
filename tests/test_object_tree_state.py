@@ -19,9 +19,9 @@ def qapp():
 
 
 class FakeConn:
-    def __init__(self, table_count=12):
+    def __init__(self, table_count=12, name='c1'):
         self.config = SimpleNamespace(
-            name='c1', host='h', port=8898, user='root')
+            name=name, host='h', port=8898, user='root')
         self.db = ''
         self.tables = [f'table_{i:03d}' for i in range(table_count)]
 
@@ -227,6 +227,10 @@ def test_object_browser_more_menu_exposes_deferred_actions():
         sub = getattr(tree, '_more_group_menu', None)
         assert sub is not None and sub.actions()
         assert any('全部分组' in a.text() for a in sub.actions())
+        search_menu = getattr(tree, '_more_search_menu', None)
+        assert search_menu is not None and len(search_menu.actions()) == 2
+        search_menu.actions()[0].setChecked(True)
+        assert tree._search_columns is True
     finally:
         tree.close()
 
@@ -260,5 +264,105 @@ def test_persisted_view_roundtrip(tmp_path, monkeypatch):
             assert tree2.filter_edit.text() == 'table_00'
         finally:
             tree2.close()
+    finally:
+        tree.close()
+
+
+def test_table_batches_render_progressively_and_finish():
+    import time
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QTreeWidgetItem
+
+    qapp()
+    tree = _setup_tree()
+    try:
+        folder = QTreeWidgetItem(tree.tree)
+        folder.setData(0, Qt.UserRole, (NODE_TABLE_FOLDER, 'tables'))
+        folder.setData(0, Qt.UserRole + 1, {'conn': 'c1', 'db': 'db1'})
+        folder.setData(0, Qt.UserRole + 2, 77)
+        names = [f'batch_{i:03d}' for i in range(240)]
+        tree._on_tables_ready(folder, 77, names, '')
+        assert 0 < folder.childCount() < len(names)
+        deadline = time.monotonic() + 3
+        while folder.childCount() < len(names) and time.monotonic() < deadline:
+            qapp().processEvents()
+            time.sleep(0.01)
+        qapp().processEvents()
+        assert folder.childCount() == len(names)
+        assert folder.data(0, Qt.UserRole + 2) is None
+        assert tree._table_count == len(names)
+        assert not getattr(tree, '_table_batches', {})
+    finally:
+        tree.close()
+
+
+def test_cancel_table_loaders_sets_event_and_kills_session():
+    import threading
+    from lightdb_studio.ui.object_tree_async import cancel_table_loaders
+
+    qapp()
+    tree = _setup_tree()
+    try:
+        killed = []
+        tree.connections['c1'].kill_connection = (
+            lambda tid: killed.append(tid))
+        event = threading.Event()
+        tree._table_loaders = {
+            9: {'cancel': event, 'thread_id': 4242,
+                'conn_name': 'c1', 'token': 9},
+        }
+        assert cancel_table_loaders(tree) == 1
+        assert event.is_set()
+        assert killed == [4242]
+        assert tree._table_loaders == {}
+    finally:
+        tree.close()
+
+
+def test_column_name_search_finds_tables_by_column():
+    from lightdb_studio.ui.object_tree_search import set_search_option
+
+    qapp()
+    tree = _setup_tree()
+    try:
+        tree.filter_edit.setText('id')
+        qapp().processEvents()
+        assert tree._visible_table_count() == 0
+        set_search_option(tree, 'columns', True)
+        qapp().processEvents()
+        assert tree._search_columns is True
+        assert tree._column_index
+        assert tree._visible_table_count() == 24
+        names = {i.text(0) for i in _items(tree)
+                 if i.data(0, 256) and i.data(0, 256)[0] == NODE_TABLE
+                 and not i.isHidden()}
+        assert 'table_000' in names and 'table_011' in names
+    finally:
+        tree.close()
+
+
+def test_current_connection_only_search_scope():
+    from lightdb_studio.ui.object_tree_search import set_search_option
+
+    qapp()
+    tree = ObjectTree()
+    c1 = FakeConn(name='c1')
+    c2 = FakeConn(name='c2')
+    tree.add_connection(c1.config, c1)
+    tree.add_connection(c2.config, c2)
+    try:
+        root2 = tree._find_connection_item('c2')
+        tree.tree.setCurrentItem(root2)
+        tree.filter_edit.setText('table_00')
+        qapp().processEvents()
+        assert tree._visible_table_count() == 40
+        set_search_option(tree, 'current_connection', True)
+        qapp().processEvents()
+        visible = [i for i in _items(tree)
+                   if i.data(0, 256) and i.data(0, 256)[0] == NODE_TABLE
+                   and not i.isHidden()]
+        assert len(visible) == 20
+        assert all((i.data(0, 256 + 1) or {}).get('conn') == 'c2'
+                   for i in visible)
     finally:
         tree.close()

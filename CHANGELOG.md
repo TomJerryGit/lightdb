@@ -1,5 +1,24 @@
 # Changelog
 
+## v4.1.3（2026-12-28）— 对象浏览器：列名/当前连接搜索、分批渲染、真取消
+
+- 新增 `object_tree_search.py`：`⋯ → 搜索选项` 可开启“搜索列名（较慢）”与
+  “仅搜索当前连接”；优先 information_schema.COLUMNS 批量列索引，失败逐表回退；
+  列索引按连接/表 signature 缓存并在刷新/重载/移除连接时失效；当前连接切换
+  自动重放过滤；选项写入 `object_browser` 状态。
+- 新增 `object_tree_async.py`：表清单异步加载按 120 条/批渲染（500 上限），
+  token 校验丢弃旧 batch；失败可双击重试、空表提示；`cancel_table_loaders`
+  置位 cancel Event 并 `conn.kill_connection(thread_id)`；刷新/重载/移除连接
+  取消 worker。
+- 验证：新增 4 项测试（列名、当前连接范围、批渲染、KILL 取消）；定向对象树/
+  搜索集合 96 passed；全量 **2331 passed, 50 skipped, 1 xfailed, 0 failed**
+  （2382 用例，27:07）；见
+  [GUI_ACCEPTANCE_V4.1.3_2026-12-28](docs/GUI_ACCEPTANCE_V4.1.3_2026-12-28.md)。
+- 遗留：4.1.2 只完整跑过 1 次全量（2 次被会话切换中断）；完整安装/升级仍
+  只 `--smoke-payload` PASS；QTreeWidget 模型重写未做。
+- 发布：4.1.3 安装包 63,362,511 B、便携 zip 88,190,188 B、
+  wheel 1,721,035 B；未签名 beta。
+
 ## v4.1.2（2026-12-25）— 对象浏览器：刷新保持、搜索闭环、异步 token、工具条与状态持久化
 
 - 刷新保持状态：新增 `object_tree_state.py`，`refresh_all` / 单连接 reload
