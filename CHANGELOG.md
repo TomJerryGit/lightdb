@@ -14,7 +14,8 @@
   搜索集合 96 passed；全量 **2331 passed, 50 skipped, 1 xfailed, 0 failed**
   （2382 用例，27:07）；见
   [GUI_ACCEPTANCE_V4.1.3_2026-12-28](docs/GUI_ACCEPTANCE_V4.1.3_2026-12-28.md)。
-- 遗留：4.1.2 只完整跑过 1 次全量（2 次被会话切换中断）；完整安装/升级仍
+- 4.1.2 连续 3 次全量已补齐（2026-12-28 tag worktree：2327/2326/2326
+  passed，0 failed；两次 51 skip 因 8898 不可用）；遗留：完整安装/升级仍
   只 `--smoke-payload` PASS；QTreeWidget 模型重写未做。
 - 发布：4.1.3 安装包 63,362,511 B、便携 zip 88,190,188 B、
   wheel 1,721,035 B；未签名 beta。

@@ -71,8 +71,14 @@
 **4.1.2 全量（`_analysis_tmp/full_pytest_v412_1.log`，29:11）：
 2327 passed, 50 skipped, 1 xfailed, 1 warning, 0 failed（2378 用例）**。
 较 4.1.1 的 2319 passed 增加 8 项（object_tree_state 7 + workspace_home
-过滤快捷键 1）；50 skip / 1 xfailed 与 4.1.1 相同。4.1.2 只跑了 1 次全量，
-不把 4.1.1 的连续 3 次计作 4.1.2 的连续 3 次。
+过滤快捷键 1）；50 skip / 1 xfailed 与 4.1.1 相同。发布时只跑了 1 次全量；
+2026-12-28 又在 v4.1.2 tag (a591005) 的独立 detached worktree 补跑 2 次
+（同规则）：第 2 次 **2326 passed, 51 skipped, 1 xfailed, 0 failed**
+（27:22，`full_pytest_v412_wt_2.log`）；第 3 次 **2326 passed, 51 skipped,
+1 xfailed, 0 failed**（26:13，`full_pytest_v412_wt_3.log`）。
+多出的 1 个 skip 为 `test_studio_p2_visuals` 的“8898 服务端不可用”
+（worktree 未起 demo server），不是失败。**同一 commit 连续 3 次全量
+0 failed**（两次 51 skip 为环境差异）。
 
 - 定向 GUI 子集（`test_gui_smoke_ci`、`test_studio_smoke`、
   `test_studio_startup_lazy`、`test_studio_p1_editor_tree`、
@@ -88,5 +94,5 @@
 - 过滤 badge 采用浮层，不占宽度；badge 位置随 resize 调整。
 - 完整安装/升级仍受 DSH HKCU 写权限 Error 5 限制（4.1.1/4.1.2 均只做
   `--smoke-payload` PASS；最近成功完整安装/升级为 4.0.8）。
-- 未跑 3 次连续全量（4.1.1 已 3×2319 通过）；4.1.2 本轮只按下面实际
-  全量次数记录，不宣称 3 次门禁再次通过。
+- 3 次连续全量见第 5 节：第 1 次 2327/50 skip，第 2/3 次 2326/51 skip，
+  均 0 failed；不把 4.1.1 的 3× 计作 4.1.2 成绩。

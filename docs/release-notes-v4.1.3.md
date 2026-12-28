@@ -56,9 +56,9 @@ i18n 门禁：0 条硬编码 UI 中文
 
 ## 仍未完成 / 边界
 
-- **4.1.2 的连续 3 次全量未完成**：4.1.2 只完整通过 1 次（2327 passed）；
-  后续 2 次均在会话切换时被 Windows Job runner 中断（57% / 30%，不是测试失败）。
-  4.1.3 按实际结果另记。
+- **4.1.2 的连续 3 次全量已补齐**（2026-12-28）：第 1 次 2327 passed/50
+  skipped；在 v4.1.2 tag worktree 补跑第 2/3 次各 2326 passed/51 skipped，
+  均 0 failed（多 1 个 8898 服务不可用的环境 skip）。4.1.3 按实际结果另记。
 - **完整安装/升级**仍未通过：4.1.1 的 `--smoke --upgrade-from` 曾因 DSH HKCU
   Error 5 失败；本轮尝试 CUA 启动普通 cmd，但后台键盘注入对传统控制台
   不支持，`useSystemInput:true` 等待未完成（超时），未取得 installer 结果。
