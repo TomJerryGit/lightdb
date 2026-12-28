@@ -73,16 +73,57 @@ KILL 取消）。
 - 定向：`test_object_tree_state.py` 11 passed；对象树/搜索/工作区/生命周期
   集合 96 passed（4.1.2 时）；4.1.3 改动后的完整全量见上。
 
-## 4. 仍未完成 / 未宣称通过
+## 4. 完整安装/升级验收（2026-12-28，PASS）
+
+**结果**（运行真实安装器，非 `--smoke-payload`）：
+
+- 独立安装（`_analysis_tmp/installer_smoke_413_clean.json`，21.99s）：
+  `silent_install`、`installed_exe`、`uninstaller`、`start_menu_shortcut`、
+  `uninstall_registry`、`upgrade_version`（DisplayVersion=4.1.3）、
+  `exe_smoke`、`silent_uninstall`、`cleanup_install_dir`、
+  `cleanup_registry` 全部 PASS。
+- 覆盖升级（`_analysis_tmp/installer_smoke_413_upgrade.json`，35.09s）：
+  `upgrade_from_install`（4.1.2 安装退出码 0）、`silent_install`（4.1.3）、
+  `installed_exe`、`uninstaller`、`start_menu_shortcut`、
+  `uninstall_registry`、`upgrade_version`（DisplayVersion=4.1.3）、
+  `exe_smoke`、`silent_uninstall`、`cleanup_install_dir`、
+  `cleanup_registry` 全部 PASS。
+- 事后复核：开始菜单 `LightDB Studio` 目录和 HKCU
+  `...\Uninstall\{8E0D...}_is1` 均不存在；无 LightDB-Studio 残留进程；
+  未安装到系统默认目录。证据：`_analysis_tmp/installer_smoke_413_ise.log`、
+  `installer_smoke_413_clean.json`、`installer_smoke_413_upgrade.json`、
+  `ise_token_probe.txt`、`ise_uninstall_probe.txt`。
+
+**根因与复测环境**：
+
+- 之前写的“DSH 会话 HKCU 写权限限制”不够准确。实际是工作区根
+  `D:\lightdb_project` 带 `Mandatory Label\Low Mandatory Level:(OI)(CI)(NW)`，
+  安装包从该目录继承 Low 标签；Windows 对带低完整性标签的 EXE 以 Low
+  Integrity 运行。进程令牌探针显示安装器主进程及其 `.tmp` 引擎为
+  `IntegrityRID=0x1000`，而 PowerShell ISE / Python 子进程为 `0x2000`。
+  因此 Inno 创建 `Start Menu\Programs\LightDB Studio` 和
+  `HKCU\...\Uninstall\{8E0D...}_is1` 时得到 `Error 5` 并回滚。
+- 复测未修改发布产物内容：将 4.1.3/4.1.2 安装包复制到 Medium 临时目录，
+  用 `icacls <copy> /setintegritylevel M` 将**副本**标签改为 Medium；
+  `icacls` 显示 `Mandatory Label\Medium Mandatory Level:(NW)`，副本与源文件
+  SHA256 一致（4.1.3 `05A20CCD198C3C35A019317E14C038B1E0D6F6E00F3E670FA5350B3D1D407CA5`，
+  4.1.2 `645D1BCF7079818A1F33352E66D64DEC93B92A03200303AB2D188416C555BD03`）。
+  在交互式 PowerShell ISE（Medium）中运行 smoke；同时把子进程 TEMP/TMP
+  指向 Medium 测试目录，否则卸载器第二阶段会继承 Low 临时目录并以退出码
+  1 失败（`ise_uninstall_probe.txt` 中单次 Medium-TEMP 卸载成功可复现）。
+  这是本机工作区文件标签导致的环境差异，产品安装器逻辑未改。
+- 历史记录中的“最近成功完整安装/升级仍为 4.0.8”应更正为：
+  **4.1.3 已通过完整 clean 安装与 4.1.2 → 4.1.3 升级 smoke。**
+
+## 5. 仍未完成 / 边界
 
 - **4.1.2 连续 3 次全量**已补齐（见 4.1.2 验收文档：2327/2326/2326 三连，
   两次 51 skip 因 8898 不可用）。
-- **完整安装/升级**：4.1.1 `--smoke --upgrade-from 4.1.0` 在 DSH 会话因
-  HKCU/开始菜单 Error 5 失败（Inno 自动回滚、无残留）；4.1.3 尝试用 CUA
-  启动 cmd，传统控制台不支持后台键盘注入，`useSystemInput:true` 等待超时，
-  未运行安装器。最近完整安装/升级仍为 4.0.8；4.1.3 `--smoke-payload` PASS。
-- **QTreeWidget 模型重写**：未做。按之前建议，当前 500 表上限、异步分批、
-  token 取消、列索引缓存已缓解瓶颈；无测量证据表明必须重写。
+- **QTreeWidget → QAbstractItemModel 重写**：未做。当前 500 表上限、
+  120/批渲染、token/KILL 取消和列索引缓存已生效；500 表展开性能用例实测
+  约 0.03s（两次 0.027s / 0.032s，`_analysis_tmp/perf_tree_413.log`），
+  未发现 QTreeWidget 在当前规模下是瓶颈。大规模模型迁移会触及右键、拖拽、
+  展开状态和大量测试，在没有性能证据前不纳入 4.1.x。
 - 列索引同步查询；极端多连接/大列集首次搜索可能卡顿（未做后台化）。
 - 4.1.3 未重拍真实桌面截图；真实桌面交互证据为 4.1.2 的
   [v4.1.2_object_filter.png](screenshots/gui_acceptance/v4.1.2_object_filter.png)。

@@ -16,7 +16,7 @@
 > 安装包 `dist/installer/LightDB-Studio-Setup-4.1.3.exe`、便携 zip
 > `dist/release/LightDB-Studio-4.1.3-win64.zip`、wheel
 > `dist/release/lightdb_studio-4.1.3-py3-none-any.whl`
-> （未签名；4.0.8 桌面安装/升级验收通过，4.1.3 载荷冒烟 PASS，真实桌面 GUI 验收见发布说明，
+> （未签名；4.1.3 完整安装与 4.1.2 → 4.1.3 升级 smoke 通过，真实桌面 GUI 验收见发布说明，
 > SHA256 见发布说明）。
 > 下方"当前实测状态"各节写于 2026-10-19 审计基线，最新交付与实测以
 > CHANGELOG/发布说明为准。
@@ -53,6 +53,10 @@
   information_schema 批量列索引 + 逐表回退、异步表清单 120/批渲染、
   token 取消并用 `kill_connection(thread_id)` 真正取消在途元数据加载；
   详见 [4.1.3 验收](docs/GUI_ACCEPTANCE_V4.1.3_2026-12-28.md)。
+- **4.1.3 安装/升级**：真实安装器 clean 安装与 4.1.2 → 4.1.3 覆盖升级
+  均通过（开始菜单、HKCU 卸载项、`--smoke`、静默卸载及清理；升级后
+  DisplayVersion=4.1.3）；低完整性工作区的复测方法和证据见
+  [4.1.3 验收](docs/GUI_ACCEPTANCE_V4.1.3_2026-12-28.md)。
 
 
 ---

@@ -40,6 +40,9 @@ v4.1.3 全量：主仓 2331 passed, 50 skipped, 1 xfailed, 0 failed（27:07）�
 新增/更新 tests/test_object_tree_state.py：列名搜索、当前连接范围、
   分批渲染、cancel(Event+KILL) 等
 载荷冒烟（--smoke-payload）：silent_install / installed_exe / exe_smoke PASS
+完整安装（4.1.3 clean）：真实安装器 10 项全 PASS（21.99s）
+完整升级（4.1.2 → 4.1.3）：真实安装器 11 项全 PASS（35.09s，
+  升级后 DisplayVersion=4.1.3）
 发布校验：PASS（未签名 WARN 1）
 架构门禁：OK（main_window 4447/4500，object_tree ≤1700）
 i18n 门禁：0 条硬编码 UI 中文
@@ -65,12 +68,15 @@ i18n 门禁：0 条硬编码 UI 中文
   2330/51，多 1 个 8898 不可用 skip）；另 1 次 worktree 仅非 GUI
   `test_memory_stability` 阈值波动失败（隔离复跑通过）。4 次均无 GUI 失败；
   严格连续 0 failed 被该次非 GUI 波动打断。
-- **完整安装/升级**仍未通过：4.1.1 的 `--smoke --upgrade-from` 曾因 DSH HKCU
-  Error 5 失败；本轮尝试 CUA 启动普通 cmd，但后台键盘注入对传统控制台
-  不支持，`useSystemInput:true` 等待未完成（超时），未取得 installer 结果。
-  最近完整安装/升级仍为 4.0.8；4.1.3 `--smoke-payload` PASS。
-- **QTreeWidget → QAbstractItemModel 重写**未做：当前 500 表上限、异步
-  分批/token 取消、列索引缓存已缓解瓶颈；没有证据显示必须重写，先保留。
+- **完整安装/升级（2026-12-28 补验通过）**：真实安装器 clean 安装与
+  4.1.2 → 4.1.3 覆盖升级均 PASS（安装、开始菜单、HKCU 卸载项、
+  `--smoke`、静默卸载及清理；升级后 DisplayVersion=4.1.3）。此前 Error 5
+  的根因是工作区根目录带 Low Mandatory Level，安装包继承 Low 标签；
+  将测试副本用 `icacls /setintegritylevel M` 恢复 Medium 后运行，副本
+  SHA256 与发布件一致，未修改发布产物。详见验收记录。
+- **QTreeWidget → QAbstractItemModel 重写未做**：当前 500 表上限、异步
+  分批/token 取消、列索引缓存已缓解瓶颈；500 表展开实测约 0.03s，
+  没有证据显示必须重写，先保留。
 - 列索引同步查询 `information_schema`（每连接一条）；极端多连接/大列集
   首次搜索可能有延迟；如测量证明需要，后续再放后台线程。
 - socket 级取消适用于表清单 metadata worker；普通查询的取消仍走既有
