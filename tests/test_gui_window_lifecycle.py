@@ -250,10 +250,10 @@ def test_layout_preset_roundtrip(window):
 
 
 def test_object_tree_batch_selection_and_menu(window):
-    from PySide6.QtWidgets import QTreeWidgetItem
+    from lightdb_studio.ui.object_tree_model import ObjectTreeItem
     from PySide6.QtCore import Qt
     tree = window.object_tree
-    parent = QTreeWidgetItem(tree.tree)
+    parent = ObjectTreeItem(tree.tree)
     first = tree._add_table_node(parent, 'c', 'd', 't1')
     second = tree._add_table_node(parent, 'c', 'd', 't2')
     tree.tree.setCurrentItem(first)
@@ -268,9 +268,9 @@ def test_object_tree_batch_selection_and_menu(window):
 
 
 def test_generated_table_sql_is_database_qualified(window):
-    from PySide6.QtWidgets import QTreeWidgetItem
+    from lightdb_studio.ui.object_tree_model import ObjectTreeItem
     tree = window.object_tree
-    parent = QTreeWidgetItem(tree.tree)
+    parent = ObjectTreeItem(tree.tree)
     item = tree._add_table_node(parent, 'c', 'shop', 'orders')
     tree.tree.setCurrentItem(item)
     got = []

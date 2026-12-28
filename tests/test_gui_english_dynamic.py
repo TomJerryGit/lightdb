@@ -42,7 +42,7 @@ def test_result_table_context_menus_are_english(app):
 
 def test_object_tree_context_menus_are_english(app):
     from PySide6.QtCore import Qt
-    from PySide6.QtWidgets import QTreeWidgetItem
+    from lightdb_studio.ui.object_tree_model import ObjectTreeItem
 
     from lightdb_studio.ui.object_tree import (
         NODE_COLUMN, NODE_CONN, NODE_DB, NODE_TABLE, ObjectTree)
@@ -57,7 +57,7 @@ def test_object_tree_context_menus_are_english(app):
                                  'table': 'orders'}),
         ]
         for node_type, name, meta in checks:
-            item = QTreeWidgetItem(tree.tree)
+            item = ObjectTreeItem(tree.tree)
             item.setData(0, Qt.UserRole, (node_type, name))
             item.setData(0, Qt.UserRole + 1, meta)
             menu, _handlers = tree.build_context_menu(item)

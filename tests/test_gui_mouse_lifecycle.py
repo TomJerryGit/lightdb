@@ -151,7 +151,7 @@ def test_main_window_internal_splitter_drag_changes_sizes(tmp_path,
 
 def test_object_tree_drag_mime_payload(monkeypatch):
     from PySide6.QtCore import Qt
-    from PySide6.QtWidgets import QTreeWidgetItem
+    from lightdb_studio.ui.object_tree_model import ObjectTreeItem
 
     from lightdb_studio.ui import object_tree as ot
 
@@ -173,7 +173,7 @@ def test_object_tree_drag_mime_payload(monkeypatch):
     try:
         tree.show()
         app.processEvents()
-        item = QTreeWidgetItem(tree.tree)
+        item = ObjectTreeItem(tree.tree)
         item.setData(0, Qt.UserRole, (ot.NODE_TABLE, 'orders'))
         item.setData(0, Qt.UserRole + 1,
                      {'conn': 'demo', 'db': 'demo'})

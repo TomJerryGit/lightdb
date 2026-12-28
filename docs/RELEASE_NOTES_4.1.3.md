@@ -35,8 +35,10 @@
 
 ```text
 v4.1.3 全量：主仓 2331 passed, 50 skipped, 1 xfailed, 0 failed（27:07）；
-  tag worktree 两次 2330 passed, 51 skipped, 1 xfailed, 0 failed（25:57/26:42）；
-  另 1 次 worktree 仅 test_memory_stability 非 GUI 内存阈值失败（隔离复跑通过）
+  tag worktree 补跑 4 次（2330 passed, 51 skipped, 1 xfailed）：第 2 次 25:57、
+  第 4 次 26:42、第 5 次 31:59、第 6 次 30:51 均 0 failed；
+  第 3 次仅 test_memory_stability 非 GUI 内存阈值失败（隔离复跑通过）。
+  最后连续 3 次（worktree 第 4/5/6 次）均 0 failed
 新增/更新 tests/test_object_tree_state.py：列名搜索、当前连接范围、
   分批渲染、cancel(Event+KILL) 等
 载荷冒烟（--smoke-payload）：silent_install / installed_exe / exe_smoke PASS
@@ -64,10 +66,10 @@ i18n 门禁：0 条硬编码 UI 中文
 - **4.1.2 的连续 3 次全量已补齐**（2026-12-28）：第 1 次 2327 passed/50
   skipped；在 v4.1.2 tag worktree 补跑第 2/3 次各 2326 passed/51 skipped，
   均 0 failed（多 1 个 8898 服务不可用的环境 skip）。4.1.3 按实际结果另记。
-- **4.1.3 全量**：3 次完整 0 failed（主仓 2331/50；tag worktree 两次
-  2330/51，多 1 个 8898 不可用 skip）；另 1 次 worktree 仅非 GUI
-  `test_memory_stability` 阈值波动失败（隔离复跑通过）。4 次均无 GUI 失败；
-  严格连续 0 failed 被该次非 GUI 波动打断。
+- **4.1.3 全量**：共 6 次完整运行；5 次 0 failed（主仓 2331/50，tag
+  worktree 4 次 2330/51，多 1 个 8898 不可用 skip），另 1 次仅非 GUI
+  `test_memory_stability` 阈值波动失败（隔离复跑通过）。最后连续 3 次
+  （worktree 第 4/5/6 次）均 0 failed；6 次均无 GUI 失败。
 - **完整安装/升级（2026-12-28 补验通过）**：真实安装器 clean 安装与
   4.1.2 → 4.1.3 覆盖升级均 PASS（安装、开始菜单、HKCU 卸载项、
   `--smoke`、静默卸载及清理；升级后 DisplayVersion=4.1.3）。此前 Error 5

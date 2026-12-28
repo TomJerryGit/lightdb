@@ -245,7 +245,7 @@ def test_result_table_copy_column_names_and_sql_literals():
 def test_object_tree_filter_reports_match_count():
     _app()
     from PySide6.QtCore import Qt
-    from PySide6.QtWidgets import QTreeWidgetItem
+    from lightdb_studio.ui.object_tree_model import ObjectTreeItem
 
     from lightdb_studio.ui.object_tree import (
         NODE_CONN,
@@ -257,14 +257,14 @@ def test_object_tree_filter_reports_match_count():
 
     tree = ObjectTree()
     try:
-        conn = QTreeWidgetItem(tree.tree)
+        conn = ObjectTreeItem(tree.tree)
         conn.setData(0, Qt.UserRole, (NODE_CONN, 'demo'))
-        db = QTreeWidgetItem(conn)
+        db = ObjectTreeItem(conn)
         db.setData(0, Qt.UserRole, (NODE_DB, 'default'))
-        folder = QTreeWidgetItem(db)
+        folder = ObjectTreeItem(db)
         folder.setData(0, Qt.UserRole, (NODE_TABLE_FOLDER, '表'))
         for name in ('alpha', 'beta'):
-            node = QTreeWidgetItem(folder)
+            node = ObjectTreeItem(folder)
             node.setData(0, Qt.UserRole, (NODE_TABLE, name))
         tree._filter_text = 'alp'
         tree._apply_filter_now()
@@ -861,13 +861,13 @@ def test_object_tree_column_and_index_icons():
 def test_object_tree_context_menu_icons_and_separators():
     _app()
     from PySide6.QtCore import Qt
-    from PySide6.QtWidgets import QTreeWidgetItem
+    from lightdb_studio.ui.object_tree_model import ObjectTreeItem
 
     from lightdb_studio.ui.object_tree import NODE_TABLE, ObjectTree
 
     tree = ObjectTree()
     try:
-        item = QTreeWidgetItem(tree.tree)
+        item = ObjectTreeItem(tree.tree)
         item.setData(0, Qt.UserRole, (NODE_TABLE, 'demo_orders'))
         item.setData(0, Qt.UserRole + 1,
                      {'conn': 'demo', 'db': 'default'})

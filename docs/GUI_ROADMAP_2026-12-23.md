@@ -499,10 +499,12 @@ v4.1.1，但不能把未验收的默认布局带进正式版本。
   重载/移除连接先取消 worker。
 - 测试：`test_object_tree_state.py` 11 passed（+4 列名/范围/分批/KILL）；
   对象树/搜索定向 96 passed；全量 **2331 passed, 50 skipped, 1 xfailed,
-  0 failed**（27:07，主仓）；v4.1.3 tag worktree 补跑：第 2 次 2330/51/1
-  0 failed（25:57），第 3 次 2329 passed + 1 failed（test_memory_stability
-  内存阈值 112.9MB，非 GUI；隔离复跑通过），第 4 次 2330/51/1 0 failed
-  （26:42）。3 次完整 0 failed，另 1 次仅非 GUI 波动；4 次均无 GUI 失败。
+  0 failed**（27:07，主仓）；v4.1.3 tag worktree 补跑 4 次：第 2 次
+  2330/51/1 0 failed（25:57），第 3 次 2329 passed + 1 failed
+  （test_memory_stability 内存阈值 112.9MB，非 GUI；隔离复跑通过），
+  第 4 次 26:42、第 5 次 31:59、第 6 次 30:51 均 2330/51/1 0 failed。
+  共 6 次全量，5 次完整 0 failed，1 次仅非 GUI 波动；最后连续 3 次
+  （第 4/5/6 次）0 failed，6 次均无 GUI 失败。
 - 4.1.2 连续 3 次全量已补齐（2026-12-28，tag worktree：2327/2326/2326
   passed，0 failed，两次 51 skip 因 8898 不可用）。
 - 完整安装/升级（2026-12-28 补验 PASS）：真实安装器 clean 安装（10 项
@@ -510,7 +512,33 @@ v4.1.1，但不能把未验收的默认布局带进正式版本。
   DisplayVersion=4.1.3）均通过；根因是工作区根目录带 Low Mandatory Level，
   安装包继承 Low 标签；测试副本用 `icacls /setintegritylevel M` 恢复 Medium
   后运行，SHA256 与发布件一致，未改发布产物。详见验收文档 §4。
-- 仍未完成：QTreeWidget 模型重写（按建议暂不做；500 表展开实测约 0.03s，
-  未见当前规模瓶颈）；4.1.3 未重拍真实桌面截图。
+- 原“QTreeWidget 模型重写未做”已在 §16 v4.2.0 完成；4.1.3 未重拍真实
+  桌面截图。
 - 发布：4.1.3 安装包 63,362,511 B、便携 zip 88,190,188 B、
   wheel 1,721,035 B；未签名 beta。
+
+## 16. 对象浏览器模型层重写（v4.2.0，2026-12-28）
+
+证据见 [GUI_ACCEPTANCE_V4.2.0_2026-12-28](GUI_ACCEPTANCE_V4.2.0_2026-12-28.md)，
+发布说明见 [RELEASE_NOTES_4.2.0](RELEASE_NOTES_4.2.0.md)。
+
+- 模型：新增 `object_tree_model.py` 的 `ObjectNode`、`ObjectTreeModel`（继承
+  `QAbstractItemModel`）与兼容句柄 `ObjectTreeItem`；节点增删使用模型信号，
+  表清单通过 `append_children` 单次批量插入，节点带 `attached` 标记与稳定句柄
+  弱引用缓存。
+- 视图：新增 `object_tree_view.py` 的 `_DraggableTree(QTreeView)`；保留
+  `currentItemChanged`、`itemExpanded`、`itemDoubleClicked`、`currentItem`、
+  `selectedItems` 等兼容接口；过滤用 `QTreeView.setRowHidden`，选择用
+  `QItemSelectionModel`，拖拽 MIME、右键菜单、状态恢复行为保持。
+- `object_tree.py` 移除 `QTreeWidget`/`QTreeWidgetItem` 依赖；`object_tree_async.py`
+  的 120/批渲染改为单次模型插入并对 detached 节点做保护。
+- 性能：500 表展开 0.014s（旧 QTreeWidget 0.027–0.032s；未批量 QTreeView
+  0.396s），120 表过滤约 99.9ms。
+- 测试：新增 `tests/test_object_tree_model.py` 9 项；对象树/GUI 定向
+  `212 passed`（加固后）；全量第 1 次（主仓）2339 passed + 1 个非 GUI
+  临时目录 WinError 5 波动（`test_show_drop_and_metadata`，隔离复跑通过）；
+  tag worktree 补跑待填。
+- 安装验证：4.2.0 clean 安装（10 项，29.92s）与 4.1.3 → 4.2.0 升级
+  （11 项，41.93s，DisplayVersion=4.2.0）全 PASS；`--smoke-payload` PASS。
+- 发布：4.2.0 安装包 63,385,896 B、便携 zip 88,208,549 B、
+  wheel 1,728,167 B；未签名 beta。

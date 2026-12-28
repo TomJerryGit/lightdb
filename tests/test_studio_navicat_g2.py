@@ -303,7 +303,7 @@ def test_export_dialog_formats(home, tmp_path):
 def _tree():
     from lightdb_studio.config import ConnectionInfo
     from lightdb_studio.ui.object_tree import ObjectTree, NODE_TABLE, NODE_COLUMN
-    from PySide6.QtWidgets import QTreeWidgetItem
+    from lightdb_studio.ui.object_tree_model import ObjectTreeItem
     from PySide6.QtCore import Qt
     tree = ObjectTree()
 
@@ -314,15 +314,15 @@ def _tree():
             return 0, None
 
     tree.connections['fc'] = Fc()
-    root = QTreeWidgetItem(tree.tree)
+    root = ObjectTreeItem(tree.tree)
     root.setData(0, Qt.UserRole, ('conn', 'fc'))
     tree._add_db_node(root, 'fc', 'db1')
     db = root.child(0)
-    titem = QTreeWidgetItem(db)
+    titem = ObjectTreeItem(db)
     titem.setText(0, 't1')
     titem.setData(0, Qt.UserRole, (NODE_TABLE, 't1'))
     titem.setData(0, Qt.UserRole + 1, {'conn': 'fc', 'db': 'db1'})
-    citem = QTreeWidgetItem(titem)
+    citem = ObjectTreeItem(titem)
     citem.setText(0, 'id INT')
     citem.setData(0, Qt.UserRole, (NODE_COLUMN, 'id'))
     citem.setData(0, Qt.UserRole + 1,

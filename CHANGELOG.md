@@ -1,5 +1,36 @@
 # Changelog
 
+## v4.2.0（2026-12-28）— 对象浏览器：QTreeWidget → QAbstractItemModel + QTreeView
+
+- 新增 `lightdb_studio/ui/object_tree_model.py`：`ObjectNode`、
+  `ObjectTreeModel(QAbstractItemModel)` 与轻量兼容句柄 `ObjectTreeItem`。
+  节点增删使用标准 `beginInsertRows/beginRemoveRows` 信号，节点带
+  `attached` 标记与行号；表清单可按整批节点一次插入；句柄弱引用缓存
+  保持 `parent() is` 等旧对象身份语义。
+- 新增 `lightdb_studio/ui/object_tree_view.py`：`_DraggableTree(QTreeView)`；
+  兼容 `currentItemChanged`、`itemExpanded`、`itemDoubleClicked`、
+  `currentItem()/setCurrentItem()/selectedItems()` 等既有接口；选择通过
+  `QItemSelectionModel`，行隐藏过滤通过 `QTreeView.setRowHidden`，右键与
+  拖拽 MIME 行为保持。
+- `object_tree.py` 不再 import `QTreeWidget`/`QTreeWidgetItem`：同步表清单
+  改为 `_add_table_nodes()` 单次批量插入，异步 120/批同样改为单次插入；
+  `object_tree_async.py` 对 detached 节点做保护；`object_tree_state.py`、
+  `object_tree_search.py`、`object_tree_toolbar.py` 通过兼容句柄继续工作。
+- 验证：新增 `tests/test_object_tree_model.py` 9 项（QTreeView/真实模型、
+  无 QTreeWidget import、角色与 index round-trip、rowsInserted/rowsRemoved/
+  dataChanged 信号、删除当前行回退、indicator Qt 枚举、stale/外部 index 防御、
+  懒加载 indicator 展开、过滤行隐藏）。对象树/GUI
+  定向回归 `212 passed`；500 表展开 **0.014s**（旧 QTreeWidget
+  0.027–0.032s；未批量化的 QTreeView 为 0.396s），120 表过滤约 99.9ms。
+  全量与最终发布信息见
+  [GUI_ACCEPTANCE_V4.2.0_2026-12-28](docs/GUI_ACCEPTANCE_V4.2.0_2026-12-28.md)。
+- 安装验证：4.2.0 clean 安装（10 项，29.92s）与 4.1.3 → 4.2.0 升级
+  （11 项，41.93s，DisplayVersion=4.2.0）全 PASS；`--smoke-payload`
+  PASS；发布校验 PASS（未签名 WARN）。测试副本仅恢复 Medium 标签，
+  SHA256 与发布件一致。
+- 发布：4.2.0 安装包 63,385,896 B、便携 zip 88,208,549 B、
+  wheel 1,728,167 B；未签名 beta。
+
 ## v4.1.3（2026-12-28）— 对象浏览器：列名/当前连接搜索、分批渲染、真取消
 
 - 新增 `object_tree_search.py`：`⋯ → 搜索选项` 可开启“搜索列名（较慢）”与
@@ -12,9 +43,10 @@
   取消 worker。
 - 验证：新增 4 项测试（列名、当前连接范围、批渲染、KILL 取消）；定向对象树/
   搜索集合 96 passed；全量 **2331 passed, 50 skipped, 1 xfailed, 0 failed**
-  （2382 用例，27:07）；v4.1.3 tag worktree 补跑两次 2330 passed/51 skipped/
-  1 xfailed/0 failed（25:57、26:42），另 1 次仅非 GUI `test_memory_stability`
-  内存阈值波动失败（隔离复跑通过）；见
+  （2382 用例，27:07）；v4.1.3 tag worktree 补跑 4 次（2330 passed/51 skipped/
+  1 xfailed）：第 2 次 25:57、第 4 次 26:42、第 5 次 31:59、第 6 次 30:51
+  均 0 failed；第 3 次仅非 GUI `test_memory_stability` 内存阈值波动失败
+  （隔离复跑通过）。最后连续 3 次（worktree 第 4/5/6 次）均 0 failed；见
   [GUI_ACCEPTANCE_V4.1.3_2026-12-28](docs/GUI_ACCEPTANCE_V4.1.3_2026-12-28.md)。
 - 4.1.2 连续 3 次全量已补齐（2026-12-28 tag worktree：2327/2326/2326
   passed，0 failed；两次 51 skip 因 8898 不可用）。完整安装/升级

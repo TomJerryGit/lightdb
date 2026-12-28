@@ -356,20 +356,20 @@ def test_execute_current_statement(home):
 
 def _tree_with_conn(conn=None):
     from lightdb_studio.ui.object_tree import ObjectTree
-    from PySide6.QtWidgets import QTreeWidgetItem
+    from lightdb_studio.ui.object_tree_model import ObjectTreeItem
     from PySide6.QtCore import Qt
     from lightdb_studio.config import ConnectionInfo
     conn = conn or FakeConn()
     tree = ObjectTree()
     tree.connections[conn.config.name] = conn
-    root = QTreeWidgetItem(tree.tree)
+    root = ObjectTreeItem(tree.tree)
     root.setText(0, '🔌 ' + conn.config.name)
     root.setData(0, Qt.UserRole, ('conn', conn.config.name))
     root.setData(0, Qt.UserRole + 1, {'host': '127.0.0.1', 'port': 1})
     tree._add_db_node(root, conn.config.name, 'db1')
     db_item = root.child(0)
     tree.tree.setCurrentItem(db_item)
-    table_item = QTreeWidgetItem(db_item)
+    table_item = ObjectTreeItem(db_item)
     table_item.setText(0, '📋 t1')
     table_item.setData(0, Qt.UserRole, ('table', 't1'))
     table_item.setData(0, Qt.UserRole + 1,
@@ -437,9 +437,10 @@ def test_copy_table_structure_unsupported_explicit(home):
 
 def test_column_node_info(home, monkeypatch):
     tree, _conn, _db, titem = _tree_with_conn()
-    from PySide6.QtWidgets import QTreeWidgetItem, QMessageBox
+    from PySide6.QtWidgets import QMessageBox
     from PySide6.QtCore import Qt
-    citem = QTreeWidgetItem(titem)
+    from lightdb_studio.ui.object_tree_model import ObjectTreeItem
+    citem = ObjectTreeItem(titem)
     citem.setText(0, 'id INT')
     citem.setData(0, Qt.UserRole, ('column', 'id'))
     citem.setData(0, Qt.UserRole + 1,

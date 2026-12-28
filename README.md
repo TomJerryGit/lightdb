@@ -4,24 +4,25 @@
 
 [![Python](https://img.shields.io/badge/python-3.8+-blue.svg)]()
 [![License](https://img.shields.io/badge/license-MIT-green.svg)]()
-[![Version](https://img.shields.io/badge/version-4.1.3-blue.svg)]()
+[![Version](https://img.shields.io/badge/version-4.2.0-blue.svg)]()
 [![Status](https://img.shields.io/badge/status-beta-orange.svg)]()
 
-> 📦 **4.1.3 发布材料**：[CHANGELOG](CHANGELOG.md) ·
-> [RELEASE_NOTES](docs/RELEASE_NOTES_4.1.3.md) ·
+> 📦 **4.2.0 发布材料**：[CHANGELOG](CHANGELOG.md) ·
+> [RELEASE_NOTES](docs/RELEASE_NOTES_4.2.0.md) ·
 > [审计结项报告](docs/AUDIT_CLOSURE.md) ·
 > [嵌入式最小示例](examples/embedded/README.md) ·
 > [签名状态](docs/RELEASE_SIGNING.md) ·
 > [路线图完成项/backlog](docs/review/04_ROADMAP.md) ·
-> 安装包 `dist/installer/LightDB-Studio-Setup-4.1.3.exe`、便携 zip
-> `dist/release/LightDB-Studio-4.1.3-win64.zip`、wheel
-> `dist/release/lightdb_studio-4.1.3-py3-none-any.whl`
-> （未签名；4.1.3 完整安装与 4.1.2 → 4.1.3 升级 smoke 通过，真实桌面 GUI 验收见发布说明，
+> 安装包 `dist/installer/LightDB-Studio-Setup-4.2.0.exe`、便携 zip
+> `dist/release/LightDB-Studio-4.2.0-win64.zip`、wheel
+> `dist/release/lightdb_studio-4.2.0-py3-none-any.whl`
+> （未签名；4.2.0 将对象树改为 QAbstractItemModel + QTreeView，4.2.0 clean
+> 安装与 4.1.3 → 4.2.0 升级 smoke 通过，真实桌面 GUI 验收见发布说明，
 > SHA256 见发布说明）。
 > 下方"当前实测状态"各节写于 2026-10-19 审计基线，最新交付与实测以
 > CHANGELOG/发布说明为准。
 
-## 当前状态（2026-12-28，v4.1.3）
+## 当前状态（2026-12-28，v4.2.0）
 
 - **定位**：免费、轻量、本地优先的 MySQL 兼容数据库 + Studio/Web 管理工具；
   明确限制见 [LIMITS](docs/LIMITS.md) 与 [POSITIONING](docs/POSITIONING.md)。<!-- claim:C-00 -->
@@ -36,7 +37,7 @@
   Navicat 10 手工试用（未系统验收；[CLIENT_COMPATIBILITY](docs/CLIENT_COMPATIBILITY.md)）。<!-- claim:C-03 -->
 - **CI 门禁**：0 failed + 用例数下限 2000 + skip ≤8% + benchmark + GUI perf + packaging
   （自托管 runner；基线见 [CI_BASELINE](docs/CI_BASELINE.md)）。<!-- claim:C-01 -->
-- **发布**：4.1.3 便携 zip + wheel（未签名，SHA256 见发布说明）。<!-- claim:C-05 -->
+- **发布**：4.2.0 便携 zip + wheel（未签名，SHA256 见发布说明）。<!-- claim:C-05 -->
 - **默认工作区（4.1.0+）**：无连接时显示起始页（最近连接/最近查询/快捷入口），
   右工具面板默认折叠，Ribbon 默认只留 连接/表/查询（其余进 More，可切回
   经典全部分类）；详见 [GUI 验收](docs/GUI_ACCEPTANCE_2026-12-25.md)。
@@ -57,6 +58,11 @@
   均通过（开始菜单、HKCU 卸载项、`--smoke`、静默卸载及清理；升级后
   DisplayVersion=4.1.3）；低完整性工作区的复测方法和证据见
   [4.1.3 验收](docs/GUI_ACCEPTANCE_V4.1.3_2026-12-28.md)。
+- **4.2.0 对象浏览器模型层重写**：`QTreeWidget` → `QTreeView` + 自研
+  `ObjectTreeModel(QAbstractItemModel)`；节点与 widget 解耦，表清单按批
+  插入模型，`ObjectTreeItem` 提供兼容句柄；右键、拖拽、过滤、异步取消
+  与视图状态恢复保持；500 表展开实测 0.014s。详见
+  [4.2.0 验收](docs/GUI_ACCEPTANCE_V4.2.0_2026-12-28.md)。
 
 
 ---
@@ -190,8 +196,8 @@
 
 - **打包可安装**：wheel 现在包含 `lightdb` 引擎包 + `lightdb_studio` + `web`；入口
   `lightdb-server`（引擎）/ `lightdb-studio`（桌面）/ `lightdb-studio-web`（Web）；
-版本单一来源 `lightdb.__version__ = 4.1.3`；`python scripts/check_packaging.py` 验收。
-实测：`pip install <wheel>` 后 `lightdb-server --version` → `LightDB 4.1.3`。
+版本单一来源 `lightdb.__version__ = 4.2.0`；`python scripts/check_packaging.py` 验收。
+实测：`pip install <wheel>` 后 `lightdb-server --version` → `LightDB 4.2.0`。
 - **CI**：`.github/workflows/ci.yml`（Windows：install → compileall → pytest → benchmark gate →
   packaging check）；本地等价命令 `scripts/ci.ps1`。
 - **Studio 死代码已删（决策 3）**：44 个模块 / 15,728 行 + 6 个死测试文件；`lightdb_studio` 从

@@ -9,11 +9,11 @@ import threading
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QTreeWidgetItem
 
 from ..db.connection import DBConnection
 from ..db.metadata import MetadataLoader
 from ..utils.i18n import i18n
+from .object_tree_model import ObjectTreeItem
 
 TABLE_BATCH_SIZE = 120
 
@@ -99,14 +99,16 @@ def start_table_loader(tree, conn, conn_name, db_name, folder):
 def on_tables_ready(tree, folder, token, tables, error):
     """Main-thread continuation for a completed table-list load."""
     try:
-        if folder.data(0, Qt.UserRole + 2) != token:
+        attached = getattr(folder, 'is_attached', None)
+        if (attached is not None and not attached()) or \
+                folder.data(0, Qt.UserRole + 2) != token:
             return
         from .object_tree import NODE_TABLES_RETRY, TABLE_RENDER_LIMIT
         if error:
             folder.setText(
                 0, i18n.t('tree.tables_error').format(error=error))
             folder.setData(0, Qt.UserRole + 2, None)
-            retry = QTreeWidgetItem(folder)
+            retry = ObjectTreeItem(folder)
             retry.setText(0, i18n.t('tree.tables_retry'))
             retry.setData(0, Qt.UserRole,
                           (NODE_TABLES_RETRY, 'tables_retry'))
@@ -116,7 +118,7 @@ def on_tables_ready(tree, folder, token, tables, error):
         folder.setText(
             0, i18n.t('tree.tables_count').format(count=len(tables)))
         if not tables:
-            QTreeWidgetItem(folder).setText(0, i18n.t('tree.no_tables'))
+            ObjectTreeItem(folder).setText(0, i18n.t('tree.no_tables'))
             folder.setData(0, Qt.UserRole + 2, None)
             _after_tables(tree, folder)
             return
@@ -145,7 +147,9 @@ def _add_batch(tree, token):
         return
     folder = batch['folder']
     try:
-        if folder.data(0, Qt.UserRole + 2) != token:
+        attached = getattr(folder, 'is_attached', None)
+        if (attached is not None and not attached()) or \
+                folder.data(0, Qt.UserRole + 2) != token:
             batches.pop(token, None)
             return
     except RuntimeError:
@@ -155,9 +159,8 @@ def _add_batch(tree, token):
     limit = batch['limit']
     stop = min(start + TABLE_BATCH_SIZE, limit)
     tables = batch['tables']
-    for table in tables[start:stop]:
-        tree._add_table_node(folder, batch['conn_name'],
-                             batch['db_name'], table)
+    tree._add_table_nodes(folder, batch['conn_name'],
+                          batch['db_name'], tables[start:stop])
     tree._table_count += max(0, stop - start)
     batch['index'] = stop
     if stop < limit:
@@ -165,7 +168,7 @@ def _add_batch(tree, token):
         return
     batches.pop(token, None)
     if len(tables) > limit:
-        note = QTreeWidgetItem(folder)
+        note = ObjectTreeItem(folder)
         note.setText(
             0, i18n.t('tree.limit_note').format(
                 limit=limit, total=len(tables)))

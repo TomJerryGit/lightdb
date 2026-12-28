@@ -183,14 +183,14 @@ def test_filter_enter_opens_first_match_and_badge_clears():
 
 def test_stale_table_result_ignored_and_error_has_retry():
     from PySide6.QtCore import Qt
-    from PySide6.QtWidgets import QTreeWidgetItem
+    from lightdb_studio.ui.object_tree_model import ObjectTreeItem
 
     from lightdb_studio.ui.object_tree import NODE_TABLES_RETRY
 
     qapp()
     tree = _setup_tree()
     try:
-        folder = QTreeWidgetItem(tree.tree)
+        folder = ObjectTreeItem(tree.tree)
         folder.setData(0, Qt.UserRole, (NODE_TABLE_FOLDER, 'tables'))
         folder.setData(0, Qt.UserRole + 1, {'conn': 'c1', 'db': 'db1'})
         folder.setData(0, Qt.UserRole + 2, 7)
@@ -271,12 +271,12 @@ def test_persisted_view_roundtrip(tmp_path, monkeypatch):
 def test_table_batches_render_progressively_and_finish():
     import time
     from PySide6.QtCore import Qt
-    from PySide6.QtWidgets import QTreeWidgetItem
+    from lightdb_studio.ui.object_tree_model import ObjectTreeItem
 
     qapp()
     tree = _setup_tree()
     try:
-        folder = QTreeWidgetItem(tree.tree)
+        folder = ObjectTreeItem(tree.tree)
         folder.setData(0, Qt.UserRole, (NODE_TABLE_FOLDER, 'tables'))
         folder.setData(0, Qt.UserRole + 1, {'conn': 'c1', 'db': 'db1'})
         folder.setData(0, Qt.UserRole + 2, 77)

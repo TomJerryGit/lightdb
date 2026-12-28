@@ -65,9 +65,14 @@ KILL 取消）。
   被这一次非 GUI 波动打断。
 - 重跑第 4 次（`full_pytest_v413_wt_4.log`，26:42）：**2330 passed,
   51 skipped, 1 xfailed, 0 failed**。
+- 第 5 次（`full_pytest_v413_wt_5.log`，31:59）：**2330 passed, 51 skipped,
+  1 xfailed, 0 failed**（并发执行其他验证时耗时较长）。
+- 第 6 次（`full_pytest_v413_wt_6.log`，30:51）：**2330 passed, 51 skipped,
+  1 xfailed, 0 failed**。
 
-**净结果：4.1.3 有 3 次完整 0 failed 全量（1 次主仓 + 2 次 worktree），
-另 1 次仅有非 GUI 内存阈值波动（隔离复跑通过）；4 次均无 GUI 失败。**
+**净结果：4.1.3 共 6 次完整全量，5 次 0 failed（1 主仓 + 4 worktree），
+另 1 次仅有非 GUI 内存阈值波动（隔离复跑通过）；6 次均无 GUI 失败。
+最后连续 3 次（worktree 第 4/5/6 次）均为 0 failed，连续门禁补齐。**
 不把 4.1.2 的 3 次计作 4.1.3 的成绩。
 
 - 定向：`test_object_tree_state.py` 11 passed；对象树/搜索/工作区/生命周期
