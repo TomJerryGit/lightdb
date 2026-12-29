@@ -20,7 +20,8 @@
   - **安全回退**：重试耗尽或遇到不可重试错误时不改为非原子直写；
     上一版 `_meta.json` 保持完整，`_meta.tmp` 被清理，异常继续上抛让
     调用方明确失败。
-- 新增 `_REPLACE = os.replace` 故障注入接缝，默认行为与原先一致。
+- 新增可选 `_REPLACE` 覆盖（默认 `None`，动态调用 `os.replace`；兼容既有
+  ENOSPC 测试对 `database.os.replace` 的 monkeypatch），默认行为与原先一致。
 - 无 schema 变更、无 GUI 代码改动、无新增用户配置/环境变量。
 
 ## 验证摘要
@@ -28,7 +29,9 @@
 ```text
 tests/test_meta_durability.py：8 passed（新增 3 个故障注入用例）
 定向回归（含 4.2.0 曾受 WinError 5 影响的 5 个用例）：13 passed
-全量：<!-- V421_FULL -->
+全量（3 次顺序，worktree）：每次均为 2342 passed, 51 skipped, 1 xfailed,
+  0 failed（29:20、27:37、26:43）；三次连续 0 failed，无 GUI 失败，
+  修复后未再出现 WinError 5/32 波动
 载荷冒烟（--smoke-payload）：silent_install / installed_exe / exe_smoke PASS
 完整安装（4.2.1 clean）：真实安装器 10 项全 PASS（24.69s）
 完整升级（4.2.0 → 4.2.1）：真实安装器 11 项全 PASS（29.71s，

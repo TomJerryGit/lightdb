@@ -564,7 +564,9 @@ v4.1.1，但不能把未验收的默认布局带进正式版本。
   重试；非瞬态错误立即上抛；持续失败保留旧 `_meta.json`、清理 `.tmp`
   并上抛，不改为非原子直写。
 - 测试：`test_meta_durability.py` 8 passed（+3 故障注入）；定向回归
-  13 passed；全量结果与安装验证见验收文档（全量待填）。
+  13 passed；连续 3 次顺序 worktree 全量均为 2342 passed, 51 skipped,
+  1 xfailed, 0 failed（29:20、27:37、26:43）；修复后未再出现 WinError 5/32；
+  主仓首轮暴露的 2 个 ENOSPC 接缝回归已修复，不计入通过。
 - 安装：4.2.1 clean 安装 10 项 PASS（24.69s），4.2.0 → 4.2.1 升级 11 项
   PASS（29.71s，DisplayVersion=4.2.1）；`--smoke-payload` PASS。
 - 发布：4.2.1 安装包 63,389,167 B、便携 zip 88,209,157 B、

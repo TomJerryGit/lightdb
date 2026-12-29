@@ -69,7 +69,8 @@
 - **4.2.1 元数据保存可靠性**：`_meta.json` 原子替换遇到 Windows 瞬时
   文件占用/扫描（`PermissionError` / WinError 5/32/33）时做有界退避重试
   （8 次延迟共约 2.6s）；重试耗尽则保留上一版 `_meta.json`、清理 `.tmp`
-  并上抛错误，不改为非原子直接写入；新增 3 项故障注入测试。详见
+  并上抛错误，不改为非原子直接写入；新增 3 项故障注入测试；连续 3 次顺序
+  全量均 2342 passed / 51 skipped / 1 xfailed / 0 failed。详见
   [4.2.1 发布说明](docs/RELEASE_NOTES_4.2.1.md)。
 
 

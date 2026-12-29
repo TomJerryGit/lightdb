@@ -8,13 +8,14 @@
 ## 1. 实现
 
 - `lightdb/db/database.py`：
-  - 新增 `_REPLACE = os.replace` 故障注入接缝；新增 `_META_REPLACE_DELAYS`
+  - 新增可选 `_REPLACE` 覆盖（默认 `None`，动态调用 `os.replace`，兼容既有
+    monkeypatch `database.os.replace` 的 ENOSPC 故障注入测试）；新增 `_META_REPLACE_DELAYS`
     `(0.01, 0.02, 0.05, 0.1, 0.2, 0.4, 0.8, 1.0)`（8 次退避，共约 2.58s；
     连同首次共 9 次尝试）。
   - `_is_transient_replace_error()`：`PermissionError`（含 WinError 5/32/33）
     以及 `errno` 的 `EACCES`/`EBUSY` 视为瞬时占用/扫描；其他错误（如
     ENOSPC）立即上抛，不等待不重试。
-  - `_replace_meta_file()`：循环重试 `_replace_meta_file(tmp, p)`；耗尽后
+  - `_replace_meta_file()`：循环调用 `_REPLACE(tmp, p)`（或 `os.replace`）；耗尽后
     抛出最后一次异常。**不会改为非原子直写**——旧 `_meta.json` 始终保持
     完整，`save_meta` 的异常处理清理 `_meta.tmp` 并上抛，属于安全失败回退。
   - `save_meta()` 使用该 helper；原有 fsync 临时文件、目录 fsync、失败日志
@@ -36,7 +37,22 @@
   `test_show_drop_and_metadata`、`test_add_auto_increment_invalid_explicit`、
   `test_composite_type_and_column_count_errors`、`test_view_through_protocol`、
   `test_protocol_matches_export_and_master`。
-- 全量：<!-- V421_FULL -->。
+- 全量（三次有效顺序运行；RC commit `898844f` 的独立 worktree，均单进程，
+  避免测试固定端口/共享状态互相污染）：
+  - 第 1 次（`_analysis_tmp/full_pytest_v421_wt_4.log`，29:20）：
+    **2342 passed, 51 skipped, 1 xfailed, 0 failed**。
+  - 第 2 次（`_analysis_tmp/full_pytest_v421_wt_5.log`，27:37）：
+    **2342 passed, 51 skipped, 1 xfailed, 0 failed**。
+  - 第 3 次（`_analysis_tmp/full_pytest_v421_wt_6.log`，26:43）：
+    **2342 passed, 51 skipped, 1 xfailed, 0 failed**。
+  - 连续三次有效全量 0 failed，修复后不再出现 WinError 5/32 波动；
+    worktree 比主仓多 1 个“8898 服务不可用”环境 skip，无 GUI 失败。
+- 开发过程说明：主仓首轮（`full_pytest_v421_1.log`，27:21）有 2 个既有
+  ENOSPC 故障测试失败（替换接缝绕过了 monkeypatch `database.os.replace`）；
+  已修复为默认动态调用 `os.replace`，相关测试 10 passed；该轮不计入通过。
+  两个 worktree 并发运行会因测试固定端口/共享状态互相污染出现连接重置/
+  表已存在错误（`full_pytest_v421_wt_2.log`、`_wt_3.log`），亦不作为验证
+  结果；以上三次均为单进程顺序有效全量。
 
 ## 3. 安装/升级（4.2.1）
 

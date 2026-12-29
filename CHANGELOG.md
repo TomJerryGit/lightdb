@@ -11,7 +11,10 @@
 - 测试：`tests/test_meta_durability.py` 8 passed（新增 3 项：WinError 5/32
   瞬时重试成功、持续失败保留旧文件并清理临时文件、ENOSPC 不重试）；
   定向回归 13 passed。
-- 全量：<!-- V421_FULL -->。
+- 全量：连续 3 次顺序 worktree 全量均 **2342 passed, 51 skipped, 1 xfailed,
+  0 failed**（29:20、27:37、26:43），修复后未再出现 WinError 5/32 波动；
+  主仓首轮暴露的 2 个 ENOSPC 测试接缝回归（已修复）及无效的并发全量
+  不计入通过，详见验收文档。
 - 安装验证：4.2.1 clean 安装（10 项，24.69s）与 4.2.0 → 4.2.1 升级
   （11 项，29.71s，DisplayVersion=4.2.1）全 PASS；`--smoke-payload` PASS；
   发布校验 PASS（未签名 WARN）。
