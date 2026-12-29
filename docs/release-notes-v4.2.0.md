@@ -51,9 +51,14 @@
 
 ```text
 定向对象树/GUI 回归：212 passed（含新增 tests/test_object_tree_model.py 9 项）
-全量（主仓第 1 次，27:07）：2339 passed, 50 skipped, 1 xfailed, 1 non-GUI flake
-  （test_show_drop_and_metadata 临时目录 WinError 5；隔离复跑通过）
-后续 tag worktree 补跑：<!-- V420_WT -->
+全量（5 次，均无 GUI 失败）：
+  主仓第 1 次（27:07）：2339 passed, 50 skipped, 1 xfailed, 1 non-GUI flake
+    （test_show_drop_and_metadata 临时目录 WinError 5；隔离复跑通过）
+  tag worktree 第 2/3/5 次：2339 passed, 51 skipped, 1 xfailed, 0 failed
+    （29:00、37:42）；2338 passed, 52 skipped, 1 xfailed, 0 failed（30:53）
+  tag worktree 第 4 次（并行）：2335 passed, 51 skipped, 1 xfailed, 4 failed
+    （均为非 GUI 临时文件 WinError 5；4 个隔离复跑全部通过，37:46）
+  净结果：3 次完整 0 failed；2 次仅非 GUI 临时文件波动（隔离通过）
 载荷冒烟（--smoke-payload）：silent_install / installed_exe / exe_smoke PASS
 完整安装（4.2.0 clean）：真实安装器 10 项全 PASS（29.92s）
 完整升级（4.1.3 → 4.2.0）：真实安装器 11 项全 PASS（41.93s，

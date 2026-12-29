@@ -24,6 +24,10 @@
   0.027–0.032s；未批量化的 QTreeView 为 0.396s），120 表过滤约 99.9ms。
   全量与最终发布信息见
   [GUI_ACCEPTANCE_V4.2.0_2026-12-28](docs/GUI_ACCEPTANCE_V4.2.0_2026-12-28.md)。
+- 全量 5 次均无 GUI 失败：3 次完整 0 failed（tag worktree 第 2/3/5 次，
+  2339/51/1、2339/51/1、2338/52/1）；另 2 次仅非 GUI 临时目录
+  `_meta.tmp → _meta.json` WinError 5（主仓第 1 次 1 个、worktree 第 4 次
+  4 个，隔离复跑全部通过）；主仓首跑 27:07，worktree 补跑 29:00–37:46。
 - 安装验证：4.2.0 clean 安装（10 项，29.92s）与 4.1.3 → 4.2.0 升级
   （11 项，41.93s，DisplayVersion=4.2.0）全 PASS；`--smoke-payload`
   PASS；发布校验 PASS（未签名 WARN）。测试副本仅恢复 Medium 标签，

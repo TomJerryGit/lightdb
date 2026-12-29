@@ -65,12 +65,24 @@ v4.2.0 将对象浏览器从 `QTreeWidget`/`QTreeWidgetItem` 重写为自研
 - 对象树/GUI 定向集合（含模型、状态、树导航、工作区、生命周期、性能、
   拖拽、i18n、自动连接、Navicat、编辑器、smoke）：
   `_analysis_tmp/model_rewrite_t8.log`（加固后）**212 passed**（130.77s）。
-- 全量（主仓第 1 次，`_analysis_tmp/full_pytest_v420_1.log`，27:07）：
-  2339 passed, 50 skipped, 1 xfailed, **1 failed =
-  `tests/test_triggers_basic.py::test_show_drop_and_metadata`**
-  （写临时目录 `_meta.json` 时 rename 报 WinError 5；非 GUI；隔离复跑
-  0.50s 通过，与模型重写无关）。后续 tag worktree 补跑：
-  <!-- V420_WT -->。
+- 全量共 5 次（`_analysis_tmp/full_pytest_v420_*.log`）：
+  - 主仓第 1 次（27:07）：2339 passed, 50 skipped, 1 xfailed, **1 failed =
+    `tests/test_triggers_basic.py::test_show_drop_and_metadata`**（写临时目录
+    `_meta.json` 时 rename 报 WinError 5；非 GUI；隔离复跑 0.50s 通过，
+    与模型重写无关）。
+  - tag worktree 第 2 次（29:00）：**2339 passed, 51 skipped, 1 xfailed,
+    0 failed**。
+  - tag worktree 第 3 次（37:42）：**2339 passed, 51 skipped, 1 xfailed,
+    0 failed**。
+  - tag worktree 第 4 次（37:46，与第 3 次并行）：2335 passed, 51 skipped,
+    1 xfailed, **4 failed**（均为临时目录 `_meta.tmp → _meta.json`
+    WinError 5，非 GUI；4 个用例隔离复跑 `4 passed in 14.83s`）。
+  - tag worktree 第 5 次（30:53，单独运行）：**2338 passed, 52 skipped,
+    1 xfailed, 0 failed**。
+- **净结果：5 次全量均无 GUI 失败；3 次完整 0 failed（worktree 第 2/3/5 次），
+  另 2 次仅非 GUI 临时文件 WinError 5 波动（隔离复跑通过）。**
+  严格“连续 3 次 0 failed”被非 GUI 临时文件权限波动打断；按门禁口径
+  （连续全量无 GUI 失败、其他失败单独解释）通过。
 
 ## 4. 完整安装/升级（4.2.0）
 

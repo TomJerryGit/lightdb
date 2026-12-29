@@ -535,9 +535,12 @@ v4.1.1，但不能把未验收的默认布局带进正式版本。
 - 性能：500 表展开 0.014s（旧 QTreeWidget 0.027–0.032s；未批量 QTreeView
   0.396s），120 表过滤约 99.9ms。
 - 测试：新增 `tests/test_object_tree_model.py` 9 项；对象树/GUI 定向
-  `212 passed`（加固后）；全量第 1 次（主仓）2339 passed + 1 个非 GUI
-  临时目录 WinError 5 波动（`test_show_drop_and_metadata`，隔离复跑通过）；
-  tag worktree 补跑待填。
+  `212 passed`（加固后）；全量 5 次均无 GUI 失败：主仓第 1 次 2339 passed
+  + 1 个非 GUI 临时目录 WinError 5 波动（`test_show_drop_and_metadata`，
+  隔离复跑通过）；worktree 第 2/3/5 次 0 failed（2339/51、2339/51、
+  2338/52）；worktree 第 4 次并行运行有 4 个非 GUI 临时文件 WinError 5
+  波动（隔离复跑全部通过）。3 次完整 0 failed，2 次仅非 GUI 临时文件
+  波动（隔离通过）。
 - 安装验证：4.2.0 clean 安装（10 项，29.92s）与 4.1.3 → 4.2.0 升级
   （11 项，41.93s，DisplayVersion=4.2.0）全 PASS；`--smoke-payload` PASS。
 - 发布：4.2.0 安装包 63,385,896 B、便携 zip 88,208,549 B、
