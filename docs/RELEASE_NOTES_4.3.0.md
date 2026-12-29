@@ -37,6 +37,8 @@
     （Event + `kill_connection`）；取消时清理加载占位，避免永久“加载中”。
   - worker 失败走安全回退：写入空元数据并渲染“（无列信息）”、索引/触发器
     文件夹，不留加载占位；可用“刷新此表”重试。
+- 主窗口 `closeEvent` 现调用 `object_tree.shutdown_workers()`，在关闭连接前
+  取消表清单/表元数据/列搜索三类 worker（`ObjectTree.closeEvent` 同样调用）。
 - 旧的 `LIGHTDB_SYNC_TREE=1` 同步通道保留给既有测试；新异步用例显式关闭该
   环境变量，覆盖非阻塞、加载态、缓存、强制刷新、取消与过期结果。
 
@@ -64,14 +66,14 @@ offscreen Qt、同步节点构建路径（不含网络），单库单连接：
 ```text
 tests/test_object_tree_async_metadata.py：6 passed（新增）
 tests/test_object_tree_state.py：11 passed
-对象树相关测试文件：276 passed
+对象树相关测试文件：277 passed（另新增主窗口关闭清理 1 项）
 全量：<!-- V430_FULL -->
 载荷冒烟（--smoke-payload）：silent_install / installed_exe / exe_smoke PASS
-完整安装（4.3.0 clean）：真实安装器 10 项全 PASS（18.23s）
-完整升级（4.2.1 → 4.3.0）：真实安装器 11 项全 PASS（26.83s，
+完整安装（4.3.0 clean）：真实安装器 10 项全 PASS（20.64s）
+完整升级（4.2.1 → 4.3.0）：真实安装器 11 项全 PASS（26.72s，
   升级后 DisplayVersion=4.3.0）
 发布校验：PASS=14 FAIL=0 WARN=1 SKIP=2（未签名 WARN）
-架构门禁：OK（main_window=4447/4500；object_tree 模块均 ≤1700 行）
+架构门禁：OK（main_window=4452/4500；object_tree 模块均 ≤1700 行）
 i18n 门禁：0 条硬编码 UI 中文
 英文截图基线：11 张（无视觉基线变化）
 ```
@@ -80,9 +82,9 @@ i18n 门禁：0 条硬编码 UI 中文
 
 | 产物 | 大小 | SHA256 |
 |---|---:|---|
-| `dist/installer/LightDB-Studio-Setup-4.3.0.exe` | 63,395,180 B | `965F7BF6B57684A7C1304FB2DBE1D50014D731296A8B71B355DA1B18F48E7358` |
-| `dist/release/LightDB-Studio-4.3.0-win64.zip` | 88,220,161 B | `9A5210095C6BD240F3368C2CF3E281A3B789E3A1D850FECFA3281BFCEB528A53` |
-| `dist/release/lightdb_studio-4.3.0-py3-none-any.whl` | 1,733,613 B | `1F8256F127D1181E2D8E1CEE766F5377F3A39B9D69AC16D6319A0C541FABAE91` |
+| `dist/installer/LightDB-Studio-Setup-4.3.0.exe` | 63,399,415 B | `ADE6A4C8A7F98B5A78B8A7B8EE85B0F696AE640A7DB2C31A46EF7C4A3969246C` |
+| `dist/release/LightDB-Studio-4.3.0-win64.zip` | 88,219,733 B | `C0BABA22596FEBECBD357C440787E38AC497B625184FDB0884FE2C713830CF69` |
+| `dist/release/lightdb_studio-4.3.0-py3-none-any.whl` | 1,733,690 B | `9D637866A7CF171872B4BCE0D9556476716A40C03C5CDA03F768059F8AFA2A6E` |
 
 同一 Release 附 `release_manifest.json` 与 `SHA256SUMS`；安装包未签名
 （Authenticode: NotSigned），SmartScreen 可能提示。

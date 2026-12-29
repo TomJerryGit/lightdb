@@ -4238,6 +4238,11 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
                 save_persisted_view(self.object_tree)
         except Exception:
             pass
+        if getattr(self, 'object_tree', None) is not None:
+            try:
+                self.object_tree.shutdown_workers()
+            except Exception:
+                pass
         tray = getattr(self, '_tray_icon', None)
         if tray is not None:
             try:

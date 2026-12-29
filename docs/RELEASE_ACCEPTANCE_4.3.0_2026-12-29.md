@@ -31,6 +31,9 @@
 - `cancel_table_metadata_loaders` 支持按连接取消；`ObjectTree.closeEvent`、
   `clear_table_cache`、`refresh_preserving`、`reload_connection_preserving`、
   `remove_connection` 已接入取消/失效。
+- 新增 `ObjectTree.shutdown_workers()`；`ObjectTree.closeEvent` 与
+  `MainWindow.closeEvent` 均调用它，主窗口关闭时先取消三类对象树 worker
+  再关闭连接；`test_gui_window_lifecycle.py` 新增主窗口关闭清理用例。
 
 ### 上限
 
@@ -46,11 +49,13 @@
   5. worker 失败安全回退并清理加载态；
   6. 关闭窗口取消在途 worker。
 - `tests/test_object_tree_state.py` **11 passed**（列名搜索用例改为等待异步完成）。
-- 对象树相关 20 个测试文件合计 **276 passed**（`_analysis_tmp/async_meta_broad.log`）。
+- 对象树相关 20 个测试文件合计 **277 passed**
+  （`_analysis_tmp/async_meta_broad_430.log`；较上轮 276 增加主窗口关闭清理
+  1 项）。
 - 性能用例更新为 `TABLE_RENDER_LIMIT + 50` 张表：验证恰好 1000 行、上限提示、
   过滤第 1000 张；`test_studio_performance_ux.py` 定向通过。
 - 架构/i18n/宣称/截图/打包门禁均通过：
-  `main_window=4447/4500`、UI 模块均 ≤1700 行、0 条硬编码 UI 中文、
+  `main_window=4452/4500`、UI 模块均 ≤1700 行、0 条硬编码 UI 中文、
   11 张英文截图基线、`check_packaging.py` 通过。
 - 全量（三次有效顺序运行，RC 后单进程顺序执行，避免固定端口/共享状态互相污染）：
   - <!-- V430_FULL_RUNS -->
@@ -81,10 +86,10 @@
 测试副本仅恢复 Medium 完整性标签（SHA256 与发布件一致，内容未改）：
 
 ```text
-clean 安装：10 项 PASS，18.23s（silent_install / installed_exe / uninstaller /
+clean 安装：10 项 PASS，20.64s（silent_install / installed_exe / uninstaller /
   start_menu_shortcut / uninstall_registry / upgrade_version=4.3.0 / exe_smoke /
   silent_uninstall / cleanup_install_dir / cleanup_registry）
-4.2.1 → 4.3.0 升级：11 项 PASS，26.83s（含旧版安装、升级后
+4.2.1 → 4.3.0 升级：11 项 PASS，26.72s（含旧版安装、升级后
   DisplayVersion=4.3.0、exe_smoke、静默卸载与清理）
 载荷冒烟（--smoke-payload）：silent_install / installed_exe / exe_smoke PASS
 发布校验：PASS=14 FAIL=0 WARN=1 SKIP=2（仅未签名 WARN）

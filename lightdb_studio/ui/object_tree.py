@@ -499,7 +499,8 @@ class ObjectTree(QWidget):
         from .object_tree_state import refresh_preserving
         return refresh_preserving(self)
 
-    def closeEvent(self, event):
+    def shutdown_workers(self):
+        """Cancel table-list/table-metadata/column-search workers (idempotent)."""
         try:
             from .object_tree_async import cancel_table_loaders
             cancel_table_loaders(self)
@@ -515,6 +516,9 @@ class ObjectTree(QWidget):
             invalidate_column_index(self)
         except Exception:
             pass
+
+    def closeEvent(self, event):
+        self.shutdown_workers()
         super().closeEvent(event)
 
     def _refresh_with_feedback(self):

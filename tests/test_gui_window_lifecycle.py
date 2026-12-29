@@ -360,3 +360,11 @@ def test_shortcut_help_lists_shortcuts():
     finally:
         dialog.close()
 
+
+def test_main_window_close_cancels_object_tree_workers(window, monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        window.object_tree, 'shutdown_workers',
+        lambda: calls.append(True))
+    window.close()
+    assert calls, '主窗口关闭未清理对象树后台 worker'
