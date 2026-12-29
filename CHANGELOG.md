@@ -1,5 +1,23 @@
 # Changelog
 
+## v4.2.1（2026-12-29）— 元数据原子替换：Windows 瞬时 WinError 5/32/33 重试
+
+- 修复 `lightdb/db/database.py` 的 `_meta.json` 原子替换：4.2.0 全量中
+  `_meta.tmp → _meta.json` 偶发 `WinError 5/32`（非 GUI）。新增
+  `_REPLACE = os.replace` 故障注入接缝、`_META_REPLACE_DELAYS`（8 次退避，
+  共约 2.58s）与 `_replace_meta_file()`；对 `PermissionError` /
+  WinError 5/32/33 / `EACCES` / `EBUSY` 做有界重试，其他错误立即上抛。
+  重试耗尽后保留旧 `_meta.json`、清理 `.tmp` 并上抛，不改为非原子直写。
+- 测试：`tests/test_meta_durability.py` 8 passed（新增 3 项：WinError 5/32
+  瞬时重试成功、持续失败保留旧文件并清理临时文件、ENOSPC 不重试）；
+  定向回归 13 passed。
+- 全量：<!-- V421_FULL -->。
+- 安装验证：4.2.1 clean 安装（10 项，24.69s）与 4.2.0 → 4.2.1 升级
+  （11 项，29.71s，DisplayVersion=4.2.1）全 PASS；`--smoke-payload` PASS；
+  发布校验 PASS（未签名 WARN）。
+- 发布：4.2.1 安装包 63,389,167 B、便携 zip 88,209,157 B、
+  wheel 1,729,131 B；未签名 beta。
+
 ## v4.2.0（2026-12-28）— 对象浏览器：QTreeWidget → QAbstractItemModel + QTreeView
 
 - 新增 `lightdb_studio/ui/object_tree_model.py`：`ObjectNode`、

@@ -18,6 +18,7 @@
   释放 MVCC 与锁。旧实现只丢版本链节点，页上数据不会回来。
 """
 import contextlib
+import errno
 import hashlib
 import json
 import os
@@ -39,6 +40,39 @@ from .errors import (CommitFailedError, DdlError, ForeignKeyViolation,
 
 #: fsync 接缝：仅供故障注入测试替换（默认 os.fsync）
 _FSYNC = os.fsync
+#: 原子替换的显式覆盖（默认 None → 动态调用 os.replace，兼容既有
+#: monkeypatch `database.os.replace` 的 ENOSPC 故障注入测试）。
+_REPLACE = None
+#: Windows 杀软/索引器短暂持有文件时 os.replace 偶发 WinError 5/32/33；
+#: 只对元数据保存做有界重试，不改变“原子替换 + 旧文件绝不半写”语义。
+_META_REPLACE_DELAYS = (0.01, 0.02, 0.05, 0.1, 0.2, 0.4, 0.8, 1.0)
+
+
+def _is_transient_replace_error(exc: OSError) -> bool:
+    if isinstance(exc, PermissionError):
+        return True
+    if getattr(exc, 'winerror', None) in (5, 32, 33):
+        return True
+    return getattr(exc, 'errno', None) in (errno.EACCES, errno.EBUSY)
+
+
+def _replace_meta_file(src, dst) -> None:
+    """Atomically replace metadata, retrying transient Windows share locks.
+
+    Always keeps the previous ``_meta.json`` intact if every attempt fails:
+    we never fall back to in-place writing (that would sacrifice crash
+    atomicity).  The caller handles cleanup/logging and re-raises the final
+    error.
+    """
+    for attempt, delay in enumerate(_META_REPLACE_DELAYS + (None,)):
+        try:
+            replacer = _REPLACE if _REPLACE is not None else os.replace
+            replacer(src, dst)
+            return
+        except OSError as exc:
+            if delay is None or not _is_transient_replace_error(exc):
+                raise
+            time.sleep(delay)
 
 
 def _tolerate_meta_corruption() -> bool:
@@ -795,8 +829,10 @@ class Database:
                 json.dump(meta, f, ensure_ascii=False, indent=2)
                 f.flush()
                 _FSYNC(f.fileno())        # 元数据是"表是否存在"的唯一依据
-            os.replace(tmp, p)
+            _replace_meta_file(tmp, p)
         except Exception as e:
+            # 回退：重试耗尽时绝不直接写 _meta.json；旧文件保持完整，
+            # 只清理临时文件后上抛，让调用方明确失败。
             logger.error(f"保存元数据失败: {e}")
             try:
                 os.unlink(tmp)

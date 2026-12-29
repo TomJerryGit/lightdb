@@ -551,3 +551,21 @@ v4.1.1，但不能把未验收的默认布局带进正式版本。
   [GUI_ACCEPTANCE_V4.2.0_2026-12-28](GUI_ACCEPTANCE_V4.2.0_2026-12-28.md) §6。
 - 发布：4.2.0 安装包 63,385,896 B、便携 zip 88,208,549 B、
   wheel 1,728,167 B；未签名 beta。
+
+## 17. 元数据原子替换可靠性修复（v4.2.1，2026-12-29）
+
+证据见 [RELEASE_ACCEPTANCE_4.2.1_2026-12-29](RELEASE_ACCEPTANCE_4.2.1_2026-12-29.md)，
+发布说明见 [RELEASE_NOTES_4.2.1](RELEASE_NOTES_4.2.1.md)。
+
+- 4.2.0 的 5 次全量中 2 次出现非 GUI 临时目录 `_meta.tmp → _meta.json`
+  `WinError 5/32`；所有受影响用例隔离复跑通过。无 GUI 失败。
+- `database.py` 新增 `_REPLACE` 接缝与 `_replace_meta_file()`：对
+  PermissionError/WinError 5/32/33/EACCES/EBUSY 以 8 次退避（约 2.58s）
+  重试；非瞬态错误立即上抛；持续失败保留旧 `_meta.json`、清理 `.tmp`
+  并上抛，不改为非原子直写。
+- 测试：`test_meta_durability.py` 8 passed（+3 故障注入）；定向回归
+  13 passed；全量结果与安装验证见验收文档（全量待填）。
+- 安装：4.2.1 clean 安装 10 项 PASS（24.69s），4.2.0 → 4.2.1 升级 11 项
+  PASS（29.71s，DisplayVersion=4.2.1）；`--smoke-payload` PASS。
+- 发布：4.2.1 安装包 63,389,167 B、便携 zip 88,209,157 B、
+  wheel 1,729,131 B；未签名 beta。

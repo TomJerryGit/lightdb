@@ -10,6 +10,8 @@
 """
 import os
 import sys
+import errno
+import json
 
 import pytest
 
@@ -103,4 +105,83 @@ def test_missing_meta_is_new_database(tmp_path):
     try:
         assert db.tables == {}
     finally:
+        db.shutdown()
+
+
+def test_save_meta_retries_transient_permission_errors(tmp_path, monkeypatch):
+    """WinError 5/32 类瞬时文件占用不应让一次 DDL 偶然失败。"""
+    db, ex = _make(tmp_path)
+    ex.execute_sql('CREATE TABLE t (id INT PRIMARY KEY)', {})
+    meta_path = db._meta_path()
+    original_replace = os.replace
+    calls = {'n': 0}
+
+    def flaky_replace(src, dst):
+        calls['n'] += 1
+        if calls['n'] == 1:
+            raise PermissionError(13, 'injected WinError 5', None, 5, None)
+        if calls['n'] == 2:
+            raise PermissionError(13, 'injected WinError 32', None, 32, None)
+        return original_replace(src, dst)
+
+    monkeypatch.setattr(dbmod, '_REPLACE', flaky_replace)
+    monkeypatch.setattr(dbmod, '_META_REPLACE_DELAYS', (0.0, 0.0, 0.0))
+    try:
+        db.save_meta()
+        assert calls['n'] == 3, calls
+        assert json.loads(meta_path.read_text(encoding='utf-8'))['tables']
+        assert not meta_path.with_suffix('.tmp').exists()
+    finally:
+        dbmod._REPLACE = original_replace
+        db.shutdown()
+
+
+def test_save_meta_persistent_replace_failure_keeps_old_meta(tmp_path, monkeypatch):
+    db, ex = _make(tmp_path)
+    ex.execute_sql('CREATE TABLE t (id INT PRIMARY KEY)', {})
+    meta_path = db._meta_path()
+    before = meta_path.read_bytes()
+    db.shutdown()
+
+    db2 = Database(str(tmp_path / 'data'))
+    original_replace = dbmod._REPLACE
+    calls = {'n': 0}
+
+    def always_fail(src, dst):
+        calls['n'] += 1
+        raise PermissionError(13, 'injected persistent access denied',
+                              None, 5, None)
+
+    monkeypatch.setattr(dbmod, '_REPLACE', always_fail)
+    monkeypatch.setattr(dbmod, '_META_REPLACE_DELAYS', (0.0, 0.0))
+    try:
+        with pytest.raises(PermissionError):
+            db2.save_meta()
+        assert calls['n'] == 3, calls
+        assert meta_path.read_bytes() == before, '失败回退破坏了旧 _meta.json'
+        assert not meta_path.with_suffix('.tmp').exists()
+    finally:
+        dbmod._REPLACE = original_replace
+        db2.shutdown()
+
+
+def test_save_meta_does_not_retry_non_transient_replace_error(tmp_path, monkeypatch):
+    db, _ex = _make(tmp_path)
+    meta_path = db._meta_path()
+    original_replace = dbmod._REPLACE
+    calls = {'n': 0}
+
+    def disk_full(src, dst):
+        calls['n'] += 1
+        raise OSError(errno.ENOSPC, 'No space left on device')
+
+    monkeypatch.setattr(dbmod, '_REPLACE', disk_full)
+    monkeypatch.setattr(dbmod, '_META_REPLACE_DELAYS', (0.0, 0.0))
+    try:
+        with pytest.raises(OSError):
+            db.save_meta()
+        assert calls['n'] == 1, '非瞬态错误不应重试'
+        assert not meta_path.with_suffix('.tmp').exists()
+    finally:
+        dbmod._REPLACE = original_replace
         db.shutdown()
