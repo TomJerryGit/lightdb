@@ -139,8 +139,11 @@ NODE_EVENT_FOLDER = 'events'
 NODE_EVENT = 'event'
 NODE_TABLES_RETRY = 'tables_retry'
 
-# task-89：大树防护 —— 单库一次最多插入 500 张表，避免 1000+ 表瞬间建节点
-TABLE_RENDER_LIMIT = 500
+# task-89：大树防护 —— 单库一次最多插入 1000 张表。
+# v4.3.0：模型层重写后基准 1000 表加载约 0.042s、过滤约 17.6ms、
+# RSS 增量约 2.3MB（500 表为 0.022s / 9.2ms）；500 → 1000 后
+# 603 表压力库可完整显示，2000+ 仍用过滤或上限提示控制。
+TABLE_RENDER_LIMIT = 1000
 TABLE_FILTER_DEBOUNCE_MS = 220
 
 # 表节点占位子项文本（说明"展开时才加载"）
@@ -149,6 +152,8 @@ _LOADING_TEXT = "加载中..."
 
 class _TreeLoadSignals(QObject):
     tables_ready = Signal(object, int, object, str)  # folder, token, tables, error
+    table_meta_ready = Signal(object, int, object, str)
+    column_index_ready = Signal(int, object, str)
 
 
 class ObjectTree(QWidget):
@@ -173,6 +178,10 @@ class ObjectTree(QWidget):
         self._table_cache = {}
         self._tree_load_signals = _TreeLoadSignals(self)
         self._tree_load_signals.tables_ready.connect(self._on_tables_ready)
+        self._tree_load_signals.table_meta_ready.connect(
+            self._on_table_meta_ready)
+        self._tree_load_signals.column_index_ready.connect(
+            self._on_column_index_ready)
         self._build_ui()
         self._refresh_empty_hint()
 
@@ -442,8 +451,15 @@ class ObjectTree(QWidget):
         try:
             from .object_tree_async import cancel_table_loaders
             cancel_table_loaders(self, conn_name=name)
+            from .object_tree_metadata import cancel_table_metadata_loaders
+            cancel_table_metadata_loaders(self, conn_name=name)
+            from .object_tree_search import invalidate_column_index
+            invalidate_column_index(self)
         except Exception:
             pass
+        for key in [k for k in list(self._table_cache)
+                    if k and k[0] == name]:
+            self._table_cache.pop(key, None)
         item = self._find_connection_item(name)
         if item is not None:
             parent = item.parent()
@@ -467,6 +483,8 @@ class ObjectTree(QWidget):
             del self.connections[name]
         self._refresh_empty_hint()
         self._populate_group_filter()
+        if getattr(self, '_filter_text', ''):
+            self._apply_filter_now()
 
     def _refresh_empty_hint(self):
         """有连接时显示树，无连接时显示居中的空态提示。"""
@@ -480,6 +498,24 @@ class ObjectTree(QWidget):
         """重建整棵树，保留展开/选择/滚动/过滤状态（v4.1.2）。"""
         from .object_tree_state import refresh_preserving
         return refresh_preserving(self)
+
+    def closeEvent(self, event):
+        try:
+            from .object_tree_async import cancel_table_loaders
+            cancel_table_loaders(self)
+        except Exception:
+            pass
+        try:
+            from .object_tree_metadata import cancel_table_metadata_loaders
+            cancel_table_metadata_loaders(self)
+        except Exception:
+            pass
+        try:
+            from .object_tree_search import invalidate_column_index
+            invalidate_column_index(self)
+        except Exception:
+            pass
+        super().closeEvent(event)
 
     def _refresh_with_feedback(self):
         """刷新按钮：保留文本状态（测试/无障碍可读），同时用 toast 告知用户。"""
@@ -743,99 +779,26 @@ class ObjectTree(QWidget):
         from .object_tree_async import on_tables_ready
         return on_tables_ready(self, folder, token, tables, error)
 
+    def _on_table_meta_ready(self, item, token, payload, error):
+        from .object_tree_metadata import on_table_meta_ready
+        return on_table_meta_ready(self, item, token, payload, error)
+
+    def _on_column_index_ready(self, token, index, error):
+        from .object_tree_search import on_column_index_ready
+        return on_column_index_ready(self, token, index, error)
+
     def _fetch_table_children(self, conn_name, db_name, table) -> dict:
-        """查一次表元数据（列/索引/触发器），结果进缓存。失败不抛（返回空）。"""
+        """同步元数据读取（仅测试/同步模式使用；生产走后台 worker）。"""
+        from .object_tree_metadata import fetch_table_metadata
         conn = self.connections.get(conn_name)
         if conn is None:
             return {'columns': [], 'indexes': [], 'triggers': []}
-        loader = MetadataLoader(conn)
-        columns = loader.columns(table) or []
-        indexes = []
-        try:
-            _cols, rows = conn.query(f"SHOW INDEX FROM `{table}`")
-            for r in rows or []:
-                # MySQL 形态: Table, Non_unique, Key_name, Seq_in_index,
-                #             Column_name, ...
-                try:
-                    indexes.append({'name': str(r[2]), 'unique': int(r[1]) == 0,
-                                    'column': str(r[4]) if len(r) > 4 else ''})
-                except Exception:
-                    continue
-        except Exception:
-            indexes = []
-        triggers = []
-        try:
-            _cols, rows = conn.query("SHOW TRIGGERS")
-            for r in rows or []:
-                # (Trigger, Event, Table, Statement, Timing, ...)
-                if len(r) >= 3 and str(r[2]) == str(table):
-                    triggers.append({'name': str(r[0]), 'event': str(r[1])})
-        except Exception:
-            triggers = []
-        return {'columns': columns, 'indexes': indexes, 'triggers': triggers}
+        return fetch_table_metadata(conn, table)
 
     def _load_table_children(self, item: ObjectTreeItem, force=False):
-        """展开表节点时加载列/索引/触发器；命中缓存不重复查询。"""
-        key = self._table_key(item)
-        if key is None:
-            return
-        cached = None if force else self._table_cache.get(key)
-        if cached is None:
-            cached = self._fetch_table_children(*key)
-            self._table_cache[key] = cached
-        item.takeChildren()
-
-        columns = cached.get('columns') or []
-        if columns:
-            for col in columns:
-                name = str(col.get('name', ''))
-                ctype = str(col.get('type', ''))
-                key_mark = ('PK ' if str(col.get('key', '')).upper() == 'PRI'
-                            else '')
-                citem = ObjectTreeItem(item)
-                citem.setText(0, f"{key_mark}{name}  {ctype}".strip())
-                citem.setIcon(0, mono_tree_icon(NODE_COLUMN))
-                citem.setData(0, Qt.UserRole, (NODE_COLUMN, name))
-                citem.setData(0, Qt.UserRole + 1, {
-                    'conn': key[0], 'db': key[1], 'table': key[2],
-                    'type': ctype, 'null': col.get('null', 'YES'),
-                    'key': col.get('key', ''), 'default': col.get('default'),
-                    'extra': col.get('extra', ''),
-                })
-        else:
-            empty = ObjectTreeItem(item)
-            empty.setText(0, i18n.t('tree.no_columns'))
-
-        index_folder = ObjectTreeItem(item)
-        index_folder.setText(0, i18n.t('tree.indexes'))
-        index_folder.setIcon(0, mono_tree_icon('folder'))
-        index_folder.setData(0, Qt.UserRole, (NODE_INDEX_FOLDER, 'indexes'))
-        index_folder.setData(0, Qt.UserRole + 1,
-                             {'conn': key[0], 'db': key[1], 'table': key[2]})
-        for idx in cached.get('indexes') or []:
-            iitem = ObjectTreeItem(index_folder)
-            mark = 'UNIQUE ' if idx.get('unique') else ''
-            iitem.setText(0, f"{mark}{idx.get('name', '')}")
-            iitem.setIcon(0, mono_tree_icon(NODE_INDEX))
-            iitem.setData(0, Qt.UserRole, (NODE_INDEX, str(idx.get('name', ''))))
-            iitem.setData(0, Qt.UserRole + 1,
-                          {'conn': key[0], 'db': key[1], 'table': key[2],
-                           'column': idx.get('column', ''),
-                           'unique': bool(idx.get('unique'))})
-
-        trg_folder = ObjectTreeItem(item)
-        trg_folder.setText(0, i18n.t('tree.triggers'))
-        trg_folder.setIcon(0, mono_tree_icon('folder'))
-        trg_folder.setData(0, Qt.UserRole, (NODE_TRIGGER_FOLDER, 'triggers'))
-        trg_folder.setData(0, Qt.UserRole + 1,
-                           {'conn': key[0], 'db': key[1], 'table': key[2]})
-        for trg in cached.get('triggers') or []:
-            titem = ObjectTreeItem(trg_folder)
-            titem.setText(0, trg.get('name', ''))
-            titem.setData(0, Qt.UserRole, (NODE_TRIGGER, str(trg.get('name', ''))))
-            titem.setData(0, Qt.UserRole + 1,
-                          {'conn': key[0], 'db': key[1], 'table': key[2],
-                           'event': trg.get('event', '')})
+        """展开表节点时加载列/索引/触发器；生产默认后台加载并缓存。"""
+        from .object_tree_metadata import load_table_children
+        return load_table_children(self, item, force=force)
 
     def table_cache_size(self) -> int:
         return len(self._table_cache)
@@ -1071,6 +1034,11 @@ class ObjectTree(QWidget):
 
     def clear_table_cache(self):
         """task-89：切库/关闭时释放表级元数据缓存。"""
+        try:
+            from .object_tree_metadata import cancel_table_metadata_loaders
+            cancel_table_metadata_loaders(self)
+        except Exception:
+            pass
         self._table_cache.clear()
         self._table_count = 0
 
@@ -1331,15 +1299,20 @@ class ObjectTree(QWidget):
         if label is None:
             return
         if not self._filter_text:
-            if label.text().startswith(('匹配 ', '无匹配表')):
+            if label.text().startswith(('匹配 ', '无匹配表')) or \
+                    label.text() == i18n.t('tree.column_search_loading'):
                 label.setText('')
             badge = getattr(self, 'filter_count_label', None)
             if badge is not None:
                 badge.setVisible(False)
             return
-        count = self._visible_table_count()
-        text = (i18n.t('tree.filter_match_count').format(count=count)
-                if count else i18n.t('tree.filter_no_match'))
+        from .object_tree_search import is_column_search_pending
+        if is_column_search_pending(self):
+            text = i18n.t('tree.column_search_loading')
+        else:
+            count = self._visible_table_count()
+            text = (i18n.t('tree.filter_match_count').format(count=count)
+                    if count else i18n.t('tree.filter_no_match'))
         label.setText(text)
         label.setStyleSheet('color: #8a8a8a;')
         badge = getattr(self, 'filter_count_label', None)

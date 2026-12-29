@@ -571,3 +571,22 @@ v4.1.1，但不能把未验收的默认布局带进正式版本。
   PASS（29.71s，DisplayVersion=4.2.1）；`--smoke-payload` PASS。
 - 发布：4.2.1 安装包 63,389,167 B、便携 zip 88,209,157 B、
   wheel 1,729,131 B；未签名 beta。
+
+## 18. 对象浏览器异步搜索/表结构展开与上限评估（v4.3.0，2026-12-29）
+
+证据见 [RELEASE_ACCEPTANCE_4.3.0_2026-12-29](RELEASE_ACCEPTANCE_4.3.0_2026-12-29.md)，
+发布说明见 [RELEASE_NOTES_4.3.0](RELEASE_NOTES_4.3.0.md)。
+
+- 列搜索：`object_tree_search.py` 后台构建列索引；token/Event/KILL 取消；
+  加载态与过期结果丢弃；刷新/重载/移除连接/关闭窗口失效并取消。
+- 表结构：新增 `object_tree_metadata.py`；列/索引/触发器后台加载、加载占位、
+  `_table_cache` 命中不重查、强制刷新替换 worker、取消清理占位、失败安全回退。
+- 上限：模型重写后基准 500/603/1000/2000/4000 表加载 0.022/0.025/0.042/
+  0.085/0.166s，过滤 9.2/13.1/17.6/40.6/81.6ms；`TABLE_RENDER_LIMIT`
+  500 → 1000；603 表压力库完整显示，2000+ 仍用过滤/上限提示，未做加载更多。
+- 测试：新增 `test_object_tree_async_metadata.py` 6 项；对象树相关 20 文件
+  276 passed；性能用例 1000+50 表验证上限/提示/过滤；全量与安装验证见验收文档。
+- 安装：4.3.0 clean 10 项 PASS（18.23s），4.2.1 → 4.3.0 升级 11 项 PASS
+  （26.83s，DisplayVersion=4.3.0）；`--smoke-payload` PASS。
+- 发布：4.3.0 安装包 63,395,180 B、便携 zip 88,220,161 B、
+  wheel 1,733,613 B；未签名 beta。

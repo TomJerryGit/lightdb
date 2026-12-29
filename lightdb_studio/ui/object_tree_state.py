@@ -217,8 +217,16 @@ def refresh_preserving(tree):
         cancel_table_loaders(tree)
     except Exception:
         pass
-    tree._column_index = None
-    tree._column_index_signature = None
+    try:
+        from .object_tree_metadata import cancel_table_metadata_loaders
+        cancel_table_metadata_loaders(tree)
+    except Exception:
+        pass
+    try:
+        from .object_tree_search import invalidate_column_index
+        invalidate_column_index(tree)
+    except Exception:
+        pass
     state = capture_view_state(tree)
     flags = _suspend_paint(tree)
     errors = []
@@ -254,8 +262,19 @@ def reload_connection_preserving(tree, item, name):
             cancel_table_loaders(tree, conn_name=name)
         except Exception:
             pass
-        tree._column_index = None
-        tree._column_index_signature = None
+        try:
+            from .object_tree_metadata import cancel_table_metadata_loaders
+            cancel_table_metadata_loaders(tree, conn_name=name)
+        except Exception:
+            pass
+        for key in [k for k in list(tree._table_cache)
+                    if k and k[0] == name]:
+            tree._table_cache.pop(key, None)
+        try:
+            from .object_tree_search import invalidate_column_index
+            invalidate_column_index(tree)
+        except Exception:
+            pass
         item.takeChildren()
         conn = tree.connections.get(name)
         if conn:

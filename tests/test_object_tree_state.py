@@ -320,6 +320,7 @@ def test_cancel_table_loaders_sets_event_and_kills_session():
 
 
 def test_column_name_search_finds_tables_by_column():
+    import time
     from lightdb_studio.ui.object_tree_search import set_search_option
 
     qapp()
@@ -331,6 +332,12 @@ def test_column_name_search_finds_tables_by_column():
         set_search_option(tree, 'columns', True)
         qapp().processEvents()
         assert tree._search_columns is True
+        deadline = time.monotonic() + 5
+        while (tree._column_index is None or tree._column_search_state is not None) \
+                and time.monotonic() < deadline:
+            qapp().processEvents()
+            time.sleep(0.01)
+        qapp().processEvents()
         assert tree._column_index
         assert tree._visible_table_count() == 24
         names = {i.text(0) for i in _items(tree)

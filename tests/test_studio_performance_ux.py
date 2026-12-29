@@ -151,11 +151,12 @@ def test_100k_rows_virtualized_not_items(home):
         rt.close()
 
 
-def test_500_tables_load_cap_and_animated_restored(home):
+def test_table_render_cap_and_animated_restored(home):
     from lightdb_studio.ui.object_tree import (
         ObjectTree, NODE_DB, NODE_TABLE, TABLE_RENDER_LIMIT)
     tree = ObjectTree()
-    conn = FakeConn(500)
+    total = TABLE_RENDER_LIMIT + 50
+    conn = FakeConn(total)
     tree.add_connection(conn.config, conn)
     try:
         db = next(i for i in _table_items(tree)
@@ -165,18 +166,27 @@ def test_500_tables_load_cap_and_animated_restored(home):
         elapsed = time.perf_counter() - t0
         tables = [i for i in _table_items(tree)
                   if i.data(0, 256) and i.data(0, 256)[0] == NODE_TABLE]
-        print(f'  500 表展开={elapsed:.3f}s，节点={len(tables)}，'
+        print(f'  {TABLE_RENDER_LIMIT} 表上限展开={elapsed:.3f}s，节点={len(tables)}，'
               f'动画恢复={tree.tree.isAnimated()}')
         assert len(tables) == TABLE_RENDER_LIMIT
-        assert len(tables) <= 500
+        assert len(tables) == tree._table_count
+        from lightdb_studio.utils.i18n import i18n
+        note = i18n.t('tree.limit_note').format(
+            limit=TABLE_RENDER_LIMIT, total=total)
+        folder = next(i for i in _table_items(tree)
+                      if i.parent() is db and i.data(0, 256)
+                      and i.data(0, 256)[0] == 'tables')
+        assert any(folder.child(i).text(0) == note
+                   for i in range(folder.childCount()))
         assert elapsed < 3.0, elapsed
         assert tree.tree.isAnimated() is True
         # 大树过滤防抖：输入后不立即遍历，flush 后可命中
-        tree.filter_edit.setText('table_0499')
+        last = f'table_{TABLE_RENDER_LIMIT - 1:04d}'
+        tree.filter_edit.setText(last)
         assert tree._filter_timer.isActive()
         tree.flush_filter()
         visible = [i for i in tables if not i.isHidden()]
-        assert [i.data(0, 256)[1] for i in visible] == ['table_0499']
+        assert [i.data(0, 256)[1] for i in visible] == [last]
     finally:
         tree.close()
 

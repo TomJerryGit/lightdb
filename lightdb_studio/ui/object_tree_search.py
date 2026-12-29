@@ -1,11 +1,17 @@
-"""Object Browser search options: column-name search and connection scope.
+"""Object Browser search options: async column-name search and scope.
 
 The filter stays table-name "contains" by default.  Options add column names
 (one information_schema query per connection, falling back to per-table
-metadata) and an optional current-connection restriction.
+metadata) and an optional current-connection restriction.  Column indexes are
+built in a background worker with a token/cancel handle so typing, refresh and
+option changes never block the GUI thread or apply stale results.
 """
+import copy
+import threading
+
 from PySide6.QtCore import Qt
 
+from ..db.connection import DBConnection
 from ..db.metadata import MetadataLoader
 
 
@@ -60,13 +66,26 @@ def _signature(tree):
         if data))
 
 
+def _tables_by_connection(tree):
+    out = {}
+    for node in _table_nodes(tree):
+        data = node.data(0, Qt.UserRole)
+        if not data:
+            continue
+        meta = node.data(0, Qt.UserRole + 1) or {}
+        conn_name = str(meta.get('conn') or '')
+        if not conn_name:
+            continue
+        out.setdefault(conn_name, set()).add(
+            (str(data[1]), str(meta.get('db') or '')))
+    return {name: sorted(tables) for name, tables in out.items()}
+
+
 def _quote(value):
     return "'" + str(value).replace('\\', '\\\\').replace("'", "''") + "'"
 
 
-def _index_from_info_schema(tree, conn_name, conn, index):
-    dbs = [d for d in _db_names(tree, conn_name)
-           if d.lower() != 'information_schema']
+def _index_from_info_schema(conn, conn_name, dbs, index):
     sql = ('SELECT TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME '
            'FROM information_schema.COLUMNS')
     if dbs:
@@ -86,12 +105,10 @@ def _index_from_info_schema(tree, conn_name, conn, index):
     return parsed > 0
 
 
-def _index_per_table(tree, conn_name, conn, index):
-    for table_name, db_name in sorted({
-            (str((node.data(0, Qt.UserRole) or ('', 'x'))[1]),
-             str((node.data(0, Qt.UserRole + 1) or {}).get('db') or ''))
-            for node in _table_nodes(tree)
-            if str((node.data(0, Qt.UserRole + 1) or {}).get('conn') or '') == conn_name}):
+def _index_per_table(conn, conn_name, tables, index, cancel):
+    for table_name, db_name in tables:
+        if cancel.is_set():
+            break
         try:
             if db_name:
                 conn.switch_database(db_name)
@@ -106,32 +123,166 @@ def _index_per_table(tree, conn_name, conn, index):
     return index
 
 
-def prepare_search(tree):
-    """Build/reuse the column index if column search is enabled."""
-    if not (getattr(tree, '_filter_text', '') and _attr(tree, 'columns')):
-        return
-    signature = _signature(tree)
-    if (getattr(tree, '_column_index', None) is not None
-            and getattr(tree, '_column_index_signature', None) == signature):
-        return
-    index = {}
+def _snapshot(tree):
+    """Copy everything the column-index worker needs from the UI thread."""
+    tables_by_conn = _tables_by_connection(tree)
+    entries = []
     for conn_name, conn in list(tree.connections.items()):
+        if conn is None:
+            continue
+        entries.append({
+            'name': conn_name,
+            'conn': conn,
+            'dbs': [d for d in _db_names(tree, conn_name)
+                    if d.lower() != 'information_schema'],
+            'tables': tables_by_conn.get(conn_name, []),
+        })
+    return entries
+
+
+def _worker_connection(source):
+    """Use an independent session for real connections; reuse test doubles."""
+    if isinstance(source, DBConnection):
+        work = DBConnection(copy.copy(source.config))
+        work.connect()
+        return work, True
+    return source, False
+
+
+def _run_index_build(tree, state, entries):
+    index = {}
+    error = ''
+    for entry in entries:
+        if state['cancel'].is_set():
+            break
+        work = None
+        owned = False
         try:
+            work, owned = _worker_connection(entry['conn'])
+            state['conn_name'] = entry['name']
+            tid = getattr(work, 'thread_id', None)
+            if callable(tid):
+                try:
+                    state['thread_id'] = tid()
+                except Exception:
+                    state['thread_id'] = None
+            if state['cancel'].is_set():
+                break
             try:
-                ok = _index_from_info_schema(tree, conn_name, conn, index)
+                ok = _index_from_info_schema(
+                    work, entry['name'], entry['dbs'], index)
             except Exception:
                 ok = False
             if not ok:
-                _index_per_table(tree, conn_name, conn, index)
+                _index_per_table(
+                    work, entry['name'], entry['tables'], index,
+                    state['cancel'])
+        except Exception as exc:                  # noqa: BLE001
+            error = str(exc)
+        finally:
+            if owned and work is not None:
+                try:
+                    work.close()
+                except Exception:
+                    pass
+            state['thread_id'] = None
+    if state['cancel'].is_set():
+        return
+    try:
+        tree._tree_load_signals.column_index_ready.emit(
+            state['token'], index, error)
+    except RuntimeError:
+        pass
+
+
+def _cancel_column_search(tree):
+    state = getattr(tree, '_column_search_state', None)
+    if state is None:
+        return False
+    state['cancel'].set()
+    tree._column_search_state = None
+    thread_id = state.get('thread_id')
+    conn = tree.connections.get(state.get('conn_name'))
+    if thread_id and conn is not None:
+        try:
+            conn.kill_connection(thread_id)
         except Exception:
-            continue
-    tree._column_index = index
-    tree._column_index_signature = signature
+            pass
+    return True
+
+
+def prepare_search(tree):
+    """Start a background column-index build when column search needs one."""
+    if not (getattr(tree, '_filter_text', '') and _attr(tree, 'columns')):
+        return
+    signature = _signature(tree)
+    state = getattr(tree, '_column_search_state', None)
+    if state is not None and state.get('signature') == signature:
+        return
+    if (getattr(tree, '_column_index', None) is not None
+            and getattr(tree, '_column_index_signature', None) == signature):
+        return
+    if state is not None:
+        _cancel_column_search(tree)
+    tree._column_index = None
+    tree._column_index_signature = None
+    tree._column_search_error = ''
+    entries = _snapshot(tree)
+    if not entries:
+        tree._column_index = {}
+        tree._column_index_signature = signature
+        return
+    tree._column_search_seq = getattr(tree, '_column_search_seq', 0) + 1
+    token = tree._column_search_seq
+    cancel = threading.Event()
+    state = {
+        'token': token,
+        'cancel': cancel,
+        'thread_id': None,
+        'signature': signature,
+        'conn_name': entries[0]['name'],
+    }
+    tree._column_search_state = state
+    threading.Thread(
+        target=_run_index_build, args=(tree, state, entries),
+        daemon=True, name='tree-column-search').start()
+
+
+def on_column_index_ready(tree, token, index, error):
+    """Main-thread continuation; stale/cancelled results are discarded."""
+    state = getattr(tree, '_column_search_state', None)
+    if state is None or state.get('token') != token:
+        return
+    tree._column_search_state = None
+    if not _attr(tree, 'columns'):
+        return
+    signature = _signature(tree)
+    if signature == state.get('signature'):
+        tree._column_index = index if isinstance(index, dict) else {}
+        tree._column_index_signature = signature
+        tree._column_search_error = str(error or '')
+    else:
+        tree._column_index = None
+        tree._column_index_signature = None
+        tree._column_search_error = ''
+    if getattr(tree, '_filter_text', ''):
+        try:
+            tree._apply_filter_now()
+        except RuntimeError:
+            pass
+
+
+def is_column_search_pending(tree):
+    return bool(getattr(tree, '_column_search_state', None) is not None
+                and _attr(tree, 'columns')
+                and getattr(tree, '_filter_text', ''))
 
 
 def invalidate_column_index(tree):
+    _cancel_column_search(tree)
     tree._column_index = None
     tree._column_index_signature = None
+    tree._column_search_error = ''
 
 
 def table_matches(tree, item):

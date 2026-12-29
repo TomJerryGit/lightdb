@@ -1,5 +1,29 @@
 # Changelog
 
+## v4.3.0（2026-12-29）— 对象浏览器：列搜索/表结构异步化，上限 500 → 1000
+
+- 列名搜索：`lightdb_studio/ui/object_tree_search.py` 后台构建列索引；
+  UI 只做快照；真实连接使用独立会话；token/Event/`kill_connection` 取消；
+  加载态“正在搜索列名…”；完成回调校验 token/选项/签名并丢弃过期结果；
+  刷新、重载、移除连接、关闭窗口/选项均使索引失效并取消在途搜索。
+- 表结构展开：新增 `lightdb_studio/ui/object_tree_metadata.py`；列/索引/触发器
+  后台加载、先显示加载占位、结果写 `_table_cache` 并一次渲染；缓存命中不重查；
+  强制刷新替换旧 worker；回调校验挂载/token；失败安全回退为空结构；
+  刷新/重载/移除连接/关闭窗口清理占位并取消 worker。
+- 上限：`TABLE_RENDER_LIMIT` 500 → 1000。模型重写后 offscreen 基准：
+  500/603/1000/2000/4000 表加载 0.022/0.025/0.042/0.085/0.166s，
+  过滤 9.2/13.1/17.6/40.6/81.6ms；603 表压力库可完整显示，2000+ 仍用过滤
+  与上限提示，暂不实现“加载更多”。
+- 测试：新增 `tests/test_object_tree_async_metadata.py` 6 项（非阻塞/加载态、
+  取消+KILL+过期丢弃、缓存/强制刷新、关闭取消、失败回退）；对象树相关
+  20 个文件 276 passed；性能用例改为 1000+50 张表验证上限与过滤。
+- 全量：<!-- V430_FULL -->。
+- 安装验证：4.3.0 clean 10 项 PASS（18.23s）、4.2.1 → 4.3.0 升级 11 项 PASS
+  （26.83s，DisplayVersion=4.3.0）；`--smoke-payload` PASS；发布校验 PASS
+  （未签名 WARN）。
+- 发布：4.3.0 安装包 63,395,180 B、便携 zip 88,220,161 B、
+  wheel 1,733,613 B；未签名 beta。
+
 ## v4.2.1（2026-12-29）— 元数据原子替换：Windows 瞬时 WinError 5/32/33 重试
 
 - 修复 `lightdb/db/database.py` 的 `_meta.json` 原子替换：4.2.0 全量中
