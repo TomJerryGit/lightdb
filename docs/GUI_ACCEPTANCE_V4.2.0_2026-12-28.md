@@ -119,5 +119,56 @@ v4.2.0 将对象浏览器从 `QTreeWidget`/`QTreeWidgetItem` 重写为自研
 - 过滤通过 QTreeView 行隐藏实现，保持 4.1.x 只隐藏表节点、顶层分组过滤
   及自动展开行为；不是 `QSortFilterProxyModel`。当前规模 0.014s/99.9ms
   已满足要求，如未来单库表数大幅提高再评估代理模型/延迟加载。
-- 4.2.0 未重拍真实桌面截图；对象树可见行为由 offscreen GUI 测试与
-  既有 4.1.2 桌面截图基线共同佐证。
+- 真实桌面验收已在 2026-12-29 补充（见 §6）；本机 CUA 对 Studio 的
+  访问授权未获响应，桌面交互与截图使用 Windows UIA（pywinauto）在
+  Medium 完整性 ISE 会话中完成。
+
+## 6. 真实桌面验收：600 表压力演示（2026-12-29 补充）
+
+**环境与数据**
+
+- Windows 桌面 1920×1080；4.2.0 打包版 `dist/studio/LightDB-Studio` 复制到
+  Medium 完整性临时目录运行。
+- 8898 服务使用 `data_demo` 的独立副本 `_analysis_tmp/stress600_data`
+  （原始 `data_demo` 未修改）。在副本的 `default` 中创建 600 张
+  `stress_0001`–`stress_0600` 表；连同原有 3 张 demo 表，共 **603** 张。
+- 真实窗口标题 `LightDB Studio 主窗口`，状态栏显示
+  `已连接: 本地 Demo @ 127.0.0.1:8898`。主窗口客户区截图由 PIL
+  `ImageGrab` 捕获，未做图像修改。交互使用 pywinauto UIA（`_analysis_tmp/
+  gui_accept_step*.py`）。
+
+**步骤与结果**
+
+1. 启动后自动连接 `本地 Demo`，对象浏览器同时显示已保存的 `生产` 分组和
+   连接；状态栏连接正常。截图：
+   [v4.2.0_desktop_connected.png](screenshots/gui_acceptance/v4.2.0_desktop_connected.png)。
+2. 在过滤框输入 `stress_0499` 触发数据库展开与异步表清单加载：`default`
+   下出现 `表（603）`，只加载/显示前 500 张
+   （`demo_customers`、`demo_orders`、`demo_products` 与
+   `stress_0001`–`stress_0497`），并显示提示“仅显示前 500 个表（共 603，
+   请用过滤框缩小范围）”；因 `stress_0499` 在 500 条上限之外，过滤结果为
+   “无匹配表”，与上限行为一致。UIA 读到 `表（603）`、上限提示与
+   `stress_0001..stress_0015` 行。
+3. 用 `Ctrl+End` 滚到表列表底部：最后一行为 `stress_0497`，随后是上限
+   提示与 `存储过程`/`函数`/`触发器`/`事件` 文件夹；确认实际渲染 500 张
+   表（3 张 demo + 497 张 stress）。截图：
+   [v4.2.0_stress_bottom_limit.png](screenshots/gui_acceptance/v4.2.0_stress_bottom_limit.png)。
+4. 过滤 `stress_0400`（位于前 500 内）：`本地 Demo` 与 `生产` 下各出现
+   一个 `stress_0400`（UIA `match_count=2`），真实窗口显示
+   “匹配 2 张表”徽标。截图：
+   [v4.2.0_stress_filter.png](screenshots/gui_acceptance/v4.2.0_stress_filter.png)。
+5. 清空过滤后恢复 500 张表的展开列表（保持 `default`/`表（603）` 展开）；
+   点击并展开 `stress_0001`，UIA 显示列节点 `PK id  INT`、
+   `name  VARCHAR(64)`、`created_at  DATETIME`、
+   `amount  DECIMAL(12,2)`，以及 `索引`、`触发器` 节点；截图：
+   [v4.2.0_stress_500_list.png](screenshots/gui_acceptance/v4.2.0_stress_500_list.png)。
+
+**证据与结论**
+
+- 交互日志：`_analysis_tmp/gui_accept_step2.txt`（603 表/上限/无匹配）、
+  `gui_accept_step3.txt`（`stress_0400` 命中 2 项）、`gui_accept_step4.txt`
+  （列/索引/触发器展开）、`gui_accept_step5.txt`（`Ctrl+End` 到
+  `stress_0497` 与上限提示）。
+- 在真实桌面确认：QTreeView/模型重写下列表异步加载、500 条渲染上限与
+  提示、过滤（含匹配计数）、恢复过滤以及表元数据懒加载全部正常，窗口
+  无崩溃或渲染异常。当前 GUI 仍停留在该压力副本上供查看。

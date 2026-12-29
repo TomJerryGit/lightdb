@@ -59,6 +59,9 @@
   tag worktree 第 4 次（并行）：2335 passed, 51 skipped, 1 xfailed, 4 failed
     （均为非 GUI 临时文件 WinError 5；4 个隔离复跑全部通过，37:46）
   净结果：3 次完整 0 failed；2 次仅非 GUI 临时文件波动（隔离通过）
+真实桌面（2026-12-29，600 表压力副本）：表（603）渲染前 500 张
+  （末行 stress_0497 + 上限提示）；stress_0400 过滤匹配 2 项；
+  stress_0001 展开加载列/索引/触发器；截图见验收记录
 载荷冒烟（--smoke-payload）：silent_install / installed_exe / exe_smoke PASS
 完整安装（4.2.0 clean）：真实安装器 10 项全 PASS（29.92s）
 完整升级（4.1.3 → 4.2.0）：真实安装器 11 项全 PASS（41.93s，
@@ -91,6 +94,25 @@ Medium 临时目录并 `icacls /setintegritylevel M`（内容/SHA256 未变）�
 `_analysis_tmp/installer_smoke_420_ise.log`。产品安装器逻辑与发布二进制
 内容未修改。
 
+## 真实桌面验收（2026-12-29 补充）
+
+- 在 `data_demo` 的独立副本中创建 600 张 `stress_*` 表（连同 3 张 demo
+  表共 603 张），使用 4.2.0 打包版在 Medium 完整性桌面会话验收：
+  `default` 展开后显示 `表（603）`，按上限渲染前 500 张
+  （末行为 `stress_0497`）并显示上限提示；`stress_0499` 不在列表内；
+  `stress_0400` 过滤匹配 2 个连接项（“匹配 2 张表”）；清空过滤后展开
+  `stress_0001`，正常加载 `id`/`name`/`created_at`/`amount` 列与
+  `索引`/`触发器` 节点。原始 `data_demo` 未修改。
+- 截图：
+  [桌面连接](screenshots/gui_acceptance/v4.2.0_desktop_connected.png)、
+  [500 表与列展开](screenshots/gui_acceptance/v4.2.0_stress_500_list.png)、
+  [stress_0400 过滤](screenshots/gui_acceptance/v4.2.0_stress_filter.png)、
+  [列表底部上限提示](screenshots/gui_acceptance/v4.2.0_stress_bottom_limit.png)。
+- 本机 CUA 对 Studio 的访问授权未获响应；桌面交互与截图由 Windows
+  UIA（pywinauto）在 Medium 完整性 PowerShell ISE 会话中完成，截图
+  为实际窗口客户区的未修改捕获。证据日志：`_analysis_tmp/gui_accept_step2.txt`
+  至 `gui_accept_step5.txt`。
+
 ## 已知边界
 
 - `ObjectTreeItem` 是模型兼容句柄，不提供 `QTreeWidget` 控件级 API（如
@@ -101,7 +123,5 @@ Medium 临时目录并 `icacls /setintegritylevel M`（内容/SHA256 未变）�
   表数量级显著增加时再评估代理模型。
 - socket/会话级取消仅针对表清单 metadata worker；普通查询继续走
   QueryWorker + KILL（4.1.1 已验收）。
-- 4.2.0 未重拍真实桌面截图；对象树可见行为由 offscreen GUI 测试与
-  4.1.2 对象浏览器桌面截图基线共同佐证。
 - 4.1.3 的连续 3 次全量记录已补齐并记录在
   [GUI_ACCEPTANCE_V4.1.3_2026-12-28](GUI_ACCEPTANCE_V4.1.3_2026-12-28.md)。

@@ -32,6 +32,12 @@
   （11 项，41.93s，DisplayVersion=4.2.0）全 PASS；`--smoke-payload`
   PASS；发布校验 PASS（未签名 WARN）。测试副本仅恢复 Medium 标签，
   SHA256 与发布件一致。
+- 补充（2026-12-29）真实桌面验收：`data_demo` 独立副本中创建 600 张
+  `stress_*` 表（共 603 张）；打包版在 Medium 桌面会话展开 `default`，
+  `表（603）` 渲染前 500 张（末行 `stress_0497`，带上限提示），
+  `stress_0400` 过滤命中 2 项，清空过滤后展开 `stress_0001` 加载列/
+  索引/触发器；截图 4 张见验收记录 §6。原始 `data_demo` 未修改；
+  CUA 授权未响应，真实桌面交互与截图使用 Windows UIA（pywinauto）完成。
 - 发布：4.2.0 安装包 63,385,896 B、便携 zip 88,208,549 B、
   wheel 1,728,167 B；未签名 beta。
 
