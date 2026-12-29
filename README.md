@@ -80,6 +80,10 @@
   0.042s、过滤约 17.6ms，渲染上限 500 → 1000（603 表压力库可完整显示，
   2000+ 仍用过滤或上限提示控制）。详见
   [4.3.0 发布说明](docs/RELEASE_NOTES_4.3.0.md)。
+  真实桌面已完成 603 表完整显示、表结构展开与列名搜索验收（`amount`
+  匹配 601 张表），见
+  [4.3.0 验收](docs/RELEASE_ACCEPTANCE_4.3.0_2026-12-29.md) 与
+  [桌面截图](docs/screenshots/gui_acceptance/v4.3.0_column_search_amount.png)。
 
 
 ---

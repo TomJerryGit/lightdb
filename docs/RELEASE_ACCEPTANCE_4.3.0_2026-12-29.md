@@ -58,7 +58,15 @@
   `main_window=4452/4500`、UI 模块均 ≤1700 行、0 条硬编码 UI 中文、
   11 张英文截图基线、`check_packaging.py` 通过。
 - 全量（三次有效顺序运行，RC 后单进程顺序执行，避免固定端口/共享状态互相污染）：
-  - <!-- V430_FULL_RUNS -->
+  - 第 1 次（主仓，`_analysis_tmp/full_pytest_v430_final_1.log`，27:11）：
+    **2350 passed, 50 skipped, 1 xfailed, 0 failed**。
+  - 第 2 次（`_analysis_tmp/wt_430a`，`_analysis_tmp/full_pytest_v430_final_2.log`，
+    28:56）：**2349 passed, 51 skipped, 1 xfailed, 0 failed**。
+  - 第 3 次（`_analysis_tmp/wt_430b`，`_analysis_tmp/full_pytest_v430_final_3.log`，
+    28:25）：**2349 passed, 51 skipped, 1 xfailed, 0 failed**。
+  - 三次均基于最终 RC `0960248`；worktree 比主仓多 1 项 8898 环境相关 skip，
+    三次均无 GUI 失败。开发期间主仓曾有一轮（`full_pytest_v430_1.log`，
+    26:42）在补主窗口关闭清理前通过，但不作为最终 RC 的验证计数。
 
 ## 3. 表上限基准
 
@@ -100,7 +108,39 @@ clean 安装：10 项 PASS，20.64s（silent_install / installed_exe / uninstall
 
 ## 5. 真实桌面验收
 
-<!-- V430_DESKTOP_ACCEPTANCE -->
+使用 4.3.0 打包版（`dist/studio/LightDB-Studio` 复制到 Medium 完整性临时目录，
+独立配置，仅一条 `本地 Demo` 连接）连接 8898 上的独立压力副本
+`_analysis_tmp/stress600_data`（603 张表；原始 `data_demo` 未修改）。
+启动/验收脚本由 Medium 完整性后台进程执行，证据为 `_analysis_tmp/gui_430_*.txt`。
+
+**步骤与结果**
+
+1. 自动连接 8898；数据库查询确认 `default` 共 **603** 张表
+   （`demo_customers`、`demo_orders`、`demo_products` 与
+   `stress_0001`–`stress_0600`），`amount` 列匹配 **601** 张表
+   （600 张 stress + `demo_orders`）。证据：`gui_430_db_counts.txt`。
+2. 过滤 `stress_0600` 触发数据库/表清单加载；清空过滤后 `表（603）` 完整展开。
+   UIA 可访问行数受 QTreeView 虚拟化影响，但 `Ctrl+End` 到达底部时可见
+   `stress_0600`，随后是存储过程/函数/触发器/事件与 `information_schema`；
+   全程无“仅显示前 1000 个表”提示。截图：
+   [603 顶部](screenshots/gui_acceptance/v4.3.0_desktop_603_top.png)、
+   [603 底部](screenshots/gui_acceptance/v4.3.0_desktop_603_bottom.png)。
+   证据：`gui_430_load.txt`（`has_603_folder True`、`has_stress_0600 False`
+   仅因虚拟化只枚举可视行；`has_603_bottom True`、`old_limit_note_bottom False`）。
+3. 过滤 `stress_0001` 并展开表节点：显示 `PK id  INT`、`name  VARCHAR(64)`、
+   `created_at  DATETIME`、`amount  DECIMAL(12,2)` 与“索引/触发器”节点。
+   截图：[表结构展开](screenshots/gui_acceptance/v4.3.0_table_async_expanded.png)。
+   证据：`gui_430_table.txt`（`wait_columns True`）。
+4. 重新打开 `⋯` 菜单，经 `搜索选项 → 搜索列名（较慢）` 启用列搜索；过滤
+   `amount` 后显示“匹配 601 张表”，包含表名不含 `amount` 的 `demo_orders`，
+   且既有展开的 `stress_0001` 列/索引/触发器保持显示。截图：
+   [列名搜索](screenshots/gui_acceptance/v4.3.0_column_search_amount.png)、
+   [搜索选项菜单](screenshots/gui_acceptance/v4.3.0_search_options_menu.png)。
+   证据：`gui_430_column.txt`（`has_demo_orders True`、`stress_0001` 展开行可见）。
+
+**结论**：4.3.0 在真实桌面上完成 603 表完整显示、表结构异步加载结果渲染与
+列名后台搜索的端到端验收；加载占位、取消与过期结果丢弃由 gated 自动化测试覆盖。
+原 `data_demo` 未被修改。
 
 ## 6. 边界与未纳入项
 

@@ -67,7 +67,10 @@ offscreen Qt、同步节点构建路径（不含网络），单库单连接：
 tests/test_object_tree_async_metadata.py：6 passed（新增）
 tests/test_object_tree_state.py：11 passed
 对象树相关测试文件：277 passed（另新增主窗口关闭清理 1 项）
-全量：<!-- V430_FULL -->
+全量（RC 0960248，3 次顺序运行均 0 failed）：
+  主仓 2350 passed / 50 skipped / 1 xfailed（27:11）
+  worktree 2349 passed / 51 skipped / 1 xfailed（28:56）
+  worktree 2349 passed / 51 skipped / 1 xfailed（28:25）
 载荷冒烟（--smoke-payload）：silent_install / installed_exe / exe_smoke PASS
 完整安装（4.3.0 clean）：真实安装器 10 项全 PASS（20.64s）
 完整升级（4.2.1 → 4.3.0）：真实安装器 11 项全 PASS（26.72s，
@@ -89,6 +92,23 @@ i18n 门禁：0 条硬编码 UI 中文
 同一 Release 附 `release_manifest.json` 与 `SHA256SUMS`；安装包未签名
 （Authenticode: NotSigned），SmartScreen 可能提示。
 
+## 真实桌面验收（2026-12-29）
+
+4.3.0 打包版（Medium 临时副本、隔离配置）连接 8898 上的独立 603 表压力副本
+（原始 `data_demo` 未修改）：
+
+- `表（603）` 完整展开，`Ctrl+End` 可见 `stress_0600`，无“仅显示前 1000”提示；
+- `stress_0001` 展开显示 4 列与“索引/触发器”；
+- 通过 `⋯ → 搜索选项 → 搜索列名（较慢）` 启用列搜索后过滤 `amount`，显示
+  “匹配 601 张表”，与数据库统计（600 张 stress 表 + `demo_orders`）一致。
+
+截图：[603 顶部](screenshots/gui_acceptance/v4.3.0_desktop_603_top.png)、
+[603 底部](screenshots/gui_acceptance/v4.3.0_desktop_603_bottom.png)、
+[表结构展开](screenshots/gui_acceptance/v4.3.0_table_async_expanded.png)、
+[列名搜索](screenshots/gui_acceptance/v4.3.0_column_search_amount.png)、
+[搜索选项菜单](screenshots/gui_acceptance/v4.3.0_search_options_menu.png)。
+加载占位/取消/过期丢弃由 gated 自动化测试覆盖；真实桌面确认端到端结果。
+
 ## 已知边界
 
 - 上限仍为 1000，未实现“加载更多”；超过部分请用过滤框定位。
@@ -97,5 +117,4 @@ i18n 门禁：0 条硬编码 UI 中文
 - 表元数据 worker 失败时安全显示空结构并写入空缓存，不区分错误原因；
   需手动“刷新此表”重试。
 - 本次未改数据库引擎、schema、连接配置或安装器流程。
-- 真实桌面验收：<!-- V430_DESKTOP -->。
 - 安装包仍未签名；代码签名需外部证书。
