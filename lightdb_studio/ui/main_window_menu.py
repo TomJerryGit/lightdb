@@ -46,7 +46,9 @@ class MainWindowMenuMixin:
         a.triggered.connect(self._import_connections)
         m_file.addAction(a)
 
-        self._recent_conn_menu = m_file.addMenu("最近连接")
+        self._recent_conn_menu = m_file.addMenu(
+            i18n.t('menu.recent_connections'))
+        self._recent_conn_menu.setProperty('dynamicMenu', True)
         self._recent_conn_menu.aboutToShow.connect(
             lambda: self._fill_recent_connections_menu(
                 self._recent_conn_menu))
@@ -100,26 +102,26 @@ class MainWindowMenuMixin:
         m_edit.addAction(a)
 
         m_edit.addSeparator()
-        for label, method in (
-                ('撤销', 'undo'), ('重做', 'redo')):
-            act = QAction(label, self)
+        for key, method in (
+                ('action.undo', 'undo'), ('action.redo', 'redo')):
+            act = QAction(i18n.t(key), self)
             act.triggered.connect(
                 lambda _checked=False, m=method: self._editor_call(m))
             m_edit.addAction(act)
         m_edit.addSeparator()
-        for label, method in (
-                ('剪切', 'cut'), ('复制', 'copy'), ('粘贴', 'paste'),
-                ('全选', 'selectAll')):
-            act = QAction(label, self)
+        for key, method in (
+                ('action.cut', 'cut'), ('action.copy', 'copy'),
+                ('action.paste', 'paste'), ('action.select_all', 'selectAll')):
+            act = QAction(i18n.t(key), self)
             act.triggered.connect(
                 lambda _checked=False, m=method: self._editor_call(m))
             m_edit.addAction(act)
         m_edit.addSeparator()
-        for label, method, arg in (
-                ('查找', 'open_find_bar', False),
-                ('替换', 'open_find_bar', True),
-                ('跳转到行', 'goto_line_dialog', None)):
-            act = QAction(label, self)
+        for key, method, arg in (
+                ('action.find', 'open_find_bar', False),
+                ('action.replace', 'open_find_bar', True),
+                ('action.goto_line', 'goto_line_dialog', None)):
+            act = QAction(i18n.t(key), self)
             if arg is None:
                 act.triggered.connect(
                     lambda _checked=False, m=method: self._editor_call(m))
@@ -129,12 +131,12 @@ class MainWindowMenuMixin:
                     self._editor_call(m, a))
             m_edit.addAction(act)
         m_edit.addSeparator()
-        for label, method, arg in (
-                ('注释/取消注释', 'toggle_comment', None),
-                ('复制当前行', 'duplicate_line', None),
-                ('上移一行', 'move_line', -1),
-                ('下移一行', 'move_line', 1)):
-            act = QAction(label, self)
+        for key, method, arg in (
+                ('action.toggle_comment', 'toggle_comment', None),
+                ('action.duplicate_line', 'duplicate_line', None),
+                ('action.move_line_up', 'move_line', -1),
+                ('action.move_line_down', 'move_line', 1)):
+            act = QAction(i18n.t(key), self)
             if arg is None:
                 act.triggered.connect(
                     lambda _checked=False, m=method: self._editor_call(m))
@@ -182,23 +184,25 @@ class MainWindowMenuMixin:
         self._ribbon_show_all_action.toggled.connect(
             self._on_ribbon_show_all_toggled)
         m_view.addAction(self._ribbon_show_all_action)
-        m_theme = m_view.addMenu("主题")
-        for theme_id, label in (
-                ('dark', '深色 (Dark)'),
-                ('light', '浅色 (Light)'),
-                ('navicat', 'Navicat 风格（浅色）'),
-                ('highcontrast', '高对比度')):
-            act = QAction(label, self)
+        m_theme = m_view.addMenu(i18n.t('menu.theme'))
+        for theme_id, key in (
+                ('dark', 'action.theme_dark'),
+                ('light', 'action.theme_light'),
+                ('navicat', 'action.theme_navicat'),
+                ('highcontrast', 'action.theme_highcontrast')):
+            act = QAction(i18n.t(key), self)
             act.triggered.connect(
                 lambda _checked=False, t=theme_id:
                 self._set_theme_from_menu(t))
             m_theme.addAction(act)
 
-        m_layout = m_view.addMenu("布局")
+        m_layout = m_view.addMenu(i18n.t('menu.layout'))
         a = QAction(i18n.t('action.save_layout'), self)
         a.triggered.connect(self._save_layout_preset)
         m_layout.addAction(a)
-        self._layout_restore_menu = m_layout.addMenu("恢复布局")
+        self._layout_restore_menu = m_layout.addMenu(
+            i18n.t('menu.restore_layout'))
+        self._layout_restore_menu.setProperty('dynamicMenu', True)
         self._layout_restore_menu.aboutToShow.connect(
             lambda: self._fill_layout_menu(self._layout_restore_menu))
         a = QAction(i18n.t('action.reset_layout'), self)
@@ -263,7 +267,8 @@ class MainWindowMenuMixin:
             lambda: self._show_right_panel(self.snippet_panel))
         m_query.addAction(a)
 
-        self._recent_sql_menu = m_query.addMenu("最近 SQL")
+        self._recent_sql_menu = m_query.addMenu(i18n.t('menu.recent_sql'))
+        self._recent_sql_menu.setProperty('dynamicMenu', True)
         self._recent_sql_menu.aboutToShow.connect(
             lambda: self._fill_recent_sql_menu(self._recent_sql_menu))
 
@@ -392,17 +397,9 @@ class MainWindowMenuMixin:
         a.triggered.connect(self._open_ai_sql_dialog)
         m_tools.addAction(a)
 
-        m_examples = m_tools.addMenu("📚 SQL 示例库")
-        try:
-            from .ai_examples import example_menu_entries
-            for example_id, title in example_menu_entries():
-                act = QAction(title, self)
-                act.triggered.connect(
-                    lambda _checked=False, eid=example_id:
-                    self._insert_sql_example(eid))
-                m_examples.addAction(act)
-        except Exception:
-            pass
+        self._examples_menu = m_tools.addMenu(i18n.t('menu.sql_examples'))
+        self._examples_menu.setProperty('examplesMenu', True)
+        self._populate_examples_menu()
 
         a = QAction(i18n.t('action.collab'), self)
         a.setProperty('tool_group', 'AI 与协作')
@@ -493,6 +490,7 @@ class MainWindowMenuMixin:
         m_window.addAction(a)
         m_window.addSeparator()
         self._window_list_menu = m_window.addMenu(i18n.t('window.list'))
+        self._window_list_menu.setProperty('dynamicMenu', True)
         self._window_list_menu.aboutToShow.connect(
             lambda: self._fill_window_list_menu(self._window_list_menu))
 
@@ -611,15 +609,33 @@ class MainWindowMenuMixin:
             pass
 
     def _fill_fallback_menu(self, menu):
+        # Drop submenus from the previous build; QMenu.clear() alone can
+        # leave them parented to the window and visible to palette scans.
+        self._clear_fallback_menu()
         menu.clear()
         for top in self.menuBar().actions():
             source = top.menu()
             if source is None:
                 continue
             child = menu.addMenu(top.text().replace('&', ''))
+            child.setProperty('fallbackGroup', True)
             self._copy_menu_actions(source, child)
         if menu.isEmpty():
             menu.addAction(i18n.t('menu.not_built')).setEnabled(False)
+
+    def _clear_fallback_menu(self):
+        for sub in list(self.findChildren(QMenu)):
+            try:
+                if not sub.property('fallbackGroup'):
+                    continue
+                sub.setParent(None)
+                sub.deleteLater()
+            except Exception:
+                pass
+        menu_btn = getattr(self, '_fallback_menu_btn', None)
+        menu = menu_btn.menu() if menu_btn is not None else None
+        if menu is not None:
+            menu.clear()
 
     def _copy_menu_actions(self, source, target):
         for action in source.actions():
@@ -628,6 +644,7 @@ class MainWindowMenuMixin:
                 continue
             if action.menu() is not None:
                 submenu = target.addMenu(action.text().replace('&', ''))
+                submenu.setProperty('fallbackGroup', True)
                 self._copy_menu_actions(action.menu(), submenu)
                 continue
             # Share the original action so palette discovery, checked/enabled
@@ -641,18 +658,18 @@ class MainWindowMenuMixin:
             from .toolbar import make_icon
             from .theme import icon_color
             mapping = [
-                ('新建连接', 'new_connection'),
-                ('设计表', 'design_table'),
-                ('新建表', 'new_table'),
-                ('新建查询', 'new_query'),
-                ('执行', 'execute'),
-                ('EXPLAIN', 'explain'),
-                ('导入', 'import'),
-                ('导出', 'export'),
-                ('备份', 'backup'),
-                ('AI SQL', 'ai'),
-                ('设置', 'settings'),
-                ('刷新对象', 'refresh'),
+                ('新建连接', 'New Connection', 'new_connection'),
+                ('设计表', 'Design Current Table', 'design_table'),
+                ('新建表', 'New Table', 'new_table'),
+                ('新建查询', 'New Query', 'new_query'),
+                ('执行', 'Execute', 'execute'),
+                ('EXPLAIN', 'EXPLAIN', 'explain'),
+                ('导入', 'Import', 'import'),
+                ('导出', 'Export', 'export'),
+                ('备份', 'Backup', 'backup'),
+                ('AI SQL', 'AI SQL', 'ai'),
+                ('设置', 'Settings', 'settings'),
+                ('刷新对象', 'Refresh Object', 'refresh'),
             ]
             color = icon_color()
             menus = [self.menuBar()] + [
@@ -662,12 +679,50 @@ class MainWindowMenuMixin:
                     if act.isSeparator():
                         continue
                     text = act.text()
-                    for needle, local_name in mapping:
-                        if needle in text:
+                    for needle, alt, local_name in mapping:
+                        if needle in text or alt in text:
                             act.setIcon(make_icon(
                                 '', 'new', color=color,
                                 local_name=local_name))
                             break
+        except Exception:
+            pass
+
+    def _examples_menu_widget(self):
+        """Locate the live examples QMenu (tools groups are rebuilt)."""
+        from PySide6.QtWidgets import QMenu
+        from ..utils.i18n import STRINGS
+        menus = self.findChildren(QMenu)
+        for menu in menus:
+            try:
+                if menu.property('examplesMenu'):
+                    return menu
+            except RuntimeError:
+                continue
+        titles = {STRINGS[lang].get('menu.sql_examples')
+                  for lang in STRINGS}
+        for menu in menus:
+            try:
+                if menu.title() in titles:
+                    return menu
+            except RuntimeError:
+                continue
+        return None
+
+    def _populate_examples_menu(self):
+        menu = self._examples_menu_widget()
+        if menu is None:
+            return
+        menu.clear()
+        try:
+            from .ai_examples import example_menu_entries
+            for example_id, title in example_menu_entries(i18n.lang):
+                # Owned by the menu so clear() removes it on language switch.
+                act = QAction(title, menu)
+                act.triggered.connect(
+                    lambda _checked=False, eid=example_id:
+                    self._insert_sql_example(eid))
+                menu.addAction(act)
         except Exception:
             pass
 
@@ -808,6 +863,7 @@ class MainWindowMenuMixin:
         tb.setAccessibleName(i18n.t('a11y.toolbar'))
         if getattr(self, 'env_bar', None) is not None:
             self._env_action = tb.addWidget(self.env_bar)
+            self._env_action.setVisible(False)
         menu_btn = IconButton(
             'menu', i18n.t('toolbar.menu_tip'),
             text=i18n.t('toolbar.menu_button'), parent=self,

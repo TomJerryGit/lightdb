@@ -22,6 +22,14 @@ class Command:
     callback: Optional[Callable] = None
     keywords: str = ''
     category: str = ''
+    id: str = ''
+    section: str = ''
+    sort_order: int = 0
+
+
+_SECTION_ROLE = Qt.UserRole + 1
+_HEADER_ROLE = Qt.UserRole + 2
+_CATEGORY_CHIP_ROLE = Qt.UserRole + 3
 
 
 def _score(query, text):
@@ -44,14 +52,38 @@ def _score(query, text):
 
 
 class _CommandDelegate(QStyledItemDelegate):
-    """Draw title, optional subtitle and a right-aligned shortcut chip."""
+    """Draw section header, title, detail and shortcut/category chips."""
 
     ROW_HEIGHT = 54
+    HEADER_HEIGHT = 24
 
     def sizeHint(self, option, index):
         size = super().sizeHint(option, index)
-        size.setHeight(self.ROW_HEIGHT)
+        header = self.HEADER_HEIGHT if index.data(_HEADER_ROLE) else 0
+        size.setHeight(self.ROW_HEIGHT + header)
         return size
+
+    def _paint_header(self, painter, option, section):
+        rect = option.rect
+        header_rect = QRect(
+            rect.left() + 10, rect.top() + 3,
+            max(20, rect.width() - 20), self.HEADER_HEIGHT - 4)
+        font = QFont(option.font)
+        font.setPixelSize(token('font_size', 'xs', 11))
+        font.setWeight(QFont.Weight.DemiBold)
+        painter.setFont(font)
+        painter.setPen(QColor(theme_color('fg_dim')))
+        metrics = QFontMetrics(font)
+        text = metrics.elidedText(
+            section, Qt.ElideRight, header_rect.width())
+        painter.drawText(header_rect, Qt.AlignVCenter | Qt.AlignLeft, text)
+        line_left = header_rect.left() + min(
+            metrics.horizontalAdvance(text) + 10, header_rect.width())
+        if line_left < header_rect.right() - 8:
+            line_y = header_rect.top() + header_rect.height() // 2
+            painter.setPen(QColor(theme_color('border')))
+            painter.drawLine(
+                line_left, line_y, header_rect.right() - 8, line_y)
 
     def paint(self, painter, option, index):
         command = index.data(Qt.UserRole)
@@ -60,7 +92,17 @@ class _CommandDelegate(QStyledItemDelegate):
             return
         painter.save()
         painter.setRenderHint(QPainter.Antialiasing, True)
-        rect = option.rect.adjusted(4, 2, -4, -2)
+        section = str(index.data(_SECTION_ROLE) or '')
+        if index.data(_HEADER_ROLE) and section:
+            self._paint_header(painter, option, section)
+        header_height = (
+            self.HEADER_HEIGHT if index.data(_HEADER_ROLE) else 0)
+        rect = QRect(
+            option.rect.left() + 4,
+            option.rect.top() + header_height + 2,
+            max(20, option.rect.width() - 8),
+            self.ROW_HEIGHT - 4,
+        )
         selected = bool(option.state & QStyle.State_Selected)
         hovered = bool(option.state & QStyle.State_MouseOver)
         radius = token('radius', 'md', 6)
@@ -94,24 +136,57 @@ class _CommandDelegate(QStyledItemDelegate):
         title = QFontMetrics(title_font).elidedText(
             command.title, Qt.ElideRight, title_rect.width())
         painter.drawText(title_rect, Qt.AlignVCenter | Qt.AlignLeft, title)
-        subtitle = command.subtitle or command.category
+
+        sub_font = QFont(option.font)
+        sub_font.setPixelSize(token('font_size', 'xs', 11))
+        metrics = QFontMetrics(sub_font)
+        category = (
+            str(command.category or '')
+            if index.data(_CATEGORY_CHIP_ROLE) else '')
+        category_width = 0
+        if category:
+            category_width = min(
+                metrics.horizontalAdvance(category) + 14,
+                max(20, right - left))
+        subtitle = str(command.subtitle or '')
+        if not subtitle and not category:
+            if not section or command.category != section:
+                subtitle = str(command.category or '')
+        sub_right = right - (category_width + 8 if category else 0)
         if subtitle:
-            sub_font = QFont(option.font)
-            sub_font.setPixelSize(token('font_size', 'xs', 11))
             painter.setFont(sub_font)
             painter.setPen(QColor(dim_color))
             sub_rect = QRect(left, rect.top() + 28,
-                             max(20, right - left), 16)
+                             max(20, sub_right - left), 16)
             elapsed = QFontMetrics(sub_font).elidedText(
                 subtitle, Qt.ElideRight, sub_rect.width())
             painter.drawText(sub_rect, Qt.AlignVCenter | Qt.AlignLeft,
                              elapsed)
+        if category:
+            painter.setFont(sub_font)
+            label = metrics.elidedText(
+                category, Qt.ElideRight, max(20, category_width - 12))
+            chip_rect = QRect(
+                right - category_width, rect.top() + 26,
+                category_width, 18)
+            chip_bg = theme_color('panel') if not selected \
+                else theme_color('selection')
+            chip_border = theme_color('border') if not selected \
+                else theme_color('selection_fg')
+            painter.setPen(QColor(chip_border))
+            painter.setBrush(QColor(chip_bg))
+            painter.drawRoundedRect(
+                chip_rect, token('radius', 'sm', 4),
+                token('radius', 'sm', 4))
+            painter.setPen(QColor(dim_color))
+            painter.drawText(
+                chip_rect, Qt.AlignCenter | Qt.TextSingleLine, label)
         if shortcut:
             chip_font = QFont(option.font)
             chip_font.setPixelSize(token('font_size', 'xs', 11))
             painter.setFont(chip_font)
             chip_rect = QRect(
-                right - shortcut_width, rect.top() + 16,
+                right - shortcut_width, rect.top() + 6,
                 shortcut_width, 20)
             chip_bg = theme_color('panel') if not selected \
                 else theme_color('selection')
@@ -122,7 +197,8 @@ class _CommandDelegate(QStyledItemDelegate):
             painter.drawRoundedRect(
                 chip_rect, token('radius', 'sm', 4), token('radius', 'sm', 4))
             painter.setPen(QColor(dim_color))
-            painter.drawText(chip_rect, Qt.AlignCenter, shortcut)
+            painter.drawText(
+                chip_rect, Qt.AlignCenter | Qt.TextSingleLine, shortcut)
         painter.restore()
 
 
@@ -203,13 +279,38 @@ class CommandPalette(QDialog):
         scored.sort(key=lambda row: (-row[0], row[1]))
         return [row[2] for row in scored]
 
+    def _empty_view(self):
+        """Curated/recent first, then the remaining grouped actions."""
+        indexed = list(enumerate(self._commands))
+        indexed.sort(
+            key=lambda row: (getattr(row[1], 'sort_order', 0), row[0]))
+        return [command for _index, command in indexed]
+
+    def _display_commands(self):
+        if not self.search.text().strip():
+            return self._empty_view()
+        return self._filtered()
+
     def _refresh(self, _text=''):
-        filtered = self._filtered()
+        searching = bool(self.search.text().strip())
+        filtered = self._display_commands()
         shown = filtered[:200]
         self.list.clear()
+        previous_section = None
         for command in shown:
             item = QListWidgetItem(command.title)
             item.setData(Qt.UserRole, command)
+            section = (
+                '' if searching
+                else str(getattr(command, 'section', '') or ''))
+            item.setData(_SECTION_ROLE, section)
+            item.setData(
+                _HEADER_ROLE,
+                bool(section) and section != previous_section)
+            item.setData(
+                _CATEGORY_CHIP_ROLE,
+                bool(searching and command.category))
+            previous_section = section
             tip = command.subtitle or command.title
             if command.shortcut:
                 tip += '\n' + command.shortcut
@@ -225,7 +326,7 @@ class CommandPalette(QDialog):
             if has_results else '')
 
     def visible_titles(self):
-        return [command.title for command in self._filtered()]
+        return [command.title for command in self._display_commands()]
 
     def _execute_current(self):
         item = self.list.currentItem()

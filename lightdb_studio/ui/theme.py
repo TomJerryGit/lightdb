@@ -630,6 +630,31 @@ QDialog#commandPalette {{
     background: {c['surface']};
     border: 1px solid {c['border_strong']};
 }}
+QWidget#queryContextBar {{
+    background: {c['panel']};
+    border-bottom: 1px solid {c['border']};
+}}
+QWidget#queryContextBar QLabel {{
+    color: {c['fg_dim']};
+    font-size: {t['font_size']['xs']}px;
+}}
+QWidget#queryContextBar QComboBox {{
+    min-height: 22px;
+    padding: 1px 6px;
+}}
+QPushButton#contextButton {{
+    background: {c['panel']};
+    color: {c['fg']};
+    border: 1px solid {c['border']};
+    border-radius: {r['sm']}px;
+    padding: 3px 8px;
+}}
+QPushButton#contextButton:hover {{
+    background: {c['hover']};
+}}
+QPushButton#contextButton:disabled {{
+    color: {c['fg_dim']};
+}}
 QLabel#paletteTitle {{
     color: {c['fg']};
     font-size: {t['font_size']['lg']}px;

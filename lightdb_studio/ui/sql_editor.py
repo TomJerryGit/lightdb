@@ -1024,6 +1024,7 @@ class SQLEditor(QPlainTextEdit):
     def set_sql(self, sql: str):
         self.setPlainText(sql)
         self.clear_error_highlight()
+        self.document().setModified(False)
 
     def append_sql(self, sql: str):
         cur = self.textCursor()

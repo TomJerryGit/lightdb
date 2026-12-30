@@ -47,6 +47,8 @@ from ..utils.i18n import i18n, STRINGS
 from ..utils.history import QueryHistory
 from .theme import theme_color
 from .main_window_menu import MainWindowMenuMixin
+from .main_window_context import MainWindowContextMixin
+from .main_window_query_tabs import MainWindowQueryTabsMixin
 from .main_window_status import (
     MainWindowStatusMixin, StatusLineEdit, cursor_status_text,
 )
@@ -130,7 +132,8 @@ class _CategoryLoadSignals(QObject):
 
 
 
-class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
+class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin,
+                 MainWindowContextMixin, MainWindowQueryTabsMixin, QMainWindow):
     """LightDB Studio 主窗口"""
 
     def __init__(self, config):
@@ -509,6 +512,8 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         # 环境条
         self.env_bar = EnvironmentBar(self.env_mgr)
         self.env_bar.environment_changed.connect(self._on_env_changed)
+        self.env_bar.setVisible(False)
+        self._install_context_bar()
 
         # 添加一个空白查询标签
         self._add_new_query_tab(auto_switch=True)
@@ -624,7 +629,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             ribbon.show_group(group)
         env_action = getattr(self, '_env_action', None)
         if env_action is not None:
-            env_action.setVisible(group == '连接')
+            env_action.setVisible(False)
         if group == '表':
             self._show_table_list()
         elif group in ('用户', '报表', '备份', '计划', '模型'):
@@ -1067,6 +1072,8 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             pass
 
         idx = self.tabs.addTab(splitter, i18n.t('tab.query'))
+        self._register_query_tab(splitter, editor, result)
+        self._bind_context_editor(editor)
         # P2 i18n / 可访问性：编辑器空态提示 + accessibleName
         try:
             editor.setPlaceholderText(i18n.t('editor.empty_hint'))
@@ -1285,60 +1292,6 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         act.triggered.connect(lambda: self._add_new_query_tab(True))
         menu.exec(bar.mapToGlobal(pos))
 
-    def _close_other_tabs(self, keep_index):
-        if not (0 <= keep_index < self.tabs.count()):
-            return
-        for index in range(self.tabs.count() - 1, -1, -1):
-            if index != keep_index:
-                self._close_tab(index)
-
-    def _close_all_tabs(self):
-        for index in range(self.tabs.count() - 1, -1, -1):
-            self._close_tab(index)
-        if self.tabs.count() == 1 and not isinstance(
-                self.tabs.widget(0), QSplitter):
-            widget = self.tabs.widget(0)
-            self.tabs.removeTab(0)
-            if widget is not None:
-                widget.deleteLater()
-        if self.tabs.count() == 0:
-            self._add_new_query_tab(True)
-            return
-        editor, result = self._current_widgets()
-        if editor is not None:
-            try:
-                editor.clear()
-            except Exception:
-                pass
-        if result is not None and hasattr(result, 'show_message'):
-            try:
-                result.show_message('执行查询后，结果显示在这里')
-            except Exception:
-                pass
-
-    def _close_tab(self, idx):
-        if self.tabs.count() <= 1:
-            return
-        widget = self.tabs.widget(idx)
-        # task-89：先显式释放结果模型（10 万行不再挂在 QTableView 上），
-        # 再 removeTab/deleteLater，避免关闭后 RSS 不回落。
-        try:
-            if isinstance(widget, QSplitter):
-                result = widget.widget(1)
-                if hasattr(result, 'release'):
-                    result.release()
-                editor = widget.widget(0)
-                if hasattr(editor, 'setParent'):
-                    editor.setParent(None)
-                    editor.deleteLater()
-            elif isinstance(widget, DataEditor):
-                pass
-        finally:
-            self.tabs.removeTab(idx)
-            if widget is not None:
-                widget.setParent(None)
-                widget.deleteLater()
-
     def _update_window_title(self, conn_name=''):
         base = f"{i18n.t('app.title')} v{_STUDIO_VERSION}"
         self.setWindowTitle(f"{base} - {conn_name}" if conn_name else base)
@@ -1366,6 +1319,10 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
 
     @timed('tab-change')
     def _on_tab_changed(self, idx):
+        try:
+            self._refresh_context_bar()
+        except Exception:
+            pass
         conn = self._get_current_conn()
         self._refresh_connection_status()
         if (getattr(self, '_table_list_widget', None) is not None
@@ -1762,7 +1719,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
                 and last not in names:
             names.append(last)
         if not names:
-            act = menu.addAction('（暂无最近连接）')
+            act = menu.addAction(i18n.t('menu.recent_connections_empty'))
             act.setEnabled(False)
             return
         for name in names[:10]:
@@ -1778,7 +1735,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         except Exception:
             entries = []
         if not entries:
-            act = menu.addAction('（暂无最近查询）')
+            act = menu.addAction(i18n.t('menu.recent_sql_empty'))
             act.setEnabled(False)
             return
         for entry in entries:
@@ -2261,6 +2218,10 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             self._cancel_action.setEnabled(bool(busy))
         for action in self._query_action_widgets():
             action.setEnabled(not busy)
+        try:
+            self._on_query_busy_changed()
+        except Exception:
+            pass
 
     def _start_worker(self, worker, ctx):
         """登记 worker/上下文、接信号、启动线程池任务（公共路径）。"""
@@ -2847,6 +2808,10 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             return
         with open(path, 'w', encoding='utf-8') as f:
             f.write(editor.toPlainText())
+        try:
+            editor.document().setModified(False)
+        except Exception:
+            pass
         self.status_label.setText(
             i18n.t('status.saved').format(path=path))
 
@@ -2856,6 +2821,10 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         if env is None:
             return
         if env.connection and env.connection in self.object_tree.connections:
+            try:
+                self.object_tree.select_connection(env.connection)
+            except Exception:
+                pass
             conn = self.object_tree.connections[env.connection]
             if env.database:
                 try:
@@ -2866,6 +2835,10 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         self.status_label.setText(
             i18n.t('status.current_environment').format(
                 name=f'{env.icon} {env.label}'))
+        try:
+            self._refresh_context_bar()
+        except Exception:
+            pass
 
     # ==================== 右键 Tab 切换 ====================
 
@@ -3195,8 +3168,10 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         self._prune_extra_windows()
         count = 0
         for index in range(self.tabs.count()):
-            title = self.tabs.tabText(index).strip() or f'标签 {index + 1}'
-            act = menu.addAction(f'标签: {title}')
+            title = self.tabs.tabText(index).strip() or i18n.t(
+                'menu.window_tab_default').format(index=index + 1)
+            act = menu.addAction(
+                i18n.t('menu.window_tab_item').format(title=title))
             act.triggered.connect(
                 lambda _checked=False, idx=index:
                 self._activate_tab(idx))
@@ -3207,13 +3182,14 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             menu.addSeparator()
             for win in extra:
                 title = win.windowTitle().strip() or 'LightDB Studio'
-                act = menu.addAction(f'窗口: {title}')
+                act = menu.addAction(
+                    i18n.t('menu.window_window_item').format(title=title))
                 act.triggered.connect(
                     lambda _checked=False, w=win:
                     self._activate_window(w))
                 count += 1
         if count == 0:
-            act = menu.addAction('（无窗口）')
+            act = menu.addAction(i18n.t('menu.window_no_windows'))
             act.setEnabled(False)
 
     def _activate_tab(self, index):
@@ -3276,7 +3252,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         except Exception:
             presets = {}
         if not presets:
-            act = menu.addAction('（暂无保存的布局）')
+            act = menu.addAction(i18n.t('menu.layout_no_presets'))
             act.setEnabled(False)
             return
         for name in sorted(presets):
@@ -3682,6 +3658,34 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
                         act.setText(strip_emoji(i18n.t(key)))
         except Exception:
             pass
+        try:
+            self._populate_examples_menu()
+        except Exception:
+            pass
+        try:
+            self._clear_fallback_menu()
+            for menu in self.menuBar().findChildren(QMenu):
+                if menu.property('dynamicMenu'):
+                    old_actions = [
+                        act for act in menu.children()
+                        if isinstance(act, QAction)
+                        and act is not menu.menuAction()]
+                    menu.clear()
+                    # Actions shared with the fallback menu can outlive
+                    # QMenu.clear(); detach them so the next palette scan
+                    # cannot pick up a stale language variant.
+                    for act in old_actions:
+                        try:
+                            from shiboken6 import isValid, delete
+                            if not isValid(act):
+                                continue
+                            act.setParent(None)
+                            if isValid(act):
+                                delete(act)
+                        except Exception:
+                            pass
+        except Exception:
+            pass
         tb = getattr(self, '_ribbon', None)
         if tb is not None:
             tb.setWindowTitle(i18n.t('toolbar.title'))
@@ -3742,6 +3746,10 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
                         result.show_message(i18n.t('result.empty'))
                 except Exception:
                     pass
+        try:
+            self._refresh_all_query_tabs()
+        except Exception:
+            pass
         # 可访问性名称
         self.setAccessibleName(i18n.t('a11y.main_window'))
         self.tabs.setAccessibleName(i18n.t('a11y.tabs'))
@@ -4064,10 +4072,10 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             tray = QSystemTrayIcon(icon, self)
             tray.setToolTip('LightDB Studio')
             menu = QMenu(self)
-            show_action = menu.addAction('显示主窗口')
+            show_action = menu.addAction(i18n.t('menu.tray_show'))
             show_action.triggered.connect(self._show_from_tray)
             menu.addSeparator()
-            quit_action = menu.addAction('退出')
+            quit_action = menu.addAction(i18n.t('action.exit'))
             quit_action.triggered.connect(self.close)
             tray.setContextMenu(menu)
             tray.activated.connect(
@@ -4201,6 +4209,11 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         self.force_show()
 
     def closeEvent(self, event):
+        if not getattr(self, '_skip_close_event_guard', False):
+            if not self._confirm_close_query_tabs(
+                    range(self.tabs.count())):
+                event.ignore()
+                return
         try:
             from .layout_store import save_window_state
             save_window_state(self)

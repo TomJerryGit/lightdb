@@ -1053,6 +1053,19 @@ class ObjectTree(QWidget):
             except Exception as e:                    # noqa: BLE001
                 QMessageBox.critical(self, i18n.t('msg.title.error'), str(e))
 
+    def switch_database(self, db_name):
+        """Public non-modal database switch used by the context bar."""
+        conn = self.get_current_connection()
+        if conn is None or not db_name:
+            return False
+        try:
+            conn.switch_database(db_name)
+            self.clear_table_cache()
+            self.database_switched.emit(str(db_name))
+            return True
+        except Exception:
+            return False
+
     def _reload_table(self, item):
         """刷新此表：强制丢弃缓存并重新加载列/索引/触发器。"""
         self._load_table_children(item, force=True)

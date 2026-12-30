@@ -212,6 +212,7 @@ def validate_examples():
     return {'ok': not errors, 'errors': errors, 'count': len(EXAMPLES)}
 
 
-def example_menu_entries():
-    """菜单用：[(id, 标题)]。"""
-    return [(e['id'], e['title']) for e in EXAMPLES]
+def example_menu_entries(lang='zh_CN'):
+    """菜单用：[(id, 标题)]；英文界面返回英文标题。"""
+    return [(e['id'], localized_example(e, lang)['title'])
+            for e in EXAMPLES]
