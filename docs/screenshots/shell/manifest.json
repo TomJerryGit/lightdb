@@ -1,0 +1,41 @@
+{
+  "schema": "lightdb-shell-screenshots/1",
+  "files": {
+    "main_window_light_100": {
+      "sha256": "8ea7e4305eb8f6e797f31fc76a74ecc6866be9d265d00fed172edb2c97102439",
+      "width": 1440,
+      "height": 900,
+      "bytes": 39753
+    },
+    "main_window_light_125": {
+      "sha256": "d7a97d6dd4ed9b9f1f017eeb213ff199f2cd96f7b41c9985109fd6054233d1e0",
+      "width": 1800,
+      "height": 1125,
+      "bytes": 61745
+    },
+    "main_window_light_150": {
+      "sha256": "e2230a3d5296ed242147b0d30faa94532a4b3fcbc039de9b4b361023ccd9273d",
+      "width": 2160,
+      "height": 1350,
+      "bytes": 74592
+    },
+    "main_window_dark_100": {
+      "sha256": "73f53c60918d54e2874d3618773c1a4064b9fec25d10f5c9be2b95fa8a2065fe",
+      "width": 1440,
+      "height": 900,
+      "bytes": 38906
+    },
+    "command_palette_light_100": {
+      "sha256": "6ea62bc8796b67bb4da9aaaac8abb3d216db30d1df56b238be6b79b57cfd5c34",
+      "width": 720,
+      "height": 520,
+      "bytes": 23232
+    },
+    "command_palette_dark_100": {
+      "sha256": "c17a59671b69e1a5b759d94e38ba828e5811936827532ec8de2f3b613221374f",
+      "width": 720,
+      "height": 520,
+      "bytes": 22970
+    }
+  }
+}

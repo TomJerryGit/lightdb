@@ -40,9 +40,10 @@ def png_size(path: Path) -> tuple[int, int]:
     return struct.unpack('>II', data[16:24])
 
 
-def build_manifest(shots: Path = SHOTS) -> dict:
+def build_manifest(shots: Path = SHOTS, expected=EXPECTED,
+                   schema='lightdb-en-screenshots/1') -> dict:
     files = {}
-    for name in EXPECTED:
+    for name in expected:
         p = shots / f'{name}.png'
         if not p.exists():
             raise FileNotFoundError(p)
@@ -54,17 +55,18 @@ def build_manifest(shots: Path = SHOTS) -> dict:
             'height': h,
             'bytes': len(data),
         }
-    return {'schema': 'lightdb-en-screenshots/1', 'files': files}
+    return {'schema': schema, 'files': files}
 
 
-def verify(shots: Path = SHOTS, manifest_path: Path = MANIFEST) -> dict:
+def verify(shots: Path = SHOTS, manifest_path: Path = MANIFEST,
+           expected=EXPECTED) -> dict:
     errors = []
     if not manifest_path.exists():
         return {'ok': False, 'errors': [f'missing {manifest_path}']}
     manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
     files = manifest.get('files') or {}
-    expected_names = set(EXPECTED)
-    for name in EXPECTED:
+    expected_names = set(expected)
+    for name in expected:
         p = shots / f'{name}.png'
         if not p.exists():
             errors.append(f'missing {p.name}')
@@ -157,10 +159,10 @@ def pixel_diff(a_path: Path, b_path: Path, tolerance: int = 0,
 
 def pixel_compare(baseline: Path = SHOTS, shots: Path = SHOTS,
                   max_diff_ratio: float = 0.005, tolerance: int = 0,
-                  diff_dir: Path = None) -> dict:
+                  diff_dir: Path = None, expected=EXPECTED) -> dict:
     results = {}
     errors = []
-    for name in EXPECTED:
+    for name in expected:
         base = baseline / f'{name}.png'
         cur = shots / f'{name}.png'
         if not base.exists():

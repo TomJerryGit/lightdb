@@ -6,6 +6,7 @@ progressive disclosure: the underlying widgets/signals stay compatible.
 """
 from PySide6.QtWidgets import QMenu, QToolButton
 
+from .design_system import IconButton
 from ..utils.i18n import i18n
 
 
@@ -89,12 +90,8 @@ def install_more_menu(tree):
     bar = tree.group_filter.parentWidget()
     if bar is None or bar.layout() is None:
         return None
-    button = QToolButton(bar)
+    button = IconButton('more', i18n.t('tree.more_tip'), parent=bar)
     button.setObjectName('treeMoreButton')
-    button.setText('⋯')
-    button.setToolTip(i18n.t('tree.more_tip'))
-    button.setAccessibleName(i18n.t('tree.more_tip'))
-    button.setAutoRaise(True)
     button.setPopupMode(QToolButton.InstantPopup)
     menu = QMenu(button)
     menu.aboutToShow.connect(

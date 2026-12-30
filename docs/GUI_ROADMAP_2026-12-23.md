@@ -599,3 +599,47 @@ v4.1.1，但不能把未验收的默认布局带进正式版本。
   27:11；worktree 2349/51/1，28:56 / 28:25）。
 - 发布：4.3.0 安装包 63,399,415 B、便携 zip 88,219,733 B、
   wheel 1,733,690 B；未签名 beta。
+
+## 19. 设计系统与主窗壳层（v4.4.0 里程碑一，2026-12-30）
+
+证据见 [GUI_ACCEPTANCE_V4.4.0_M1_2026-12-30](GUI_ACCEPTANCE_V4.4.0_M1_2026-12-30.md)。
+本条为本地里程碑，**未升版、未打 tag、未发布**（版本仍为 4.3.0）。
+
+- 令牌/组件：token 扩展间距/圆角/字号/字重/图标/动效/chip/button；四个
+  主题补齐 surface/border_strong 与 success/warning/danger/info/neutral
+  语义色；新增 `design_system.py` 的 IconButton/SearchField/StatusChip 与
+  5 个 SVG 图标，接入对象树、菜单入口、状态栏和命令面板。
+- 主入口：菜单栏默认隐藏，Ribbon 分类条 + “菜单”按钮/F10 备用菜单；
+  `_register_window_shortcuts` 把带快捷键动作注册到窗口，隐藏菜单栏后
+  Ctrl+K/Ctrl+N/F5 等仍生效；备用菜单叶子复用原始 QAction（快捷键提示、
+  启用/勾选状态保留）；主窗 4425/4500 行。
+- 状态栏：光标/库/连接改为语义 StatusChip，新增 `Ctrl+K 命令` 入口；
+  展开库/过程目录、打开表与右键切库都会发出 `database_switched` 并刷新
+  状态与缓存；schema 缓存按连接身份+当前库作用域校验；查询/数据编辑器
+  标签 tooltip 走 i18n。
+- 命令面板：无边框 720×520 + 双行委托 + 空态；命令服务跳过菜单容器、去重、
+  补充 ASCII 关键词，并追加当前连接/库作用域内的 schema 表（最多 200）、
+  连接切换、分类切换命令；列表最多渲染 200 行且计数一致。真实桌面演示库
+  136 项（“表”分类下 129 项）；`settings` → 设置… → Enter 打开设置、
+  Esc 返回，Ctrl+K/Ctrl+N/F10 均通过；无连接 Shell 基线 121 项。
+- 基线：新增 `docs/screenshots/shell/` 6 张（浅色 100/125/150%、深色 100%、
+  命令面板浅/深 100%），manifest `lightdb-shell-screenshots/1`；CI 增加
+  `check_shell_baseline.py`；11 张英文基线因壳层变化重拍。
+- 只读复核补修：`_on_tab_changed` 删除 `conn` 后切“表”分类会
+  `UnboundLocalError`；备用菜单克隆动作导致打开 F10 后命令面板重复；表命令
+  跨连接/旧库；库 chip 仅右键切库时刷新；面板计数与数据编辑器 tooltip。
+  均已修复并测试。
+- 测试：新增 15 项（`test_ui_shell_4_4_0.py` 11、`test_shell_baseline.py` 3、
+  `test_object_tree_state.py` +1）；GUI/对象树 26 文件 **313 passed**
+  （393.88s，`ui_shell_broad2.log`）；全量主仓一次 **2365 passed, 50 skipped,
+  1 xfailed, 0 failed**（27:16）；静态门禁全过；详见验收文档 §5。
+- 真实桌面（2026-12-30，工作树源码、Medium、独立 profile、8898 演示库副本
+  3 张表，原 `data_demo` 未改）：截图见验收文档 §6。初轮验证 Ctrl+K/
+  settings/Enter/Esc/F10/Ctrl+N；修复后复验“表”分类可打开（3 张表）且
+  F10 后搜索 settings 仍为 1 项；对象树展开的库 chip 桌面更新因 UIA 未能
+  实际展开节点而只有测试证据。初轮观察：自动连接后 `库: 未选择` 缺少直接
+  选库入口、136 项首屏被连接管理占据、英文面板暴露旧中文菜单动作、查询
+  标签缺 dirty/运行标记与关闭保护。
+- 4.5.0 建议（待确认）：“查询工作区上下文与入口收口”——单一连接/库/环境
+  上下文栏与执行组、查询标签 dirty/运行与关闭保护、命令面板常用/最近与
+  分类、英文动作 i18n 收口；对象浏览器/结果区留到 4.6.0。详见验收文档 §8。

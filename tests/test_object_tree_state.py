@@ -373,3 +373,19 @@ def test_current_connection_only_search_scope():
                    for i in visible)
     finally:
         tree.close()
+
+
+def test_database_switch_signal_from_tree_paths():
+    """Shell context refresh depends on these emits (v4.4.0 milestone 1)."""
+    qapp()
+    tree = _setup_tree()
+    try:
+        seen = []
+        tree.database_switched.connect(seen.append)
+        tree._load_db_children(_node(tree, NODE_DB, 'db1'))
+        assert seen == ['db1']
+        tree.select_connection('c1')
+        tree._switch_database('db2')
+        assert seen == ['db1', 'db2']
+    finally:
+        tree.close()

@@ -139,6 +139,8 @@ jobs:
 
       - name: English screenshot baseline manifest
         run: python scripts/check_screenshot_baseline.py
+      - name: Shell screenshot baseline manifest
+        run: python scripts/check_shell_baseline.py
 
       - name: GUI smoke (offscreen, fail fast)
         env:

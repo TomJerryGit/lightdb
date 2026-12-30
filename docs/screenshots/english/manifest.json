@@ -2,70 +2,70 @@
   "schema": "lightdb-en-screenshots/1",
   "files": {
     "main_window": {
-      "sha256": "363f76491d102297f1246b8edca4cb81fa01794690ea7a4f47db144b8b6bb70d",
+      "sha256": "8acfe5baebf14eedeb8d588c6c30827e30e1d446d26147c5c03b7b042bd803ad",
       "width": 1148,
       "height": 760,
-      "bytes": 39156
+      "bytes": 39074
     },
     "connection": {
-      "sha256": "82d8590ab03c658ecd19e2225022e321d11928f2a0d3e7ad1ccb1c1f4759bfd2",
+      "sha256": "dbf0126d444019c3ee4d8ed38d86fb1bfc720d026ad908f8ff233e3f9df9e9ce",
       "width": 680,
       "height": 430,
-      "bytes": 25832
+      "bytes": 27499
     },
     "table_designer": {
-      "sha256": "3e4c060e048a6f6d98ce64d4b46c2a5034e205d513ca97e860648a5e73a61e31",
+      "sha256": "f82528f06e798503e081c6016e9c189d0fd5d029d06f882590e7248b9b510bcd",
       "width": 1000,
       "height": 780,
-      "bytes": 20101
+      "bytes": 21049
     },
     "settings": {
-      "sha256": "5ea7ac99eef91bc3504d6c5e394ffd70f5d9e393b42438b7aefdaaef4f09f9fa",
+      "sha256": "c7599b7491a0b3125ea6c804bf03de067d9c0d1e257d5d1368394f74ae3a5014",
       "width": 420,
-      "height": 396,
-      "bytes": 26940
+      "height": 401,
+      "bytes": 27634
     },
     "snapshot": {
-      "sha256": "ceee89cf80a3b6fa088b953fa656a3af2487e05db4cfe8a413ee3f3bb796cda1",
+      "sha256": "733277af48d2d7577b90dca5c61b55f3a9c063591ccbeda77f2ba1ae1c6bd0a2",
       "width": 720,
-      "height": 659,
-      "bytes": 45270
+      "height": 664,
+      "bytes": 46428
     },
     "ai_sql": {
-      "sha256": "be5fbff44e98252c95f50f89eab5dde28567622c5ef93a1c197652a6432f34d6",
+      "sha256": "b5fa88e80d9228e96cf4a2947f4fb516b14b9564934071b129a9bd04aa4288ca",
       "width": 980,
       "height": 760,
-      "bytes": 38342
+      "bytes": 39333
     },
     "toolbox": {
-      "sha256": "4aad6d091c6b655a0b699d371d9b71fda153fb6e6a5be88cb0d0611e17bd87f9",
+      "sha256": "95dadb6d6241ff47e783163a37595026e4e342dbf2634ea5b9e6a9cd3eede631",
       "width": 820,
       "height": 620,
-      "bytes": 14201
+      "bytes": 15008
     },
     "query_builder": {
-      "sha256": "6e7a008a41849fb3f89487db04e090f782528df5ff511ea6d441c70ca5fd6cef",
+      "sha256": "ded47d31ef74c286c52916f42af241cfa0fe8320088c2885d57e06cd00e8dc9c",
       "width": 900,
       "height": 700,
-      "bytes": 27659
+      "bytes": 28635
     },
     "chart": {
-      "sha256": "9a7d3a983d8c9b265da0d1cc85dee25f74c7ef8928c5be766faa51431bbbe6d2",
+      "sha256": "d402a18096f52f529b89c5af98ab08398341ed4dc7610bfdb1425e258c250415",
       "width": 980,
       "height": 700,
-      "bytes": 25667
+      "bytes": 26413
     },
     "audit": {
-      "sha256": "533314ae0ed8481154448528fcb3d25817bbc2f6541b6f525f094024c3b31335",
+      "sha256": "00a8d241a486bf90cd35d75a48364f8fee5c0dcc3669f602e423f99936d788ce",
       "width": 1100,
       "height": 720,
-      "bytes": 22466
+      "bytes": 23355
     },
     "health": {
-      "sha256": "8aa52ec0e47ba72b2c3bcdcc3200a7b976c3c4320f142a10a9ed401a748fc97b",
+      "sha256": "0d7e41681747ab4e65a4836cc1258ff05f3bf8814fe74bc0483d958ffa9db783",
       "width": 940,
       "height": 680,
-      "bytes": 19640
+      "bytes": 20036
     }
   }
 }

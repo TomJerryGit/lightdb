@@ -16,6 +16,7 @@ REQUIRED_ICONS = [
     'connect', 'new_connection', 'edit_connection', 'refresh',
     'new_table', 'design_table', 'import', 'export', 'backup',
     'new_query', 'execute', 'explain', 'ai', 'settings', 'panel',
+    'search', 'menu', 'more', 'command', 'close',
 ]
 
 

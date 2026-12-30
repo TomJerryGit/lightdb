@@ -2,9 +2,10 @@
 
 运行时翻译桥接层已移除；状态文案一律走 `i18n.t`。
 """
-from PySide6.QtWidgets import QLabel, QLineEdit, QStatusBar
+from PySide6.QtWidgets import QLineEdit, QSplitter, QStatusBar
 
 from ..utils.i18n import i18n
+from .design_system import IconButton, StatusChip
 from .theme import theme_color
 
 
@@ -46,12 +47,81 @@ class MainWindowStatusMixin:
                 "QLineEdit { background: transparent; border: none; color: %s; }"
                 % theme_color('fg'))
             sb.addWidget(self.status_label)
-            self.cursor_label = QLabel('')
-            self.cursor_label.setStyleSheet(
-                'color: %s;' % theme_color('fg_dim'))
+            self.cursor_label = StatusChip('', 'neutral')
             sb.addPermanentWidget(self.cursor_label)
-            self.conn_label = QLabel(i18n.t('status.disconnected'))
+            self.db_label = StatusChip('', 'neutral')
+            sb.addPermanentWidget(self.db_label)
+            self.conn_label = StatusChip(
+                i18n.t('status.disconnected'), 'neutral')
             sb.addPermanentWidget(self.conn_label)
+            self.command_hint = IconButton(
+                'command', i18n.t('status.command_hint_tip'),
+                text=i18n.t('status.command_hint'),
+                parent=self, accessible_name=i18n.t('status.command_hint_tip'))
+            self.command_hint.setObjectName('statusCommandHint')
+            self.command_hint.clicked.connect(self._open_command_palette)
+            sb.addPermanentWidget(self.command_hint)
+
+    def _refresh_connection_status(self):
+        """Refresh status chips/title from the selected tree connection."""
+        conn = self._get_current_conn() if hasattr(self, '_get_current_conn') \
+            else None
+        connected = bool(conn is not None and self._conn_ui_connected(conn))
+        if connected:
+            info = conn.config
+            self.conn_label.setText(
+                i18n.t('status.connected_full').format(
+                    name=info.name, host=info.host, port=info.port))
+            try:
+                self._update_window_title(info.name)
+            except Exception:
+                pass
+        else:
+            self.conn_label.setText(i18n.t('status.unconnected'))
+            try:
+                self._update_window_title()
+            except Exception:
+                pass
+        self.conn_label.setToolTip(self.conn_label.text())
+        self._refresh_status_context(conn, connected)
+
+    def _refresh_status_context(self, conn=None, connected=None):
+        """Refresh database chip, command hint and query-tab tooltips."""
+        try:
+            hint_tip = i18n.t('status.command_hint_tip')
+            self.command_hint.setText(i18n.t('status.command_hint'))
+            self.command_hint.setToolTip(hint_tip)
+            self.command_hint.setAccessibleName(hint_tip)
+            if connected is None:
+                if conn is None and hasattr(self, '_get_current_conn'):
+                    conn = self._get_current_conn()
+                connected = bool(
+                    conn is not None and self._conn_ui_connected(conn))
+            if connected and conn is not None:
+                info = conn.config
+                db_name = str(getattr(info, 'database', '') or '')
+                display_db = db_name or i18n.t('status.no_database')
+                self.db_label.setText(
+                    i18n.t('status.database_context').format(name=display_db))
+                self.db_label.setTone('info' if db_name else 'neutral')
+                self.conn_label.setTone('success')
+                conn_name = str(getattr(info, 'name', '') or '')
+            else:
+                display_db = i18n.t('status.no_database')
+                self.db_label.setText(
+                    i18n.t('status.database_context').format(name=display_db))
+                self.db_label.setTone('neutral')
+                self.conn_label.setTone('neutral')
+                conn_name = i18n.t('status.unconnected')
+            tip = i18n.t('tab.query_tooltip').format(
+                name=conn_name, database=display_db)
+            for i in range(self.tabs.count()):
+                widget = self.tabs.widget(i)
+                if isinstance(widget, QSplitter) and \
+                        widget.widget(0) is not None:
+                    self.tabs.setTabToolTip(i, tip)
+        except Exception:
+            pass
 
     def _update_cursor_status(self, editor=None):
             if editor is None:
@@ -68,8 +138,11 @@ class MainWindowStatusMixin:
                 self.status_label.setStyleSheet(
                     "QLineEdit { background: transparent; border: none; "
                     "color: %s; }" % theme_color('fg'))
-                self.cursor_label.setStyleSheet(
-                    'color: %s;' % theme_color('fg_dim'))
+                from .design_system import IconButton, SearchField
+                for button in self.findChildren(IconButton):
+                    button.refresh_icon()
+                for field in self.findChildren(SearchField):
+                    field.refresh_icon()
             except Exception:
                 pass
 
@@ -89,4 +162,4 @@ class MainWindowStatusMixin:
             self.status_label.setToolTip(text if tooltip is None else tooltip)
             self.status_label.setStyleSheet(
                 "QLineEdit { background: transparent; border: none; color: %s; }"
-                % ('#f48771' if error else theme_color('fg')))
+                % (theme_color('danger_fg') if error else theme_color('fg')))

@@ -174,7 +174,8 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
 
         # ---------- P1-3 schema 缓存（自动补全用） ----------
         # 后台线程刷新（DB 查询不占 UI 线程）；编辑器补全只读这份内存缓存。
-        self._schema_cache = {'tables': [], 'columns': {}, 'ts': 0.0}
+        self._schema_cache = {'tables': [], 'columns': {}, 'scope': None,
+                              'ts': 0.0}
         self._schema_lock = threading.Lock()
         self._schema_thread = None
 
@@ -364,6 +365,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
                     str(e) for e in errors), file=sys.stderr)
         except Exception as e:                        # noqa: BLE001
             print('插件 action 安装异常: %s' % e, file=sys.stderr)
+        self._register_window_shortcuts()
 
 
     # ==================== 上下文 ====================
@@ -391,6 +393,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         self.object_tree.new_connection_requested.connect(
             self._new_connection)
         self.object_tree.notified.connect(self._toast)
+        self.object_tree.database_switched.connect(self._on_database_switched)
         self.object_tree.query_requested.connect(self._on_query_requested)
         self.object_tree.new_query_requested.connect(self._open_sql_in_new_tab)
         # G1：对象树里的设计表/导入/导出动作接线到现有实现
@@ -961,43 +964,6 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         elif group == '模型':
             self._open_er_diagram()
 
-    def _open_command_palette(self):
-        from .command_palette import Command, CommandPalette
-        commands = []
-        seen = set()
-        for action in self.findChildren(QAction):
-            if action is None or action.isSeparator() or not action.isEnabled():
-                continue
-            text = action.text().replace('&', '').strip()
-            if not text:
-                continue
-            shortcut = action.shortcut().toString()
-            key = (text, shortcut)
-            if key in seen:
-                continue
-            seen.add(key)
-            commands.append(Command(
-                title=text, shortcut=shortcut,
-                subtitle=action.toolTip() or '',
-                callback=(lambda a=action: a.trigger())))
-        conn = self._get_current_conn()
-        if conn is not None:
-            try:
-                tables = list(conn.get_tables() or [])
-            except Exception:
-                tables = []
-            for table in tables[:300]:
-                commands.append(Command(
-                    title=f'打开表: {table}', subtitle='数据编辑器',
-                    callback=(lambda t=table: self._open_data_editor(t))))
-        for group in ('用户', '报表', '备份', '计划', '模型'):
-            commands.append(Command(
-                title=f'切换到分类: {group}',
-                callback=(lambda g=group: self._select_navicat_category(g))))
-        palette = CommandPalette(self)
-        palette.set_commands(commands)
-        palette.exec()
-
     def _customize_toolbar(self):
         from .toolbar import RibbonCustomizeDialog
         self.ribbon                              # 确保已构建
@@ -1255,9 +1221,12 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         if target_db.lower() == 'information_schema':
             self._open_information_schema_table(table_name)
             return
+        previous_db = str(getattr(conn.config, 'database', '') or '')
         if db_name:
             try:
                 conn.switch_database(db_name)
+                if str(db_name) != previous_db:
+                    self._refresh_schema_cache_async(conn)
             except Exception:
                 pass
         try:
@@ -1268,7 +1237,8 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
 
         editor = DataEditor(conn, table_name, cols_meta)
         idx = self.tabs.addTab(editor, f"📋 {table_name}")
-        self.tabs.setTabToolTip(idx, f"数据编辑器: {table_name}")
+        self.tabs.setTabToolTip(
+            idx, i18n.t('tab.data_tooltip').format(table=table_name))
         self.tabs.setCurrentIndex(idx)
 
     @staticmethod
@@ -1397,15 +1367,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
     @timed('tab-change')
     def _on_tab_changed(self, idx):
         conn = self._get_current_conn()
-        if self._conn_ui_connected(conn):
-            info = conn.config
-            self.conn_label.setText(
-                i18n.t('status.connected_full').format(
-                    name=info.name, host=info.host, port=info.port))
-            self._update_window_title(info.name)
-        else:
-            self.conn_label.setText(i18n.t('status.unconnected'))
-            self._update_window_title()
+        self._refresh_connection_status()
         if (getattr(self, '_table_list_widget', None) is not None
                 and self.tabs.currentWidget() is self._table_list_widget):
             self._table_list_widget.refresh(conn)
@@ -1516,6 +1478,34 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
                        (self._schema_cache.get('columns') or {}).items()}
         return tables, columns
 
+    @staticmethod
+    def _schema_connection_scope(conn):
+        """Cache scope: connection identity fields + active database."""
+        info = getattr(conn, 'config', None)
+        if info is None:
+            return None
+        try:
+            port = int(getattr(info, 'port', 0) or 0)
+        except (TypeError, ValueError):
+            port = 0
+        return (str(getattr(info, 'name', '') or ''),
+                str(getattr(info, 'host', '') or ''),
+                port,
+                str(getattr(info, 'user', '') or ''),
+                str(getattr(info, 'database', '') or ''))
+
+    def _schema_snapshot_for_current(self, conn=None):
+        """Return the snapshot only when cache matches conn + its current DB."""
+        conn = conn if conn is not None else self._get_current_conn()
+        if conn is None:
+            return [], {}
+        scope = self._schema_connection_scope(conn)
+        with self._schema_lock:
+            cached_scope = self._schema_cache.get('scope')
+        if cached_scope is None or cached_scope != scope:
+            return [], {}
+        return self._schema_snapshot()
+
     def _refresh_schema_cache_async(self, conn=None, max_tables: int = 200):
         """后台线程刷新库/表/列缓存（供自动补全）；失败静默保留旧缓存。"""
         conn = conn or self._get_current_conn()
@@ -1523,6 +1513,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             return False
         if self._schema_thread is not None and self._schema_thread.is_alive():
             return False
+        scope = self._schema_connection_scope(conn)
 
         def _worker():
             tables, columns = [], {}
@@ -1537,8 +1528,11 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             except Exception:
                 return
             with self._schema_lock:
+                # A database switch while loading makes this snapshot stale.
+                if self._schema_connection_scope(conn) != scope:
+                    return
                 self._schema_cache = {'tables': tables, 'columns': columns,
-                                      'ts': time.time()}
+                                      'scope': scope, 'ts': time.time()}
 
         self._schema_thread = threading.Thread(
             target=_worker, name='studio-schema-cache', daemon=True)
@@ -1726,9 +1720,21 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
     def _on_tree_current_changed(self, current, _previous):
         if current is None:
             return
+        self._refresh_connection_status()
         data = current.data(0, Qt.UserRole)
         if data and data[0] == 'conn':
             self._remember_recent_connection(data[1])
+
+    def _on_database_switched(self, _db=''):
+        self._refresh_connection_status()
+        conn = self._get_current_conn()
+        if conn is None:
+            return
+        scope = self._schema_connection_scope(conn)
+        with self._schema_lock:
+            cached_scope = self._schema_cache.get('scope')
+        if cached_scope != scope:
+            self._refresh_schema_cache_async(conn)
 
     def _remember_recent_connection(self, name):
         if not name:
@@ -2854,6 +2860,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             if env.database:
                 try:
                     conn.switch_database(env.database)
+                    self._on_database_switched(env.database)
                 except Exception:
                     pass
         self.status_label.setText(
@@ -3695,6 +3702,11 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
                     btn.setText(label)
                     btn.setToolTip(label)
                     btn.setAccessibleName(label)
+        menu_btn = getattr(self, '_fallback_menu_btn', None)
+        if menu_btn is not None:
+            menu_btn.setText(i18n.t('toolbar.menu_button'))
+            menu_btn.setToolTip(i18n.t('toolbar.menu_tip'))
+            menu_btn.setAccessibleName(i18n.t('toolbar.menu_tip'))
         cancel = getattr(self, '_cancel_action', None)
         if cancel is not None:
             cancel.setToolTip(i18n.t('action.cancel_query_tip'))
@@ -3703,21 +3715,7 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
             self.status_label.text(), ('status.ready', 'status.executing'))
         if translated is not None:
             self.status_label.setText(translated)
-        connected_old = {STRINGS[lang]['status.connected'] for lang in STRINGS}
-        conn_text = self.conn_label.text()
-        if conn_text in connected_old:
-            self.conn_label.setText(i18n.t('status.connected'))
-        elif self._translate_state_text(
-                conn_text, ('status.disconnected',)) is not None:
-            self.conn_label.setText(i18n.t('status.disconnected'))
-        else:
-            # "已连接: name @ host:port" 这类前缀也随语言切换
-            for lang in STRINGS:
-                prefix = STRINGS[lang].get('status.connected') or ''
-                if prefix and conn_text.startswith(prefix):
-                    self.conn_label.setText(
-                        i18n.t('status.connected') + conn_text[len(prefix):])
-                    break
+        self._refresh_connection_status()
         # dock / 标签页标题
         try:
             self.tree_dock.setWindowTitle(i18n.t('tab.object_browser'))
@@ -4195,31 +4193,6 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin, QMainWindow):
         # 保住 Python 引用：PySide 下仅靠 C++ parent 时，连续创建多个
         # MainWindow 曾出现分组 QMenu 被提前回收、只剩“实用工具”的问题。
         self._tools_group_menus = groups
-
-    def _fill_fallback_menu(self, menu):
-        menu.clear()
-        for top in self.menuBar().actions():
-            source = top.menu()
-            if source is None:
-                continue
-            child = menu.addMenu(top.text().replace('&', ''))
-            self._copy_menu_actions(source, child)
-        if menu.isEmpty():
-            menu.addAction('（菜单尚未建立）').setEnabled(False)
-
-    def _copy_menu_actions(self, source, target):
-        for action in source.actions():
-            if action.isSeparator():
-                target.addSeparator()
-                continue
-            if action.menu() is not None:
-                submenu = target.addMenu(action.text().replace('&', ''))
-                self._copy_menu_actions(action.menu(), submenu)
-                continue
-            clone = target.addAction(
-                action.icon(), action.text().replace('&', ''))
-            clone.setEnabled(action.isEnabled())
-            clone.triggered.connect(action.trigger)
 
     def _activate_startup_window(self):
         self.force_show()

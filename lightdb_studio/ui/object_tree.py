@@ -5,9 +5,9 @@ from pathlib import Path
 
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout,
-    QMenu, QMessageBox, QInputDialog, QToolBar, QLineEdit,
+    QMenu, QMessageBox, QInputDialog, QToolBar,
     QPushButton, QHBoxLayout, QLabel, QApplication, QAbstractItemView,
-    QToolButton, QFileDialog, QComboBox, QSizePolicy,
+    QFileDialog, QComboBox, QSizePolicy,
 )
 from PySide6.QtCore import Qt, Signal, QTimer, QSize, QObject
 from PySide6.QtGui import (
@@ -22,6 +22,7 @@ from .state_views import EmptyStateLabel
 from .perf import timed
 from .object_tree_model import ObjectNode, ObjectTreeItem, ObjectTreeModel
 from .object_tree_view import _DraggableTree
+from .design_system import IconButton, SearchField
 
 
 # 2026-12-03：Navicat 风格单色树图标（不再用 emoji，颜色跟随主题）
@@ -165,6 +166,7 @@ class ObjectTree(QWidget):
     query_requested = Signal(str)            # sql（当前编辑器执行）
     new_query_requested = Signal(str)        # sql（新查询页，不自动执行）
     connection_selected = Signal(object)     # DBConnection
+    database_switched = Signal(str)
     # G1：把对象管理动作接到 MainWindow（设计表/导入/导出）
     design_table_requested = Signal(str, str, str)   # conn, db, table
     import_data_requested = Signal(str, str, str)
@@ -196,12 +198,10 @@ class ObjectTree(QWidget):
         bar_layout.setContentsMargins(4, 4, 4, 4)
         bar_layout.setSpacing(4)
 
-        self.filter_edit = QLineEdit()
+        self.filter_edit = SearchField(
+            i18n.t('tree.filter_placeholder'),
+            i18n.t('tree.filter_placeholder'))
         self.filter_edit.setMinimumWidth(90)
-        self.filter_edit.setPlaceholderText(
-            i18n.t('tree.filter_placeholder'))
-        self.filter_edit.setAccessibleName(
-            i18n.t('tree.filter_placeholder'))
         self.filter_edit.setClearButtonEnabled(True)
         self.filter_edit.textChanged.connect(self._apply_filter)
         self.filter_edit.returnPressed.connect(
@@ -221,23 +221,16 @@ class ObjectTree(QWidget):
             lambda _i: self._apply_group_filter())
         bar_layout.addWidget(self.group_filter)
 
-        new_btn = QToolButton()
-        new_btn.setText("＋")
-        new_btn.setFixedWidth(26)
-        new_btn.setAutoRaise(True)
-        new_btn.setToolTip(i18n.t('tree.new_tip'))
-        new_btn.setAccessibleName(i18n.t('tree.new_tip'))
+        new_btn = IconButton(
+            'new_connection', i18n.t('tree.new_tip'), parent=self)
+        new_btn.setFixedWidth(28)
         new_btn.clicked.connect(
             lambda: self.new_connection_requested.emit())
         bar_layout.addWidget(new_btn)
 
-        refresh_btn = QToolButton()
-        refresh_btn.setIcon(mono_tree_icon('refresh'))
-        refresh_btn.setIconSize(QSize(14, 14))
+        refresh_btn = IconButton(
+            'refresh', i18n.t('tree.refresh_tip'), parent=self)
         refresh_btn.setFixedWidth(28)
-        refresh_btn.setAutoRaise(True)
-        refresh_btn.setToolTip(i18n.t('tree.refresh_tip'))
-        refresh_btn.setAccessibleName(i18n.t('tree.refresh_tip'))
         refresh_btn.clicked.connect(self._refresh_with_feedback)
         self.refresh_btn = refresh_btn
         bar_layout.addWidget(refresh_btn)
@@ -583,6 +576,7 @@ class ObjectTree(QWidget):
             err = ObjectTreeItem(item)
             err.setText(0, f"⚠ {e}")
             return
+        self.database_switched.emit(str(db_name))
 
         loader = MetadataLoader(conn)
 
@@ -760,6 +754,7 @@ class ObjectTree(QWidget):
         try:
             if meta.get('db'):
                 conn.switch_database(meta['db'])
+                self.database_switched.emit(str(meta['db']))
             loader = MetadataLoader(conn)
             kind = data[0]
             if kind == NODE_PROC_FOLDER:
@@ -844,6 +839,7 @@ class ObjectTree(QWidget):
         if conn is not None and meta.get('db'):
             try:
                 conn.switch_database(meta['db'])
+                self.database_switched.emit(str(meta['db']))
             except Exception:
                 pass
         if data and data[0] == NODE_TABLE:
@@ -869,6 +865,7 @@ class ObjectTree(QWidget):
             if conn is not None and meta.get('db'):
                 try:
                     conn.switch_database(meta['db'])
+                    self.database_switched.emit(str(meta['db']))
                 except Exception:
                     pass
             self.table_double_clicked.emit(name)
@@ -1052,6 +1049,7 @@ class ObjectTree(QWidget):
             try:
                 conn.switch_database(db_name)
                 self.clear_table_cache()
+                self.database_switched.emit(str(db_name))
             except Exception as e:                    # noqa: BLE001
                 QMessageBox.critical(self, i18n.t('msg.title.error'), str(e))
 

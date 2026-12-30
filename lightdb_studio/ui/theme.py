@@ -5,10 +5,15 @@ from PySide6.QtGui import QColor
 
 # N1 design tokens：间距/圆角/字号/图标尺寸（QSS 与控件共用，避免魔法数）
 DESIGN_TOKENS = {
-    'spacing': {'xs': 2, 'sm': 4, 'md': 8, 'lg': 12, 'xl': 16},
-    'radius': {'sm': 3, 'md': 5, 'lg': 7},
-    'font_size': {'xs': 11, 'sm': 12, 'base': 13, 'lg': 15},
-    'icon_size': {'toolbar': 18, 'ribbon': 30, 'menu': 16},
+    'spacing': {'xs': 2, 'sm': 4, 'md': 8, 'lg': 12, 'xl': 16, '2xl': 24},
+    'radius': {'xs': 2, 'sm': 4, 'md': 6, 'lg': 8, 'xl': 12},
+    'font_size': {'xs': 11, 'sm': 12, 'base': 13, 'lg': 15, 'xl': 18},
+    'font_weight': {'normal': 400, 'medium': 500, 'semibold': 600},
+    'icon_size': {'toolbar': 18, 'ribbon': 30, 'menu': 16,
+                  'button': 16, 'inline': 14},
+    'motion': {'fast': 120, 'normal': 180},
+    'chip': {'height': 20, 'padding_x': 8, 'radius': 10},
+    'button': {'min_height': 28, 'padding_x': 12, 'padding_y': 5},
     # task-88：分割线/高 DPI 也走 token，避免各面板魔法数
     'divider': {'width': 1, 'handle_width': 5},
     'dpi': {'base': 96, 'scales': [1.0, 1.25, 1.5, 1.75, 2.0]},
@@ -458,14 +463,197 @@ QTableView::item:focus, QTableWidget::item:focus {{
     border: 1px solid {c['focus_ring']};
 }}
 QTabBar::tab {{
+    background: {c['panel']};
+    color: {c['fg_dim']};
+    padding: 6px 14px;
+    min-height: 18px;
+    margin-right: 2px;
+    border: 1px solid transparent;
+    border-bottom: none;
     border-top-left-radius: {r['sm']}px;
     border-top-right-radius: {r['sm']}px;
 }}
-QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QTextEdit, QPlainTextEdit {{
+QTabBar::tab:selected {{
+    background: {c['bg']};
+    color: {c['accent']};
+    border: 1px solid {c['border']};
+    border-bottom: 2px solid {c['accent']};
+    font-weight: {t['font_weight']['semibold']};
+}}
+QTabBar::tab:hover:!selected {{
+    background: {c['hover']};
+    color: {c['fg']};
+}}
+QTabBar::close-button {{
+    subcontrol-position: right;
+    border-radius: {r['xs']}px;
+    margin: 3px;
+}}
+QTabBar::close-button:hover {{
+    background: {c['danger_bg']};
+}}
+QTabBar QToolButton {{
+    background-color: {c['panel']};
+    color: {c['fg']};
+    border: 1px solid {c['border']};
     border-radius: {r['sm']}px;
+    padding: 0px;
+    min-width: 16px;
+    max-width: 20px;
+}}
+QTabBar QToolButton:hover {{
+    background-color: {c['hover']};
+}}
+QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QTextEdit, QPlainTextEdit {{
+    border-radius: {r['md']}px;
 }}
 QPushButton {{
+    border-radius: {r['md']}px;
+}}
+QPushButton[variant="primary"] {{
+    background-color: {c['button']};
+    color: {c['button_fg']};
+    border: 1px solid {c['button']};
+    font-weight: {t['font_weight']['semibold']};
+}}
+QPushButton[variant="primary"]:hover {{
+    background-color: {c['button_hover']};
+}}
+QPushButton[variant="secondary"] {{
+    background-color: {c['panel']};
+    color: {c['fg']};
+    border: 1px solid {c['border']};
+}}
+QPushButton[variant="secondary"]:hover {{
+    background-color: {c['hover']};
+}}
+QPushButton[variant="ghost"] {{
+    background-color: transparent;
+    color: {c['fg']};
+    border: 1px solid transparent;
+}}
+QPushButton[variant="ghost"]:hover {{
+    background-color: {c['hover']};
+    border-color: {c['border_soft']};
+}}
+QToolButton[role="iconButton"] {{
+    background: transparent;
+    color: {c['fg']};
+    border: 1px solid transparent;
+    border-radius: {r['md']}px;
+    padding: 3px;
+}}
+QToolButton[role="iconButton"]:hover {{
+    background: {c['hover']};
+    border-color: {c['border_soft']};
+}}
+QToolButton[role="iconButton"]:pressed {{
+    background: {c['selection']};
+}}
+QToolButton[role="iconButton"][hasText="true"] {{
+    padding: 4px 9px;
+}}
+QToolButton#statusCommandHint {{
+    background: transparent;
+    color: {c['fg_dim']};
+    border: 1px solid {c['border']};
+    border-radius: {t['chip']['radius']}px;
+    padding: 1px 8px;
+}}
+QToolButton#statusCommandHint:hover {{
+    background: {c['hover']};
+    color: {c['accent']};
+}}
+QLabel[chip="true"] {{
+    background: {c['panel']};
+    color: {c['fg_dim']};
+    border: 1px solid {c['border']};
+    border-radius: {t['chip']['radius']}px;
+    padding: 2px {t['chip']['padding_x']}px;
+    font-size: {t['font_size']['xs']}px;
+}}
+QLabel[chipTone="success"] {{
+    background: {c['success_bg']};
+    color: {c['success_fg']};
+}}
+QLabel[chipTone="warning"] {{
+    background: {c['warning_bg']};
+    color: {c['warning_fg']};
+}}
+QLabel[chipTone="danger"] {{
+    background: {c['danger_bg']};
+    color: {c['danger_fg']};
+}}
+QLabel[chipTone="info"] {{
+    background: {c['info_bg']};
+    color: {c['info_fg']};
+}}
+QLineEdit[searchField="true"] {{
+    background: {c['input_bg']};
+    border: 1px solid {c['input_border']};
+    border-radius: {r['lg']}px;
+    padding: 7px 10px;
+}}
+QLineEdit[searchField="true"]:focus {{
+    border: 2px solid {c['focus_ring']};
+}}
+QStatusBar {{
+    background: {c['panel']};
+    color: {c['fg_dim']};
+    border-top: 1px solid {c['border']};
+    padding: 2px {t['spacing']['sm']}px;
+}}
+QStatusBar::item {{
+    border: none;
+}}
+QToolTip {{
+    background: {c['panel']};
+    color: {c['fg']};
+    border: 1px solid {c['border']};
+    padding: 4px 6px;
+}}
+QMenu {{
+    background: {c['panel']};
+    color: {c['fg']};
+    border: 1px solid {c['border_strong']};
+    padding: {t['spacing']['sm']}px;
+}}
+QMenu::item {{
+    padding: 6px 24px 6px 10px;
     border-radius: {r['sm']}px;
+}}
+QMenu::item:selected {{
+    background: {c['selection']};
+    color: {c['selection_fg']};
+}}
+QDialog#commandPalette {{
+    background: {c['surface']};
+    border: 1px solid {c['border_strong']};
+}}
+QLabel#paletteTitle {{
+    color: {c['fg']};
+    font-size: {t['font_size']['lg']}px;
+    font-weight: {t['font_weight']['semibold']};
+}}
+QLabel#paletteHint, QLabel#paletteCount {{
+    color: {c['fg_dim']};
+    font-size: {t['font_size']['xs']}px;
+}}
+QLabel#paletteEmpty {{
+    color: {c['fg_dim']};
+    padding: {t['spacing']['2xl']}px {t['spacing']['lg']}px;
+}}
+QListWidget#paletteList {{
+    background: {c['bg']};
+    border: 1px solid {c['border']};
+    border-radius: {r['lg']}px;
+    padding: 2px;
+    outline: 0;
+}}
+QListWidget#paletteList::item {{
+    padding: 0px;
+    border: none;
+    background: transparent;
 }}
 QSplitter::handle:horizontal {{
     width: 4px;
@@ -490,6 +678,13 @@ DARK_THEME = Theme('dark', {
     'ribbon_text': '#d4d4d4', 'border_soft': '#4a4a4a',
     'focus_ring': '#4daafc', 'icon': '#d4d4d4',
     'category_fg': '#4daafc', 'header_fg': '#c8c8c8',
+    'surface': '#1e1e1e', 'surface_alt': '#252526',
+    'border_strong': '#555555',
+    'success_fg': '#3fb950', 'success_bg': '#1b3a24',
+    'warning_fg': '#d29922', 'warning_bg': '#3b2e16',
+    'danger_fg': '#f85149', 'danger_bg': '#4a1f1f',
+    'info_fg': '#58a6ff', 'info_bg': '#1b3352',
+    'neutral_fg': '#c8c8c8', 'neutral_bg': '#303030',
 })
 
 LIGHT_THEME = Theme('light', {
@@ -506,6 +701,13 @@ LIGHT_THEME = Theme('light', {
     'ribbon_text': '#2c2c2c', 'border_soft': '#cdd3da',
     'focus_ring': '#0078d4', 'icon': '#2c2c2c',
     'category_fg': '#005a9e', 'header_fg': '#4a4a4a',
+    'surface': '#ffffff', 'surface_alt': '#f6f8fa',
+    'border_strong': '#b6bfc9',
+    'success_fg': '#1a7f37', 'success_bg': '#dafbe1',
+    'warning_fg': '#9a6700', 'warning_bg': '#fff8c5',
+    'danger_fg': '#cf222e', 'danger_bg': '#ffebe9',
+    'info_fg': '#0969da', 'info_bg': '#ddf4ff',
+    'neutral_fg': '#57606a', 'neutral_bg': '#f6f8fa',
 })
 
 NAVICAT_THEME = Theme('navicat', {
@@ -522,6 +724,13 @@ NAVICAT_THEME = Theme('navicat', {
     'ribbon_text': '#1f1f1f', 'border_soft': '#e5e5e5',
     'focus_ring': '#1677ff', 'icon': '#404040',
     'category_fg': '#0958d9', 'header_fg': '#4a4a4a',
+    'surface': '#ffffff', 'surface_alt': '#f7f8fa',
+    'border_strong': '#bfbfbf',
+    'success_fg': '#1f883d', 'success_bg': '#e6f4ea',
+    'warning_fg': '#9a6700', 'warning_bg': '#fff4ce',
+    'danger_fg': '#cf222e', 'danger_bg': '#ffebe9',
+    'info_fg': '#0958d9', 'info_bg': '#e6f4ff',
+    'neutral_fg': '#595959', 'neutral_bg': '#f0f2f5',
 })
 
 HC_THEME = Theme('highcontrast', {
@@ -538,6 +747,13 @@ HC_THEME = Theme('highcontrast', {
     'ribbon_text': '#ffffff', 'border_soft': '#ffff00',
     'focus_ring': '#ffff00', 'icon': '#ffffff',
     'category_fg': '#ffff00', 'header_fg': '#ffffff',
+    'surface': '#000000', 'surface_alt': '#1a1a1a',
+    'border_strong': '#ffff00',
+    'success_fg': '#00ff00', 'success_bg': '#003300',
+    'warning_fg': '#ffff00', 'warning_bg': '#333300',
+    'danger_fg': '#ff8080', 'danger_bg': '#330000',
+    'info_fg': '#00ffff', 'info_bg': '#003333',
+    'neutral_fg': '#ffffff', 'neutral_bg': '#1a1a1a',
 })
 
 

@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QMenu, QToolButton
 from ..utils.i18n import i18n
 from ..utils.text import strip_emoji
 from .action_registry import ActionRegistry
+from .design_system import IconButton
 from .theme import theme_color
 from .toolbar import NavicatCategoryBar, RibbonActionSpec, RibbonBar, make_icon
 
@@ -517,7 +518,8 @@ class MainWindowMenuMixin:
         mb.setFocusPolicy(Qt.StrongFocus)
         self._menu_focus_action = QAction(i18n.t('action.focus_menu'), self)
         self._menu_focus_action.setShortcut(QKeySequence("F10"))
-        self._menu_focus_action.triggered.connect(mb.setFocus)
+        self._menu_focus_action.triggered.connect(
+            self._open_fallback_menu_for_keyboard)
         self.addAction(self._menu_focus_action)
 
         self._reorganize_tools_menu(m_tools)
@@ -565,6 +567,72 @@ class MainWindowMenuMixin:
                 self._action_audit.duplicate_mnemonics)
 
         self._decorate_menu_icons()
+        self._register_window_shortcuts()
+        # v4.4.0：Menu bar actions remain as the single source of shortcuts
+        # and the fallback menu, while the visual chrome uses Ribbon only.
+        # F10 and the ribbon "Menu" button open the full menu without a
+        # permanent second top-level entry.
+        mb.setVisible(False)
+
+    def _register_window_shortcuts(self):
+        """Keep menu/plugin shortcuts alive while the menu bar is hidden.
+
+        Menu-bar actions are normally registered through the visible QMenuBar.
+        Adding their shortcut-bearing actions to the window as well preserves
+        WindowShortcut dispatch (Ctrl+K/N/F5 ...) after the menu bar is hidden.
+        """
+        existing = list(self.actions())
+        for action in self.findChildren(QAction):
+            if action is None or action.isSeparator():
+                continue
+            if action.menu() is not None or action.shortcut().isEmpty():
+                continue
+            if action in existing:
+                continue
+            try:
+                self.addAction(action)
+                existing.append(action)
+            except Exception:
+                pass
+
+    def _open_command_palette(self):
+        from .command_service import open_command_palette
+        return open_command_palette(self)
+
+    def _open_fallback_menu_for_keyboard(self):
+        """F10 opens the complete menu from the Ribbon fallback button."""
+        try:
+            self._ensure_toolbar()
+            button = getattr(self, '_fallback_menu_btn', None)
+            if button is not None:
+                button.setFocus()
+                button.showMenu()
+        except Exception:
+            pass
+
+    def _fill_fallback_menu(self, menu):
+        menu.clear()
+        for top in self.menuBar().actions():
+            source = top.menu()
+            if source is None:
+                continue
+            child = menu.addMenu(top.text().replace('&', ''))
+            self._copy_menu_actions(source, child)
+        if menu.isEmpty():
+            menu.addAction(i18n.t('menu.not_built')).setEnabled(False)
+
+    def _copy_menu_actions(self, source, target):
+        for action in source.actions():
+            if action.isSeparator():
+                target.addSeparator()
+                continue
+            if action.menu() is not None:
+                submenu = target.addMenu(action.text().replace('&', ''))
+                self._copy_menu_actions(action.menu(), submenu)
+                continue
+            # Share the original action so palette discovery, checked/enabled
+            # state, shortcuts and mnemonics stay in one place.
+            target.addAction(action)
 
     def _decorate_menu_icons(self):
         """task-52：主要菜单动作也使用内置 SVG 图标（本地优先）。"""
@@ -740,10 +808,10 @@ class MainWindowMenuMixin:
         tb.setAccessibleName(i18n.t('a11y.toolbar'))
         if getattr(self, 'env_bar', None) is not None:
             self._env_action = tb.addWidget(self.env_bar)
-        menu_btn = QToolButton(self)
-        menu_btn.setText(i18n.t('toolbar.menu_button'))
-        menu_btn.setToolButtonStyle(Qt.ToolButtonTextOnly)
-        menu_btn.setToolTip(i18n.t('toolbar.menu_tip'))
+        menu_btn = IconButton(
+            'menu', i18n.t('toolbar.menu_tip'),
+            text=i18n.t('toolbar.menu_button'), parent=self,
+            accessible_name=i18n.t('toolbar.menu_tip'))
         menu_btn.setPopupMode(QToolButton.InstantPopup)
         menu = QMenu(menu_btn)
         menu.aboutToShow.connect(

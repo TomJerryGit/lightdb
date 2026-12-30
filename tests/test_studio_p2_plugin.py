@@ -477,21 +477,29 @@ def test_main_window_installs_plugin_actions_on_startup():
     class _Win:
         def __init__(self, mgr):
             self.plugin_mgr = mgr
+            self.shortcuts_registered = 0
+
+        def _register_window_shortcuts(self):
+            self.shortcuts_registered += 1
 
     win = _Win(_Mgr())
     MainWindow._install_plugin_actions(win)
     assert called == [win]
+    assert win.shortcuts_registered == 1
 
     # errors 不为空：不抛异常（只写 stderr），调用仍发生
     win2 = _Win(_Mgr(errors=['bad plugin']))
     MainWindow._install_plugin_actions(win2)
     assert called[-1] is win2
+    assert win2.shortcuts_registered == 1
 
     # manager 不支持 install_actions：直接返回
     class _NoInstall:
         pass
 
-    MainWindow._install_plugin_actions(_Win(_NoInstall()))
+    win3 = _Win(_NoInstall())
+    MainWindow._install_plugin_actions(win3)
+    assert win3.shortcuts_registered == 0
 
 
 # ==================== 现场 bug 回归：示例插件「插入 SELECT 1」 ====================
