@@ -1,5 +1,54 @@
 # Changelog
 
+## v4.4.0（2026-12-30）— 设计系统与主窗壳层（里程碑一）
+
+- 设计系统：`theme.py` 扩展间距/圆角/字号/字重/图标/动效/chip/button token；
+  `dark/light/navicat/highcontrast` 四主题补齐 surface、border_strong 与
+  success/warning/danger/info/neutral 语义色；统一 QSS 覆盖图标按钮、状态
+  栏、chip、搜索框、菜单、tooltip、标签页与命令面板。
+- 基础组件：新增 `design_system.py` 的 `IconButton`/`SearchField`/
+  `StatusChip`；新增 search/menu/more/command/close 5 个 SVG 图标，接入对象
+  树工具条、菜单按钮、状态栏与命令面板；主题切换刷新图标颜色。
+- 主入口：传统菜单栏默认隐藏；Ribbon 分类条为主入口，完整菜单经工具栏
+  “菜单”按钮或 F10 打开。`_register_window_shortcuts()` 把带快捷键动作注册
+  到窗口（菜单构建与插件 action 安装后各一次），隐藏菜单栏后 Ctrl+K/
+  Ctrl+N/F5 等仍生效；备用菜单叶子复用原始 QAction，保留快捷键提示与
+  启用/勾选状态。
+- 状态栏/标签：状态栏光标、库、连接改为语义 `StatusChip`，新增 `Ctrl+K
+  命令` 入口；连接成功/未连接有 success/neutral 语义，查询标签 tooltip 带
+  连接/库上下文。`database_switched` 在展开库/过程目录、打开表与右键切库
+  发出，主窗口刷新状态与查询标签；schema 缓存按 `(name, host, port, user,
+  database)` 隔离，切库/环境/打开表切库时后台刷新；数据编辑器标签 tooltip
+  改走 `tab.data_tooltip`。
+- Ctrl+K 命令面板：无边框 720×520、双行委托（标题/副标题/快捷键 chip）、
+  空态、底部计数；列表最多渲染 200 行。命令服务从启用叶子 QAction 构建
+  命令，跳过菜单容器、去重、剥离 emoji、补充 ASCII 关键词，并追加当前
+  连接/库作用域内的表命令（最多 200，缓存未就绪/作用域不匹配时不列出）、
+  连接切换与分类切换命令。
+- 复核补修：`_on_tab_changed` 缺失局部 `conn`（切“表”分类会抛
+  `UnboundLocalError`）；打开备用菜单后命令面板克隆重复；表命令无作用域
+  缓存；库 chip 仅右键切库刷新；面板计数与渲染行数不一致；已补回归测试。
+- 截图基线：新增 `docs/screenshots/shell/` 6 张（浅色主窗 100/125/150%、
+  深色主窗 100%、命令面板浅/深 100%），Schema
+  `lightdb-shell-screenshots/1`；`check_shell_baseline.py` 校验并在 CI
+  增加步骤；11 张英文截图基线全部重拍。
+- 测试：新增 15 项（`test_ui_shell_4_4_0.py` 11、`test_shell_baseline.py`
+  3、`test_object_tree_state.py` +1）；GUI/对象树 26 文件 313 passed；
+- 全量（发布候选，3 次顺序运行均 0 failed）：2365 passed / 50 skipped /
+  1 xfailed（28:18 / 27:32 / 26:37；每轮 1 条既有 test_mysql_connect 返回
+  非 None 警告），日志 `_analysis_tmp/full_pytest_v440_release_1..3.log`。
+- 安装：4.4.0 clean 10 项 PASS（20.0s）、4.3.0 → 4.4.0 升级 11 项 PASS
+  （30.08s，DisplayVersion=4.4.0）；发布校验 PASS=14 FAIL=0 WARN=1 SKIP=2
+  （未签名 WARN）；wheel 在隔离 venv 安装后 `lightdb-server --version`
+  输出 `LightDB 4.4.0`。
+- 真实桌面（2026-12-30）：升版前源码复盘与修复后复验见
+  `docs/GUI_ACCEPTANCE_V4.4.0_M1_2026-12-30.md` §6；打包版 4.4.0（Medium
+  临时副本、独立 profile、8898 演示库副本）标题 `LightDB Studio v4.4.0`，
+  Ctrl+K → settings → Enter 设置 → Esc、F10 8 个菜单、Ribbon“表”分类
+  3 张表均通过，截图见 `docs/screenshots/gui_acceptance/v4.4.0_pkg_*.png`。
+- 发布：4.4.0 安装包 63,414,480 B、便携 zip 88,238,094 B、wheel 1,741,161 B；
+  未签名 beta。发布验收见 `docs/RELEASE_ACCEPTANCE_4.4.0_2026-12-30.md`。
+
 ## v4.3.0（2026-12-29）— 对象浏览器：列搜索/表结构异步化，上限 500 → 1000
 
 - 列名搜索：`lightdb_studio/ui/object_tree_search.py` 后台构建列索引；

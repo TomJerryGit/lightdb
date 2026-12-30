@@ -4,26 +4,28 @@
 
 [![Python](https://img.shields.io/badge/python-3.8+-blue.svg)]()
 [![License](https://img.shields.io/badge/license-MIT-green.svg)]()
-[![Version](https://img.shields.io/badge/version-4.3.0-blue.svg)]()
+[![Version](https://img.shields.io/badge/version-4.4.0-blue.svg)]()
 [![Status](https://img.shields.io/badge/status-beta-orange.svg)]()
 
-> 📦 **4.3.0 发布材料**：[CHANGELOG](CHANGELOG.md) ·
-> [RELEASE_NOTES](docs/RELEASE_NOTES_4.3.0.md) ·
+> 📦 **4.4.0 发布材料**：[CHANGELOG](CHANGELOG.md) ·
+> [RELEASE_NOTES](docs/RELEASE_NOTES_4.4.0.md) ·
+> [发布验收](docs/RELEASE_ACCEPTANCE_4.4.0_2026-12-30.md) ·
+> [里程碑验收与复盘](docs/GUI_ACCEPTANCE_V4.4.0_M1_2026-12-30.md) ·
 > [审计结项报告](docs/AUDIT_CLOSURE.md) ·
 > [嵌入式最小示例](examples/embedded/README.md) ·
 > [签名状态](docs/RELEASE_SIGNING.md) ·
 > [路线图完成项/backlog](docs/review/04_ROADMAP.md) ·
-> 安装包 `dist/installer/LightDB-Studio-Setup-4.3.0.exe`、便携 zip
-> `dist/release/LightDB-Studio-4.3.0-win64.zip`、wheel
-> `dist/release/lightdb_studio-4.3.0-py3-none-any.whl`
-> （未签名；4.3.0 将列名搜索与表结构展开改为后台线程，
-> 表渲染上限 500 → 1000 并补充基准；4.2.1 元数据替换重试与 4.2.0
-> 对象树模型层重写/真实桌面 600 表压力验收见对应发布说明，
-> SHA256 见发布说明）。
+> 安装包 `dist/installer/LightDB-Studio-Setup-4.4.0.exe`、便携 zip
+> `dist/release/LightDB-Studio-4.4.0-win64.zip`、wheel
+> `dist/release/lightdb_studio-4.4.0-py3-none-any.whl`
+> （未签名；4.4.0 统一设计 token/基础组件与状态栏、查询标签视觉，隐藏传统
+> 菜单栏并保留 Ribbon + F10 备用菜单，重做 Ctrl+K 命令面板并新增 6 张
+> Shell 截图基线；4.3.0 对象浏览器异步化与上限评估见对应发布说明，SHA256
+> 见发布说明）。
 > 下方"当前实测状态"各节写于 2026-10-19 审计基线，最新交付与实测以
 > CHANGELOG/发布说明为准。
 
-## 当前状态（2026-12-29，v4.3.0）
+## 当前状态（2026-12-30，v4.4.0）
 
 - **定位**：免费、轻量、本地优先的 MySQL 兼容数据库 + Studio/Web 管理工具；
   明确限制见 [LIMITS](docs/LIMITS.md) 与 [POSITIONING](docs/POSITIONING.md)。<!-- claim:C-00 -->
@@ -38,7 +40,15 @@
   Navicat 10 手工试用（未系统验收；[CLIENT_COMPATIBILITY](docs/CLIENT_COMPATIBILITY.md)）。<!-- claim:C-03 -->
 - **CI 门禁**：0 failed + 用例数下限 2000 + skip ≤8% + benchmark + GUI perf + packaging
   （自托管 runner；基线见 [CI_BASELINE](docs/CI_BASELINE.md)）。<!-- claim:C-01 -->
-- **发布**：4.3.0 便携 zip + wheel（未签名，SHA256 见发布说明）。<!-- claim:C-05 -->
+- **发布**：4.4.0 安装包 + 便携 zip + wheel（未签名，SHA256 见发布说明）。<!-- claim:C-05 -->
+- **4.4.0 设计系统与主窗壳层（里程碑一）**：扩展设计 token 与四主题语义色，
+  新增 `IconButton`/`SearchField`/`StatusChip` 与 5 个 SVG 图标；传统菜单栏
+  默认隐藏，Ribbon + “菜单”按钮/F10 备用菜单保留窗口级快捷键；状态栏连接/库
+  语义 chip 与 `Ctrl+K` 入口；Ctrl+K 命令面板改为无边框双行列表并支持
+  ASCII 关键词、表/连接/分类命令；新增 6 张 Shell 截图基线，重拍 11 张英文
+  基线。详见 [4.4.0 发布说明](docs/RELEASE_NOTES_4.4.0.md)、
+  [4.4.0 发布验收](docs/RELEASE_ACCEPTANCE_4.4.0_2026-12-30.md) 与
+  [里程碑验收与复盘](docs/GUI_ACCEPTANCE_V4.4.0_M1_2026-12-30.md)。
 - **默认工作区（4.1.0+）**：无连接时显示起始页（最近连接/最近查询/快捷入口），
   右工具面板默认折叠，Ribbon 默认只留 连接/表/查询（其余进 More，可切回
   经典全部分类）；详见 [GUI 验收](docs/GUI_ACCEPTANCE_2026-12-25.md)。
@@ -217,8 +227,8 @@
 
 - **打包可安装**：wheel 现在包含 `lightdb` 引擎包 + `lightdb_studio` + `web`；入口
   `lightdb-server`（引擎）/ `lightdb-studio`（桌面）/ `lightdb-studio-web`（Web）；
-版本单一来源 `lightdb.__version__ = 4.3.0`；`python scripts/check_packaging.py` 验收。
-实测：`pip install <wheel>` 后 `lightdb-server --version` → `LightDB 4.3.0`。
+版本单一来源 `lightdb.__version__ = 4.4.0`；`python scripts/check_packaging.py` 验收。
+实测：`pip install <wheel>` 后 `lightdb-server --version` → `LightDB 4.4.0`。
 - **CI**：`.github/workflows/ci.yml`（Windows：install → compileall → pytest → benchmark gate →
   packaging check）；本地等价命令 `scripts/ci.ps1`。
 - **Studio 死代码已删（决策 3）**：44 个模块 / 15,728 行 + 6 个死测试文件；`lightdb_studio` 从
