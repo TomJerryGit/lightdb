@@ -53,13 +53,13 @@
     },
     {
       "id": "C-05",
-      "claim": "4.4.0 安装包/便携 zip 的 SHA256 见发布说明",
+      "claim": "4.5.0 安装包/便携 zip 的 SHA256 见发布说明",
       "source": "README.md:30",
       "marker": "C-05",
       "checks": [
-        {"kind": "grep", "path": "docs/RELEASE_NOTES_4.4.0.md", "pattern": "[0-9a-fA-F]{64}"},
-        {"kind": "grep", "path": "docs/RELEASE_NOTES_4.4.0.md", "pattern": "LightDB-Studio-Setup-4\\.4\\.0\\.exe"},
-        {"kind": "grep", "path": "docs/RELEASE_NOTES_4.4.0.md", "pattern": "LightDB-Studio-4\\.4\\.0-win64\\.zip"}
+        {"kind": "grep", "path": "docs/RELEASE_NOTES_4.5.0.md", "pattern": "[0-9a-fA-F]{64}"},
+        {"kind": "grep", "path": "docs/RELEASE_NOTES_4.5.0.md", "pattern": "LightDB-Studio-Setup-4\\.5\\.0\\.exe"},
+        {"kind": "grep", "path": "docs/RELEASE_NOTES_4.5.0.md", "pattern": "LightDB-Studio-4\\.5\\.0-win64\\.zip"}
       ],
       "ci": true
     },

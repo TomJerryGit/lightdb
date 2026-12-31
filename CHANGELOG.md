@@ -1,5 +1,43 @@
 # Changelog
 
+## v4.5.0（2026-12-30）— 查询工作区上下文与入口收口
+
+- 查询上下文栏：新增 `query_context_bar.py` 与 `main_window_context.py`；
+  workspace 顶部显示连接/数据库/环境选择器与执行、执行选中、执行当前语句、
+  EXPLAIN、取消当前查询、格式化 SQL 六个按钮；原 Ribbon 环境条隐藏；
+  环境切换选中关联连接并应用默认库，数据库切换经
+  `ObjectTree.switch_database()` 刷新状态栏、标签 tooltip 与 schema 缓存；
+  上下文栏采用不挤压对象树 dock 的尺寸策略。
+- 标签保护：新增 `main_window_query_tabs.py`；未保存 `● `、运行中 `▶ ` 标记；
+  `Ctrl+W`、关闭其他/全部、窗口 `closeEvent` 触发保存/放弃/取消预检，运行中
+  标签拒绝关闭并提示；`set_sql()`/保存后清除未保存标记；语言热切换保留标记。
+- 命令面板收口：`command_service.py` 增加稳定 ID、受控常用项（新建查询/设置/
+  执行 + 最多 1 个非当前连接 + 2 张缓存表）、内存最近 5 条、分区元数据；
+  空查询按 常用 → 最近 → 操作 → 表 → 导航 → 连接 分区并绘制表头，连接管理
+  动作置底但仍可搜索；搜索排序、键盘/单击、破坏性确认与 200 行上限保持。
+- 英文 i18n：13 个编辑动作、4 个主题动作、最近连接/SQL/主题/布局/SQL 示例库
+  等菜单容器、动态菜单空态、窗口/标签前缀、托盘与 SQL 示例标题本地化；
+  语言热切换清理动态/备用菜单并重建示例，避免旧语言动作残留。
+- 测试：新增 4 个测试文件 24 项（palette 11、tabs 7、context 3、i18n 3）；
+  专项合跑 38 passed；GUI/对象树 26 文件 + 新测试 336 passed；里程碑单次全量
+  2389 passed / 50 skipped / 1 xfailed / 0 failed（32:33）；Shell 6 张与英文
+  11 张基线重拍；静态门禁通过（main_window=4438/4500）。
+- 发布候选（升版 4.5.0 后）：连续 3 次顺序全量均 2389 passed / 50 skipped /
+  1 xfailed / 0 failed（32:02 / 31:43 / 30:37；每轮 1 条既有
+  test_mysql_connect 返回非 None 警告），日志
+  `_analysis_tmp/full_pytest_v450_release_1..3.log`。
+- 安装：真实安装器（Medium ISE）clean 10 项全 PASS（21.13s）、4.4.0 → 4.5.0
+  升级 11 项全 PASS（37.7s，DisplayVersion=4.5.0）；前后 Start Menu 目录与
+  卸载注册表项均不存在。
+- 真实桌面（打包版 4.5.0）：标题 `LightDB Studio v4.5.0 - 本地 Demo`；上下文栏
+  与 6 个执行按钮可见；Ctrl+K 首屏 129 项（新建查询/设置.../执行/打开表
+  demo_customers、demo_orders）且 settings 命中 1 项；F10 8 个菜单；输入
+  `SELECT 1` 后标签 `● 查询`、Ctrl+W 保存/放弃/取消（取消保留、放弃关闭）；
+  Ribbon“表”分类 3 张表；截图见 `docs/screenshots/gui_acceptance/v4.5.0_pkg_*.png`。
+- 发布：4.5.0 安装包 63,444,483 B、便携 zip 88,266,641 B、wheel 1,752,594 B；
+  未签名 beta；校验 PASS=14 FAIL=0 WARN=1 SKIP=2。发布验收见
+  `docs/RELEASE_ACCEPTANCE_4.5.0_2026-12-30.md`。
+
 ## v4.4.0（2026-12-30）— 设计系统与主窗壳层（里程碑一）
 
 - 设计系统：`theme.py` 扩展间距/圆角/字号/字重/图标/动效/chip/button token；
