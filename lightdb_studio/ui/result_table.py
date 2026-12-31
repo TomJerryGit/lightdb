@@ -30,6 +30,7 @@ from PySide6.QtGui import QColor, QFont, QAction, QKeySequence, QShortcut
 from .theme import theme_color
 from ..utils.i18n import i18n
 from .result_table_copy import ResultTableCopyMixin
+from .result_state import ResultStateMixin
 from .result_table_model import (
     ResultTableModel, ERROR_CATEGORIES, NULL_SENTINEL, _NUM_RE,
     classify_error, load_column_widths, parse_error_fields,
@@ -87,7 +88,7 @@ VIRTUAL_THRESHOLD = 5000
 
     # ==================== UI ====================
 
-class ResultTable(ResultTableCopyMixin, QWidget):
+class ResultTable(ResultStateMixin, ResultTableCopyMixin, QWidget):
     """查询结果表格（小结果集用 QTableWidget；≥VIRTUAL_THRESHOLD 自动虚拟化）。"""
 
     # P1-2：结果被 max_result_rows 截断后点「加载更多」→ 主窗口继续取下一批
@@ -116,8 +117,10 @@ class ResultTable(ResultTableCopyMixin, QWidget):
         self.error_line = None
         self._restoring_widths = False
         self._user_resizing = False
+        self._init_result_state()
         self._build_ui()
         self._restore_column_widths()
+        self.show_empty()
 
     def _build_ui(self):
         layout = QVBoxLayout(self)
@@ -134,6 +137,8 @@ class ResultTable(ResultTableCopyMixin, QWidget):
                theme_color('border', '#3c3c3c')))
         info_layout = QHBoxLayout(info_bar)
         info_layout.setContentsMargins(8, 3, 8, 3)
+        # v4.6.0：结果来源标签（执行时连接/库，未设置时隐藏）
+        self._build_context_label(info_layout)
         self.info_label = QLabel(i18n.t('result.ready'))
         self.info_label.setStyleSheet("color: #969696;")
         self.info_label.setTextInteractionFlags(
@@ -143,23 +148,8 @@ class ResultTable(ResultTableCopyMixin, QWidget):
         self.time_label = QLabel("")
         self.time_label.setStyleSheet("color: #969696;")
         info_layout.addWidget(self.time_label)
-        # task-88：结果导出快捷按钮（CSV / JSON / SQL），不必先右键
-        self.quick_export_btns = {}
-        for fmt, label in (('csv', 'CSV'), ('json', 'JSON'),
-                           ('sql', 'SQL')):
-            btn = QPushButton(label)
-            btn.setToolTip(i18n.t('result.export_tip').format(fmt=label))
-            btn.setMaximumWidth(52)
-            btn.setFlat(True)
-            btn.setCursor(Qt.PointingHandCursor)
-            btn.setStyleSheet(
-                "QPushButton { background: transparent; border: none; "
-                "color: %s; padding: 2px 4px; }"
-                "QPushButton:hover { text-decoration: underline; }"
-                % theme_color('accent', '#1677ff'))
-            btn.clicked.connect(lambda _c=False, f=fmt: self._quick_export(f))
-            info_layout.addWidget(btn)
-            self.quick_export_btns[fmt] = btn
+        # v4.6.0：单个导出菜单按钮（CSV / JSON / SQL 导出全部当前结果）
+        self._build_export_controls(info_layout)
         # P1-2：结果被截断时可见的「加载更多」按钮
         self.load_more_btn = QPushButton(i18n.t('result.load_more'))
         self.load_more_btn.setToolTip(i18n.t('result.load_more_tip'))
@@ -202,6 +192,9 @@ class ResultTable(ResultTableCopyMixin, QWidget):
         self.filter_count.setStyleSheet("color: #969696;")
         fl.addWidget(self.filter_count)
         layout.addWidget(self.filter_bar)
+
+        # v4.6.0：empty/loading/message 状态标签（不用于过滤无匹配）
+        self._build_state_label(layout)
 
         # 空态提示
         self.empty_label = QLabel(i18n.t('result.no_match'))
@@ -532,6 +525,7 @@ class ResultTable(ResultTableCopyMixin, QWidget):
         self._reset_filter(columns)
         self._update_info_label(elapsed_ms)
         self.show_load_more(self._truncated)
+        self._apply_ready_state()
 
     def append_rows(self, rows, truncated=None):
         """把「加载更多」取到的下一批行追加到表格（P1-2）。
@@ -619,23 +613,6 @@ class ResultTable(ResultTableCopyMixin, QWidget):
         self.load_more_btn.setEnabled(True)
         self.load_more_btn.setText(i18n.t('result.load_more'))
 
-    def show_message(self, message: str):
-        # 修复已知缺陷：无结果集的语句（INSERT/UPDATE…）必须收起上一次错误视图，
-        # 否则用户看到的报错是过期的（tests/test_studio_smoke.py 的 xfail 记录）。
-        self._virtual_active = False
-        self.virtual_view.setVisible(False)
-        self.virtual_model.set_data([], [])
-        self.table.setVisible(True)
-        self._hide_error_view()
-        self._hide_filter(True)
-        self.table.setSortingEnabled(False)
-        self.table.clear()
-        self.table.setRowCount(0)
-        self.table.setColumnCount(0)
-        self._result_row_count = 0
-        self._reset_load_more()
-        self.info_label.setText(message)
-
     # ==================== G3：完整虚拟化 ====================
 
     def _show_virtual_result(self, columns, rows, elapsed_ms=0.0,
@@ -664,8 +641,7 @@ class ResultTable(ResultTableCopyMixin, QWidget):
         self._reset_filter(columns)
         self._update_info_label(elapsed_ms)
         self.show_load_more(self._truncated)
-        self.filter_bar.setVisible(True)
-        self.empty_label.setVisible(False)
+        self._apply_ready_state()
         return len(rows)
 
     def _on_virtual_header_clicked(self, section):
@@ -957,87 +933,6 @@ class ResultTable(ResultTableCopyMixin, QWidget):
 
     # ==================== 错误呈现 ====================
 
-    def _hide_error_view(self):
-        self.error_view.setVisible(False)
-        if self._virtual_active:
-            self.virtual_view.setVisible(True)
-        else:
-            self.table.setVisible(True)
-        self.info_label.setStyleSheet("color: #969696;")
-
-    def show_error(self, error: str, errno=None, sqlstate=None, sql: str = None):
-        """展示完整错误：错误码 + SQLSTATE + 完整 message（可滚动/换行/选中复制）。
-
-        以前这里 `setText("错误")` 完全不用入参，界面看不到任何诊断信息。
-        现在：
-          * `error_text`（只读 QPlainTextEdit）承载**完整**报文，不截断；
-          * 第一行给出「错误码 / SQLSTATE」（缺失时写「(未提供)」，不编造）；
-          * `self._raw_error_text` 保存原始文本，供「复制错误」与测试断言；
-          * 新增错误分类（查询/连接/权限）标签与颜色（P0-6）。
-        """
-        text = '' if error is None else str(error)
-        self._raw_error_text = text
-
-        # 入参没带诊断字段时，从文本里回捞（不编造：捞不到仍写「(未提供)」）
-        if errno is None or not sqlstate:
-            p_code, p_state = parse_error_fields(text)
-            if errno is None:
-                errno = p_code
-            if not sqlstate:
-                sqlstate = p_state
-
-        code_str = str(errno) if errno is not None else '(未提供)'
-        state_str = str(sqlstate) if sqlstate else '(未提供)'
-        header = f"错误码: {code_str}    SQLSTATE: {state_str}"
-
-        # 错误分类（查询/连接/权限）——只做 UI 标签与配色
-        cat = classify_error(errno=errno, sqlstate=sqlstate, text=text)
-        self.error_category_key = cat['key']
-        self.error_category = cat['category']
-
-        blocks = [header, text]
-        if sql:
-            blocks.append(f"SQL: {sql}")
-        full = '\n'.join(b for b in blocks if b != '')
-
-        self._hide_filter(True)
-        self.table.setSortingEnabled(False)
-        self.table.clear()
-        self.table.setRowCount(0)
-        self.table.setColumnCount(0)
-        self._result_row_count = 0
-        self._reset_load_more()
-
-        self.error_text.setPlainText(full)
-        self.error_view.setVisible(True)
-        self.virtual_view.setVisible(False)
-        self.table.setVisible(False)
-
-        # 表格区域被错误视图取代，状态栏给出「有完整诊断」的指引
-        summary = text.splitlines()[0] if text.strip() \
-            else i18n.t('result.no_message')
-        self.info_label.setText(i18n.t('result.error_detail').format(
-            header=header, summary=summary))
-        self.info_label.setToolTip(full)
-        self.info_label.setStyleSheet("color: #f48771;")
-        # task-88：从错误文本提取行号（没有就 None，不伪造）
-        m = re.search(r'(?:at line|line|第)\s*(\d+)', text, re.IGNORECASE)
-        self.error_line = int(m.group(1)) if m else None
-        loc = i18n.t('result.error_line').format(
-            line=self.error_line) if self.error_line else ''
-        cat_label = i18n.t({
-            'query': 'result.err_query',
-            'connection': 'result.err_connection',
-            'permission': 'result.err_permission',
-        }.get(cat.get('key'), 'result.err_query'))
-        self.error_label.setText(
-            i18n.t('result.error_category_line').format(
-                category=cat_label, loc=loc,
-                code=code_str, state=state_str))
-        self.error_label.setStyleSheet(
-            f"color: {cat['color']}; font-weight: bold;")
-        self.time_label.setText("")
-
     def error_display_text(self) -> str:
         """当前错误视图里**实际可见**的完整文本（测试与复制共用）。"""
         return self.error_text.toPlainText()
@@ -1053,48 +948,6 @@ class ResultTable(ResultTableCopyMixin, QWidget):
         if cb is not None:
             cb.setText(text)
         return text
-
-    def release(self):
-        """task-89：关闭 tab 时显式释放大结果模型，帮助 RSS 回落。"""
-        try:
-            self.virtual_model.set_data([], [])
-            self.virtual_view.setModel(None)
-        except Exception:
-            pass
-        try:
-            self.table.clear()
-            self.table.setRowCount(0)
-            self.table.setColumnCount(0)
-        except Exception:
-            pass
-        self._orig_rows = []
-        self._columns = []
-        self._all_columns = []
-        self._hidden_columns = set()
-        self._value_filters = {}
-        self.rows_loaded = 0
-        self._result_row_count = 0
-        self.info_label.setText(i18n.t('result.released'))
-        self.time_label.setText('')
-        self._hide_filter(True)
-
-    def clear(self):
-        self._hide_error_view()
-        self._hide_filter(True)
-        self._virtual_active = False
-        self.virtual_view.setVisible(False)
-        self.virtual_model.set_data([], [])
-        self.table.setVisible(True)
-        self.table.clear()
-        self.table.setRowCount(0)
-        self.table.setColumnCount(0)
-        self._result_row_count = 0
-        self._reset_load_more()
-        self.info_label.setText(i18n.t('result.ready'))
-        self.info_label.setToolTip("")
-        self.info_label.setStyleSheet("color: #969696;")
-        self.time_label.setText("")
-        self._raw_error_text = ""
 
     # ==================== G1：结果网格细节 ====================
 
@@ -1625,4 +1478,3 @@ class ResultTable(ResultTableCopyMixin, QWidget):
 
     def _on_cell_double_clicked(self, row, col):
         self.show_cell_detail(row, col)
-

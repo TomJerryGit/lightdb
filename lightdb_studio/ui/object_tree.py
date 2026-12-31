@@ -291,6 +291,8 @@ class ObjectTree(QWidget):
         self._table_count = 0
         from .object_tree_toolbar import install_more_menu
         install_more_menu(self)
+        from .object_tree_emphasis import install_emphasis
+        install_emphasis(self)
 
     # ==================== 对外接口 ====================
 
@@ -426,6 +428,7 @@ class ObjectTree(QWidget):
             err_item.setForeground(0, QColor("#f48771"))
         self._refresh_empty_hint()
         self._populate_group_filter()
+        self.refresh_emphasis()
 
     def select_connection(self, name: str) -> bool:
         """把 `name` 这条连接设为「当前连接」（找不到返回 False）。
@@ -478,6 +481,7 @@ class ObjectTree(QWidget):
         self._populate_group_filter()
         if getattr(self, '_filter_text', ''):
             self._apply_filter_now()
+        self.refresh_emphasis()
 
     def _refresh_empty_hint(self):
         """有连接时显示树，无连接时显示居中的空态提示。"""
@@ -490,7 +494,25 @@ class ObjectTree(QWidget):
     def refresh_all(self):
         """重建整棵树，保留展开/选择/滚动/过滤状态（v4.1.2）。"""
         from .object_tree_state import refresh_preserving
-        return refresh_preserving(self)
+        errors = refresh_preserving(self)
+        self.refresh_scope_chip()
+        self.refresh_emphasis()
+        return errors
+
+    def refresh_scope_chip(self):
+        """Refresh the search-scope chip and its menu labels."""
+        from .object_tree_toolbar import refresh_scope_chip
+        return refresh_scope_chip(self)
+
+    def refresh_toolbar_texts(self):
+        """Refresh chip/more-button texts after a language switch."""
+        from .object_tree_toolbar import refresh_toolbar_texts
+        return refresh_toolbar_texts(self)
+
+    def refresh_emphasis(self):
+        """Re-apply current connection / active database emphasis."""
+        from .object_tree_emphasis import refresh_emphasis
+        return refresh_emphasis(self)
 
     def shutdown_workers(self):
         """Cancel table-list/table-metadata/column-search workers (idempotent)."""
@@ -813,6 +835,7 @@ class ObjectTree(QWidget):
             if item.childCount() == 1 and \
                item.child(0).text(0) == _LOADING_TEXT:
                 self._load_db_children(item)
+            self.refresh_emphasis()
         elif data[0] in (NODE_PROC_FOLDER, NODE_FUNC_FOLDER,
                          NODE_TRIGGER_FOLDER, NODE_EVENT_FOLDER):
             if (item.childCount() == 1
@@ -1022,6 +1045,7 @@ class ObjectTree(QWidget):
     def _reload_connection(self, item, name):
         from .object_tree_state import reload_connection_preserving
         reload_connection_preserving(self, item, name)
+        self.refresh_emphasis()
 
     def _reload_db(self, item):
         self._load_db_children(item)
@@ -1050,6 +1074,7 @@ class ObjectTree(QWidget):
                 conn.switch_database(db_name)
                 self.clear_table_cache()
                 self.database_switched.emit(str(db_name))
+                self.refresh_emphasis()
             except Exception as e:                    # noqa: BLE001
                 QMessageBox.critical(self, i18n.t('msg.title.error'), str(e))
 
@@ -1062,6 +1087,7 @@ class ObjectTree(QWidget):
             conn.switch_database(db_name)
             self.clear_table_cache()
             self.database_switched.emit(str(db_name))
+            self.refresh_emphasis()
             return True
         except Exception:
             return False
@@ -1293,6 +1319,8 @@ class ObjectTree(QWidget):
             except Exception:
                 pass
         self._show_filter_count()
+        from .object_tree_toolbar import sync_scope_controls
+        sync_scope_controls(self)
 
     def _visible_table_count(self):
         count = 0

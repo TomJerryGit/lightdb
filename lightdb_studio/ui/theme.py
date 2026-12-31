@@ -655,6 +655,45 @@ QPushButton#contextButton:hover {{
 QPushButton#contextButton:disabled {{
     color: {c['fg_dim']};
 }}
+QToolButton#treeSearchScopeChip {{
+    background: {c['panel']};
+    color: {c['fg_dim']};
+    border: 1px solid {c['border']};
+    border-radius: {r['sm']}px;
+    padding: 2px 6px;
+    font-size: {t['font_size']['xs']}px;
+}}
+QToolButton#treeSearchScopeChip:hover {{
+    background: {c['hover']};
+    color: {c['fg']};
+}}
+QToolButton#treeSearchScopeChip::menu-indicator {{
+    image: none;
+    width: 0px;
+}}
+QLabel#resultContextLabel {{
+    color: {c['fg_dim']};
+    font-size: {t['font_size']['xs']}px;
+    padding-right: 6px;
+}}
+QToolButton#resultExportButton {{
+    background: transparent;
+    color: {c['accent']};
+    border: none;
+    padding: 2px 6px;
+}}
+QToolButton#resultExportButton:hover {{
+    background: {c['hover']};
+    border-radius: {r['sm']}px;
+}}
+QToolButton#resultExportButton:disabled {{
+    color: {c['fg_dim']};
+}}
+QLabel#resultStateLabel {{
+    color: {c['fg_dim']};
+    font-size: {t['font_size']['lg']}px;
+    padding: {t['spacing']['xl']}px {t['spacing']['lg']}px;
+}}
 QLabel#paletteTitle {{
     color: {c['fg']};
     font-size: {t['font_size']['lg']}px;

@@ -1081,7 +1081,9 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin,
             editor.setToolTip(i18n.t('a11y.sql_editor'))
             result.setAccessibleName(i18n.t('a11y.result_table'))
             result.setToolTip(i18n.t('a11y.result_table'))
-            if hasattr(result, 'show_message'):
+            if hasattr(result, 'show_empty'):
+                result.show_empty()
+            elif hasattr(result, 'show_message'):
                 result.show_message(i18n.t('result.empty'))
         except Exception:
             pass
@@ -2096,6 +2098,15 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin,
         if not statements:
             return
 
+        try:
+            result.set_context(
+                str(getattr(conn.config, 'name', '') or ''),
+                str(getattr(conn.config, 'database', '') or ''))
+            if hasattr(result, 'show_loading'):
+                result.show_loading()
+        except Exception:
+            pass
+
         t0 = time.time()
         last_cols, last_rows = [], []
         last_msg = ""
@@ -2267,11 +2278,18 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin,
             'statements': statements, 'max_rows': max_rows,
             'rows_loaded': 0, 'load_more': bool(load_more),
             'conn_name': getattr(conn.config, 'name', ''),
+            'database': str(getattr(conn.config, 'database', '') or ''),
             'started': time.time(),
         }
         if load_more:
             result.set_loading_more(True)
         else:
+            try:
+                result.set_context(ctx['conn_name'], ctx['database'])
+                if hasattr(result, 'show_loading'):
+                    result.show_loading()
+            except Exception:
+                pass
             self._set_status(i18n.t('status.executing'))
         try:
             timeout = int(getattr(self.settings, 'query_timeout', 0) or 0)
@@ -2303,6 +2321,11 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin,
                 self._set_status(i18n.t('status.loaded_all_rows').format(n=result.rows_loaded))
             return
 
+        try:
+            result.set_context(ctx.get('conn_name', ''),
+                               ctx.get('database', ''))
+        except Exception:
+            pass
         cols = list(payload.get('columns') or [])
         rows = list(payload.get('rows') or [])
         truncated = bool(payload.get('truncated'))
@@ -2382,6 +2405,11 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin,
             self._set_status(i18n.t('status.load_more_failed').format(error=text), error=True)
             return
         try:
+            ctx['result'].set_context(ctx.get('conn_name', ''),
+                                      ctx.get('database', ''))
+        except Exception:
+            pass
+        try:
             ctx['result'].show_error(text, errno=errno, sqlstate=sqlstate)
         except Exception:
             pass
@@ -2413,6 +2441,11 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin,
             if ctx.get('load_more'):
                 result.set_loading_more(False)
             else:
+                try:
+                    result.set_context(ctx.get('conn_name', ''),
+                                       ctx.get('database', ''))
+                except Exception:
+                    pass
                 result.show_error(
                     i18n.t('status.query_cancelled').format(reason=reason) + '\n'
                     + i18n.t('status.cancel_explained'))
@@ -3741,7 +3774,9 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin,
                     editor.setToolTip(i18n.t('a11y.sql_editor'))
                     result.setAccessibleName(i18n.t('a11y.result_table'))
                     result.setToolTip(i18n.t('a11y.result_table'))
-                    if getattr(result, 'table', None) is not None and \
+                    if hasattr(result, 'retranslate_ui'):
+                        result.retranslate_ui()
+                    elif getattr(result, 'table', None) is not None and \
                             result.table.rowCount() == 0:
                         result.show_message(i18n.t('result.empty'))
                 except Exception:
@@ -3760,6 +3795,8 @@ class MainWindow(MainWindowStatusMixin, MainWindowMenuMixin,
             self.object_tree.setAccessibleName(i18n.t('a11y.object_tree'))
             self.object_tree.setToolTip(i18n.t('a11y.object_tree'))
             self.object_tree.tree.setAccessibleName(i18n.t('a11y.object_tree'))
+            if hasattr(self.object_tree, 'refresh_toolbar_texts'):
+                self.object_tree.refresh_toolbar_texts()
         except Exception:
             pass
         try:

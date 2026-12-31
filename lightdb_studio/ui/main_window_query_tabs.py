@@ -151,7 +151,12 @@ class MainWindowQueryTabsMixin:
                 self._refresh_query_tab_state(self.tabs.widget(0))
             except Exception:
                 pass
-        if result is not None and hasattr(result, 'show_message'):
+        if result is not None and hasattr(result, 'show_empty'):
+            try:
+                result.show_empty()
+            except Exception:
+                pass
+        elif result is not None and hasattr(result, 'show_message'):
             try:
                 result.show_message(i18n.t('result.empty'))
             except Exception:

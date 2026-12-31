@@ -143,6 +143,16 @@ class MainWindowStatusMixin:
                     button.refresh_icon()
                 for field in self.findChildren(SearchField):
                     field.refresh_icon()
+                tree = getattr(self, 'object_tree', None)
+                if tree is not None and hasattr(tree, 'refresh_emphasis'):
+                    tree.refresh_emphasis()
+                from PySide6.QtWidgets import QSplitter
+                for i in range(self.tabs.count()):
+                    widget = self.tabs.widget(i)
+                    if isinstance(widget, QSplitter) and widget.count() >= 2:
+                        result = widget.widget(1)
+                        if hasattr(result, 'refresh_theme'):
+                            result.refresh_theme()
             except Exception:
                 pass
 

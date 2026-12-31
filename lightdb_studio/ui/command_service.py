@@ -5,6 +5,10 @@ connection switches, navigation) so search tie-breaking stays stable.  Each
 command also carries the metadata used by the empty-query view: a stable
 ``id``, a localized ``section`` and a ``sort_order``.  The palette lays out
 those sections while search still uses score + original list order.
+
+Recent command IDs live in ``Settings.recent_commands`` so they survive
+restarts; windows without Settings keep the legacy in-memory attribute
+(``_command_palette_recent_ids``) as a fallback.
 """
 from collections import Counter
 from dataclasses import dataclass
@@ -18,6 +22,7 @@ from .command_palette import Command, CommandPalette
 
 _MAX_RECENT = 5
 _RECENT_ATTR = '_command_palette_recent_ids'
+_SETTINGS_RECENT_FIELD = 'recent_commands'
 _TARGET_PROP = '_palette_target_key'
 _ID_PROP = '_palette_command_id'
 
@@ -300,24 +305,92 @@ def _trigger_action(action):
     return True
 
 
-def recent_command_ids(window):
-    """Return up to five most-recent successful command IDs (newest first)."""
-    stored = getattr(window, _RECENT_ATTR, ())
-    if not isinstance(stored, (list, tuple)):
+def _sanitize_recent_ids(values):
+    """Normalise a recents sequence (newest first).
+
+    Only strings are kept; surrounding whitespace is stripped, empty values
+    and duplicates are dropped, and the result is capped at five entries.
+    Anything that is not a list/tuple is treated as no history at all.
+    """
+    if not isinstance(values, (list, tuple)):
         return []
     result = []
-    for value in stored:
-        command_id = str(value or '')
-        if command_id and command_id not in result:
-            result.append(command_id)
+    for value in values:
+        if not isinstance(value, str):
+            continue
+        command_id = value.strip()
+        if not command_id or command_id in result:
+            continue
+        result.append(command_id)
         if len(result) >= _MAX_RECENT:
             break
     return result
 
 
+def _recent_settings(window):
+    """Return the Settings-like object that stores palette recents, if any.
+
+    Real windows expose ``window.settings``; alternate shells/tests may only
+    expose ``window.config.settings``.  An object without a
+    ``recent_commands`` field is not a persistence target, so fake windows
+    keep their in-memory fallback.
+    """
+    candidates = []
+    try:
+        candidates.append(getattr(window, 'settings', None))
+    except Exception:
+        pass
+    try:
+        config = getattr(window, 'config', None)
+        if config is not None:
+            candidates.append(getattr(config, 'settings', None))
+    except Exception:
+        pass
+    for settings in candidates:
+        if settings is None:
+            continue
+        try:
+            if hasattr(settings, _SETTINGS_RECENT_FIELD):
+                return settings
+        except Exception:
+            continue
+    return None
+
+
+def recent_command_ids(window):
+    """Return up to five most-recent successful command IDs (newest first).
+
+    Precedence: when the window exposes Settings with a ``recent_commands``
+    field, that persisted value is the single source of truth for reads and
+    is sanitized on the way out.  A fresh window therefore always shows the
+    loaded history, and a stale in-memory attribute can never mask it.  The
+    legacy in-memory attribute is only read for windows without Settings
+    (for example lightweight test doubles).
+    """
+    settings = _recent_settings(window)
+    if settings is not None:
+        try:
+            return _sanitize_recent_ids(settings.recent_commands)
+        except Exception:
+            return []
+    try:
+        stored = getattr(window, _RECENT_ATTR, ())
+    except Exception:
+        return []
+    return _sanitize_recent_ids(stored)
+
+
 def record_command_execution(window, command_id):
-    """Promote a successfully executed command ID in the in-memory history."""
-    command_id = str(command_id or '')
+    """Promote a successfully executed command ID in the palette history.
+
+    The newest-first, deduped, five-item list is mirrored into the legacy
+    in-memory attribute and, when the window exposes Settings, into
+    ``settings.recent_commands`` followed by a best-effort ``settings.save()``.
+    Persistence failures are swallowed on purpose: the command itself has
+    already succeeded, so this session's history keeps working even when the
+    settings file cannot be written (the next successful command retries).
+    """
+    command_id = command_id.strip() if isinstance(command_id, str) else ''
     if not command_id:
         return recent_command_ids(window)
     ids = [item for item in recent_command_ids(window)
@@ -328,6 +401,18 @@ def record_command_execution(window, command_id):
         setattr(window, _RECENT_ATTR, ids)
     except Exception:
         pass
+    settings = _recent_settings(window)
+    if settings is not None:
+        try:
+            setattr(settings, _SETTINGS_RECENT_FIELD, list(ids))
+        except Exception:
+            pass
+        save = getattr(settings, 'save', None)
+        if callable(save):
+            try:
+                save()
+            except Exception:
+                pass
     return ids
 
 

@@ -89,6 +89,9 @@ class Settings:
     # v4.1.0: 默认只固定连接/表/查询三个分类；False = 经典全部分类。
     ribbon_compact: bool = True
     recent_connections: list = field(default_factory=list)
+    # v4.6.0：命令面板最近成功执行的命令 ID（最新在前，最多 5 个）。
+    # 旧 settings.json 无此字段 → 默认空列表；读取时由 command_service 兜底清洗。
+    recent_commands: list = field(default_factory=list)
 
     @classmethod
     def load(cls) -> 'Settings':

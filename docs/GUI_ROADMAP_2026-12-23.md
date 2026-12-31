@@ -692,4 +692,50 @@ v4.1.1，但不能把未验收的默认布局带进正式版本。
   表分类 3 张表）。未签名 beta。发布验收见
   [RELEASE_ACCEPTANCE_4.5.0_2026-12-30](RELEASE_ACCEPTANCE_4.5.0_2026-12-30.md)。
 - 后续：对象浏览器搜索范围 chip、结果区状态统一、数据库列表后台加载与最近
-  使用持久化留到 4.6.0。
+  使用持久化留到 4.6.0（已完成于 §21，尚未发布）。
+
+## 21. 对象浏览器、结果区、上下文栏与命令面板收尾（v4.6.0 里程碑，2026-12-31，未发布）
+
+证据见 [GUI_ACCEPTANCE_V4.6.0_2026-12-31](GUI_ACCEPTANCE_V4.6.0_2026-12-31.md)。
+本里程碑仅在本地提交，**版本仍为 4.5.0**；未升版、未打 tag、未推送、未发布。
+
+- 对象浏览器：新增 `object_tree_emphasis.py`，当前连接根节点与活动数据库节点
+  加粗并应用主题强调色；工具条新增始终可见的搜索范围 chip
+  （`treeSearchScopeChip`），可直接切换表名/列名搜索，下拉菜单中的
+  “搜索列名（较慢）”“仅搜索当前连接”与“更多”菜单同步；切换/刷新/增删连接/
+  主题/语言后自动刷新；`refresh_toolbar_texts/refresh_scope_chip/
+  refresh_emphasis` 作为公共刷新入口。
+- 结果区：新增 `result_state.py`（`ResultStateMixin`），统一
+  empty/loading/ready/message/error 五态；新增结果来源标签与状态标签；
+  CSV/JSON/SQL 三个快速导出入口收口为单一导出菜单，仅 ready 且有列时启用；
+  执行/异步执行开始时固定来源并显示加载态，终态更新来源；加载更多不重置来源；
+  `quick_export_btns` 与既有导出逻辑保持兼容。
+- 上下文栏：数据库列表改为后台线程加载（独立 `DBConnection` 会话、排队信号、
+  世代令牌、每连接键缓存、失败闩锁/重试）；loading/error 哨兵不会触发数据库
+  切换；普通测试替身与声明同步元数据的连接保留同步快路径；
+  `query_context_bar.py` 新增 `database_state` 与 `set_database_status()`。
+- 命令面板最近使用：`Settings.recent_commands` 持久化最近命令 ID（最新在前、
+  去重、上限 5），旧配置/旧内存属性兼容回退；尽力保存、保存失败不影响执行；
+  未知 ID 构建时跳过，常用项提升不重复进入 Recent。
+- 测试：新增 6 个测试文件共 61 项；新增文件专项 56 passed，结果区相关合跑
+  58 passed，核心 102 passed，GUI/对象树等广泛回归 **398 passed**（649.50s）；
+  全量 **2448 passed / 50 skipped / 1 xfailed / 2 failed**（48:44；新增 61 项
+  全部通过；2 项既有冷启动耗时阈值测试失败后单独复跑 **2 passed**，属全量
+  环境下的时间阈值波动，非功能失败）。
+  静态门禁通过（`main_window=4475/4500`、`object_tree=1637/1700`、
+  `result_table=1480/1700`，ui-i18n 0 硬编码、theme/docs/claims 通过）；
+  Shell 6 张基线重拍并更新 manifest，英文 11 张与 Shell 基线检查通过。
+- 真实桌面复盘（2026-12-31，最终工作树源码、Medium、独立 profile、8898 演示
+  库副本，窗口标题仍为 `LightDB Studio v4.5.0 - 本地 Demo`）：初始空态与
+  `就绪`、chip `范围: 表名`；执行查询显示
+  `结果来源：本地 Demo / default` 与 `返回 5 行`；打开导出菜单三项；
+  F5 错误显示错误码 1146 且保留来源；chip 切到 `范围: 列名` 后输入
+  `amount` 仅保留 `demo_orders`；Ctrl+K 执行“格式化 SQL”后
+  `settings.json` 记录 `recent_commands: ['action.format_sql']`，重开面板
+  出现“最近”分区。首轮捕获加载态 `正在执行查询…`；最终聚焦轮未再捕获瞬时
+  加载态。截图与清理说明见验收文档 §5。
+- 边界：上下文栏数据库缓存不在重连时主动失效；失败闩锁需连接或对象树刷新
+  重试；`ObjectTree.add_connection` 仍同步加载数据库名；列名过滤自动展开时
+  状态栏活动库可能变为 `information_schema`（既有行为，上下文栏信号同步已
+  由测试覆盖）；最近使用重启留存由真实 `MainWindow` 测试覆盖，未做二次桌面
+  重启可视化复核。4.6.0 发布前仍需升版、构建、安装/升级与发布候选验收。
