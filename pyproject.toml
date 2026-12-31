@@ -96,12 +96,14 @@ lightdb-studio-web = "web.start:main"
 # 已删除（引擎侧有 `python -m lightdb.tools.cli` / `lightdb` 命令行客户端）。
 
 [project.urls]
-Homepage = "https://github.com/lightdb/studio"
-Documentation = "https://github.com/lightdb/studio/docs"
-Repository = "https://github.com/lightdb/studio"
+Homepage = "https://github.com/TomJerryGit/lightdb"
+Documentation = "https://github.com/TomJerryGit/lightdb/tree/main/docs"
+Repository = "https://github.com/TomJerryGit/lightdb"
+Issues = "https://github.com/TomJerryGit/lightdb/issues"
+Changelog = "https://github.com/TomJerryGit/lightdb/blob/main/CHANGELOG.md"
 
 [tool.setuptools.dynamic]
-# 版本单一来源：lightdb/__init__.py::__version__（当前 4.0.0）
+# 版本单一来源：lightdb/__init__.py::__version__（当前 4.5.0）
 version = { attr = "lightdb.__version__" }
 
 [tool.setuptools.packages.find]

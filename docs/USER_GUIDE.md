@@ -1,6 +1,7 @@
 # LightDB Studio 用户指南与速查
 
-> 适用版本：**4.0.0**（LightDB 引擎 + Studio 桌面端 + Web 版单仓）。
+> 适用版本：**4.5.0**（LightDB 引擎 + Studio 桌面端 + Web 版单仓）；部分章节沿用
+> 4.0 阶段的内容，最新行为以发布说明与 CHANGELOG 为准。
 > 本文覆盖：快速开始、**快捷键卡**、**常见错误码对照（1045/2003/1146/1062 等）**、
 > 首启引导、更新检查、崩溃/日志、打包发布。发布流程见
 > [`docs/RELEASING.md`](RELEASING.md)，Web 能力见
@@ -44,7 +45,7 @@ python -m lightdb_studio.app
 ### 1.3 Web 版
 
 ```powershell
-python -m web.start          # 默认 http://127.0.0.1:8000
+python -m web.start          # 默认 http://127.0.0.1:8080
 ```
 
 Web 与 GUI 共用 `lightdb_studio/core` 业务层；能力对照见
