@@ -1,5 +1,48 @@
 # Changelog
 
+## v4.6.0（2026-12-31）— 对象浏览器、结果区、上下文栏与命令面板收尾
+
+- 对象浏览器：工具条新增常驻搜索范围 chip（`treeSearchScopeChip`），可在
+  表名/列名搜索间切换，并可勾选“搜索列名（较慢）”“仅搜索当前连接”，与
+  “更多”菜单同步；当前连接根节点与活动数据库节点加粗并使用主题强调色，
+  连接切换、增删、刷新、展开、主题/语言热切换后自动刷新。
+- 结果区：新增 `result_state.py`（`ResultStateMixin`），统一 empty/loading/
+  ready/message/error 五态；新增结果来源标签与状态标签；CSV/JSON/SQL 三个
+  快速导出入口收口为单一导出菜单，仅 ready 且有列时启用；执行/异步执行开始
+  时固定来源并显示加载态，终态保留来源，加载更多不重置；保留
+  `quick_export_btns` 兼容入口。
+- 上下文栏：数据库列表改为后台线程加载（独立 `DBConnection` 会话、排队信号、
+  世代令牌、每连接键缓存、失败闩锁/重试）；加载中/失败显示独立状态且不误发
+  `database_changed`；普通测试替身与声明同步元数据的连接走同步快路径；
+  `query_context_bar.py` 新增 `database_state` 与 `set_database_status()`。
+- 命令面板最近使用：`Settings.recent_commands` 持久化最近命令 ID（最新在前、
+  去重、上限 5）；旧配置/旧内存属性兼容回退；尽力保存，保存失败不影响执行；
+  未知 ID 跳过，常用项提升不重复进入 Recent。
+- 测试：新增 6 个测试文件 61 项；新增文件专项 56 passed，结果区相关合跑
+  58 passed，核心 102 passed，GUI/对象树等广泛回归 398 passed（649.50s）；
+  里程碑单次全量 2448 passed / 50 skipped / 1 xfailed / 2 failed（48:44；
+  2 项既有冷启动耗时阈值测试失败后单独复跑 2 passed）；静态门禁通过
+  （`main_window=4475/4500`、`object_tree=1637/1700`、
+  `result_table=1480/1700`）；Shell 6 张基线重拍，英文 11 张与 Shell 基线
+  检查通过。
+- 发布候选（升版 4.6.0 后）：连续 3 次顺序全量均 2450 passed / 50 skipped /
+  1 xfailed / 0 failed（36:17 / 37:02 / 35:24；每轮 1 条既有
+  test_mysql_connect 返回非 None 警告），日志
+  `_analysis_tmp/full_pytest_v460_release_1..3.log`。
+- 安装：真实安装器（Medium ISE）clean 10 项全 PASS（44.56s）、4.5.0 → 4.6.0
+  升级 11 项全 PASS（34.29s，DisplayVersion=4.6.0）；前后 Start Menu 目录与
+  卸载注册表项均不存在。
+- 真实桌面（打包版 4.6.0）：标题 `LightDB Studio v4.6.0 - 本地 Demo`；初始
+  空态/范围 chip；执行查询显示结果来源 本地 Demo / default 与返回 5 行；加载态
+  正在执行查询… 在首次打包版运行中捕获；导出菜单 CSV/JSON/SQL；错误态
+  1146 / SQLSTATE 42S02 且保留来源、导出禁用；范围切列名并过滤 amount 仅
+  demo_orders（匹配 1 张表）；Ctrl+K 执行 格式化 SQL 后 `settings.json`
+  recent_commands=['action.format_sql']，重开面板 131 项、“最近”分区含
+  格式化 SQL；截图见 `docs/screenshots/gui_acceptance/v4.6.0_pkg_*.png`。
+- 发布：4.6.0 安装包 63,472,148 B、便携 zip 88,295,444 B、wheel 1,740,884 B；
+  未签名 beta；校验 PASS=14 FAIL=0（未签名 WARN=1、SKIP=2）。发布验收见
+  `docs/RELEASE_ACCEPTANCE_4.6.0_2026-12-31.md`。
+
 ## v4.5.0（2026-12-30）— 查询工作区上下文与入口收口
 
 - 查询上下文栏：新增 `query_context_bar.py` 与 `main_window_context.py`；

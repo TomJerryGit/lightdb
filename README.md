@@ -4,19 +4,19 @@
 免费、轻量、本地优先，面向学习、个人项目和小团队内部工具。
 
 [![Python](https://img.shields.io/badge/Python-3.8%2B-3776AB.svg)]()
-[![Version](https://img.shields.io/badge/version-4.5.0-blue.svg)]()
+[![Version](https://img.shields.io/badge/version-4.6.0-blue.svg)]()
 [![Status](https://img.shields.io/badge/status-beta-orange.svg)]()
 [![License](https://img.shields.io/badge/license-MIT-green.svg)]()
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D4.svg)]()
 
 **[最新发布](https://github.com/TomJerryGit/lightdb/releases/latest)** ·
-[发布说明](docs/RELEASE_NOTES_4.5.0.md) ·
-[发布验收](docs/RELEASE_ACCEPTANCE_4.5.0_2026-12-30.md) ·
+[发布说明](docs/RELEASE_NOTES_4.6.0.md) ·
+[发布验收](docs/RELEASE_ACCEPTANCE_4.6.0_2026-12-31.md) ·
 [更新日志](CHANGELOG.md) ·
 [快速开始](#-快速开始) ·
 [文档地图](#-文档地图)
 
-![LightDB Studio 4.5.0 主窗口](docs/screenshots/gui_acceptance/v4.5.0_pkg_main.png)
+![LightDB Studio 4.6.0 主窗口](docs/screenshots/gui_acceptance/v4.6.0_pkg_main.png)
 
 ## 📌 项目简介
 
@@ -52,8 +52,8 @@ LightDB 是一个**免费、轻量、本地优先**的 MySQL 兼容数据库与�
 
 - **对象浏览器**
   - 连接 / 分组 / 数据库 / 表 / 列 / 索引 / 触发器 / 存储过程 / 函数 / 事件分层浏览。
-  - 表清单与表结构后台加载；刷新保持展开、选择、滚动与过滤状态；支持列名搜索与“仅当前连接”
-    搜索范围。
+  - 表清单与表结构后台加载；刷新保持展开、选择、滚动与过滤状态；搜索范围 chip 可在
+    表名 / 列名间切换，并可勾选“仅当前连接”；当前连接与活动数据库节点高亮。
   - 拖拽表或列生成 SQL；右键建表、设计、导入导出、删除等；支持按分组筛选、过滤计数与回车
     打开首匹配。
   - 单次最多渲染 1000 张表，更大的库使用过滤 / 搜索定位。
@@ -61,15 +61,16 @@ LightDB 是一个**免费、轻量、本地优先**的 MySQL 兼容数据库与�
   - 多标签 SQL 编辑器：语法高亮、自动补全（`Ctrl+Space`）、查找/替换、跳转行、注释、
     复制/移动行。
   - 查询上下文栏统一展示连接 / 数据库 / 环境，并提供执行、执行选中、执行当前语句、
-    EXPLAIN、取消、格式化。
+    EXPLAIN、取消、格式化；数据库列表后台加载，加载中 / 失败有明确状态。
   - 查询标签显示 `●` 未保存 / `▶` 运行中；关闭前提供保存 / 放弃 / 取消，运行中的标签拒绝
     直接关闭。
   - 后台执行、超时与取消；错误分类、错误码 / SQLSTATE 与出错位置定位。
   - 查询历史、SQL 片段库、查询构建器。
 - **结果区**
+  - 统一空 / 加载 / 就绪 / 消息 / 错误五态；显示结果来源（连接 / 数据库）与结果行数。
   - 类型感知排序、列过滤、值详情、列可见性、整块复制。
-  - CSV / JSON / SQL 导出（全部结果或选中行）；大结果集自动切换虚拟化视图，并支持
-    “加载更多”。
+  - 单一导出菜单提供 CSV / JSON / SQL 全部结果导出，仅就绪且有列时可用；大结果集自动
+    切换虚拟化视图，并支持“加载更多”。
   - 错误页保留错误码、SQLSTATE、完整报文与 SQL 原文，可一键复制。
 - **数据与表工具**
   - 数据编辑器：表格内编辑、新增 / 删除记录、分页、提交 / 回退、测试数据生成。
@@ -77,7 +78,7 @@ LightDB 是一个**免费、轻量、本地优先**的 MySQL 兼容数据库与�
   - 环境管理（开发 / 测试 / 预发 / 生产）与危险操作确认、只读保护。
 - **效率与入口**
   - `Ctrl+K` 命令面板：按 常用 / 最近 / 操作 / 表 / 导航 / 连接 分区，支持中英文、关键词、
-    快捷键与单击执行；最近使用在当前会话内保存。
+    快捷键与单击执行；最近使用跨重启保留（最多 5 条）。
   - 四套主题（深色 / 浅色 / Navicat 风格 / 高对比度）与中英文界面。
 - **更多内置工具**（成熟度不一，部分为 beta / 实验功能，以界面与文档为准）
   - 历史、SQL 片段、开发者工具箱、AI 对话 / Agent（OpenAI / Claude / 本地 Ollama）、
@@ -112,13 +113,13 @@ LightDB 是一个**免费、轻量、本地优先**的 MySQL 兼容数据库与�
 
 ## 🖼️ 界面预览
 
-| 查询工作区：上下文栏 + 执行组 | Ctrl+K 命令面板（常用 / 操作分区） |
+| 结果区：来源、状态与单一导出菜单 | 对象浏览器：列名搜索与范围 chip |
 |---|---|
-| ![查询工作区](docs/screenshots/gui_acceptance/v4.5.0_pkg_main.png) | ![命令面板](docs/screenshots/gui_acceptance/v4.5.0_pkg_command_palette.png) |
-| **查询标签 `●` 未保存标记与关闭保护** | **表清单与对象浏览器** |
-| ![关闭保护](docs/screenshots/gui_acceptance/v4.5.0_pkg_close_guard.png) | ![表清单](docs/screenshots/gui_acceptance/v4.5.0_pkg_table_list.png) |
+| ![结果区](docs/screenshots/gui_acceptance/v4.6.0_pkg_result_context.png) | ![列名搜索](docs/screenshots/gui_acceptance/v4.6.0_pkg_scope_columns.png) |
+| **错误态与结果来源** | **Ctrl+K 命令面板最近使用** |
+| ![错误态](docs/screenshots/gui_acceptance/v4.6.0_pkg_error_state.png) | ![最近使用](docs/screenshots/gui_acceptance/v4.6.0_pkg_recents.png) |
 
-以上为打包版 4.5.0 的真实桌面截图（Windows 10/11，浅色 Navicat 风格主题）。
+以上为打包版 4.6.0 的真实桌面截图（Windows 10/11，浅色 Navicat 风格主题）。
 
 ## 🚀 快速开始
 
@@ -127,13 +128,13 @@ LightDB 是一个**免费、轻量、本地优先**的 MySQL 兼容数据库与�
 ### 方式一：安装桌面端（推荐）
 
 1. 打开 [最新 Release](https://github.com/TomJerryGit/lightdb/releases/latest)。
-2. 下载并运行 `LightDB-Studio-Setup-4.5.0.exe`，或解压 `LightDB-Studio-4.5.0-win64.zip`
+2. 下载并运行 `LightDB-Studio-Setup-4.6.0.exe`，或解压 `LightDB-Studio-4.6.0-win64.zip`
    后运行 `LightDB-Studio.exe`。
 3. 启动 Studio，新建连接，填入 LightDB（或 MySQL 兼容）服务端的地址、端口、用户名和口令。
 
 > 桌面端是客户端：如果还没有可连接的数据库，请按下面方式启动本地 LightDB 服务端，或连接已有的
 > MySQL 服务。安装包为**未签名 beta**，SmartScreen 可能提示；请核对
-> [发布说明](docs/RELEASE_NOTES_4.5.0.md) 中的 SHA256。
+> [发布说明](docs/RELEASE_NOTES_4.6.0.md) 中的 SHA256。
 
 ### 方式二：本地一键 Demo（从源码）
 
@@ -155,7 +156,7 @@ python -m pip install -e ".[all]"
 从 Release 下载 wheel 后：
 
 ```powershell
-python -m pip install lightdb_studio-4.5.0-py3-none-any.whl
+python -m pip install lightdb_studio-4.6.0-py3-none-any.whl
 lightdb-server --mode single --host 127.0.0.1 --port 8899 --data-dir data_demo
 ```
 
@@ -188,42 +189,43 @@ python -m web.start
 | `Ctrl+Space` | 手动触发 SQL 自动补全 |
 
 更多快捷键与错误码对照见 [用户指南](docs/USER_GUIDE.md)；指南中部分章节成文于 4.0 阶段，
-最新行为以 [4.5.0 发布说明](docs/RELEASE_NOTES_4.5.0.md) 与 [CHANGELOG](CHANGELOG.md) 为准。
+最新行为以 [4.6.0 发布说明](docs/RELEASE_NOTES_4.6.0.md) 与 [CHANGELOG](CHANGELOG.md) 为准。
 
-## 🆕 当前版本：v4.5.0
+## 🆕 当前版本：v4.6.0
 
-4.5.0 聚焦“查询工作区上下文与入口收口”：
+4.6.0 聚焦“对象浏览器、结果区、上下文栏与命令面板收尾”：
 
-- **查询上下文栏与执行组**：连接 / 数据库 / 环境下拉 + 执行、执行选中、执行当前语句、
-  EXPLAIN、取消、格式化六个按钮。
-- **查询标签保护**：`●` 未保存 / `▶` 运行中标记；关闭前保存 / 放弃 / 取消，运行中拒绝关闭。
-- **命令面板**：稳定命令 ID、受控常用项、分区表头；连接管理动作移入“连接”分区末尾。
-- **英文 i18n**：编辑 / 主题 / 动态菜单 / 托盘 / SQL 示例与语言热切换清理。
+- **对象浏览器**：搜索范围 chip 切换表名 / 列名与“仅当前连接”；当前连接与活动数据库
+  节点加粗并显示强调色。
+- **结果区**：统一空 / 加载 / 就绪 / 消息 / 错误状态，显示结果来源与行数；CSV / JSON /
+  SQL 导出收口为单一菜单，仅就绪且有列时启用。
+- **上下文栏**：数据库列表后台加载，加载中 / 失败有独立状态；按连接缓存，过期响应丢弃。
+- **命令面板**：最近使用跨重启持久化（最新在前、去重、最多 5 条），旧配置兼容。
 
-发布说明：[v4.5.0](docs/RELEASE_NOTES_4.5.0.md) ·
-发布验收：[RELEASE_ACCEPTANCE_4.5.0](docs/RELEASE_ACCEPTANCE_4.5.0_2026-12-30.md) ·
-实现复盘：[GUI_ACCEPTANCE_V4.5.0](docs/GUI_ACCEPTANCE_V4.5.0_2026-12-30.md) ·
+发布说明：[v4.6.0](docs/RELEASE_NOTES_4.6.0.md) ·
+发布验收：[RELEASE_ACCEPTANCE_4.6.0](docs/RELEASE_ACCEPTANCE_4.6.0_2026-12-31.md) ·
+实现复盘：[GUI_ACCEPTANCE_V4.6.0](docs/GUI_ACCEPTANCE_V4.6.0_2026-12-31.md) ·
 完整历史：[CHANGELOG](CHANGELOG.md)
 
 | 版本 | 主题 |
 |---|---|
+| [v4.6.0](docs/RELEASE_NOTES_4.6.0.md) | 对象浏览器、结果区、上下文栏与命令面板收尾 |
 | [v4.5.0](docs/RELEASE_NOTES_4.5.0.md) | 查询工作区上下文与入口收口 |
 | [v4.4.0](docs/RELEASE_NOTES_4.4.0.md) | 设计系统与主窗壳层（里程碑一） |
 | [v4.3.0](docs/RELEASE_NOTES_4.3.0.md) | 对象浏览器异步化与渲染上限 500 → 1000 |
 | [v4.2.0](docs/RELEASE_NOTES_4.2.0.md) | 对象浏览器模型层重写（QTreeView + 模型） |
-| [v4.1.0](docs/RELEASE_NOTES_4.1.0.md) | 默认工作区收敛：起始页、折叠右栏、三分类 Ribbon |
 
 后续计划见 [GUI 路线图](docs/GUI_ROADMAP_2026-12-23.md)；下一版本尚未发布。
 
 ## ✅ 验证与质量
 
-4.5.0 发布前（2026-12-30）在最终代码上完成：
+4.6.0 发布前（2026-12-31）在最终代码上完成：
 
-- 连续 3 次全量测试：**2389 passed / 50 skipped / 1 xfailed / 0 failed**
-  （32:02 / 31:43 / 30:37）。
-- 真实安装器：clean 安装 10/10 PASS；4.4.0 → 4.5.0 升级 11/11 PASS。
-- 打包版 4.5.0 真实桌面验收通过；日志与截图见
-  [发布验收](docs/RELEASE_ACCEPTANCE_4.5.0_2026-12-30.md)。
+- 连续 3 次全量测试：**2450 passed / 50 skipped / 1 xfailed / 0 failed**
+  （36:17 / 37:02 / 35:24）。
+- 真实安装器：clean 安装 10/10 PASS；4.5.0 → 4.6.0 升级 11/11 PASS。
+- 打包版 4.6.0 真实桌面验收通过；日志与截图见
+  [发布验收](docs/RELEASE_ACCEPTANCE_4.6.0_2026-12-31.md)。
 - 发布校验 PASS=14 FAIL=0（未签名 WARN=1、SKIP=2）；wheel 在隔离环境安装后入口可用。
 - 对外宣称与复核入口：
 
@@ -232,7 +234,7 @@ python -m web.start
   - **备份自动化**：每日备份 + 校验 + 保留、每周恢复演练；计划任务已实机验证（[BACKUP_AUTOMATION](docs/BACKUP_AUTOMATION.md)）。<!-- claim:C-12 -->
   - **客户端兼容**：pymysql / SQLAlchemy / mysql-connector / **JDBC Connector/J** 通过；Navicat 10 手工试用（未系统验收；[CLIENT_COMPATIBILITY](docs/CLIENT_COMPATIBILITY.md)）。<!-- claim:C-03 -->
   - **CI 门禁**：0 failed + 用例数下限 2000 + skip ≤ 8% + benchmark + GUI perf + packaging（自托管 runner；基线见 [CI_BASELINE](docs/CI_BASELINE.md)）。<!-- claim:C-01 -->
-  - **发布**：安装包 `LightDB-Studio-Setup-4.5.0.exe`、便携 zip 与 wheel（未签名，SHA256 见 [发布说明](docs/RELEASE_NOTES_4.5.0.md)）。<!-- claim:C-05 -->
+  - **发布**：安装包 `LightDB-Studio-Setup-4.6.0.exe`、便携 zip 与 wheel（未签名，SHA256 见 [发布说明](docs/RELEASE_NOTES_4.6.0.md)）。<!-- claim:C-05 -->
 
 ## ⚠️ 适用边界与安全
 
@@ -268,7 +270,7 @@ python -m web.start
 
 | 主题 | 推荐阅读 |
 |---|---|
-| 最新发布 | [v4.5.0 发布说明](docs/RELEASE_NOTES_4.5.0.md) · [发布验收](docs/RELEASE_ACCEPTANCE_4.5.0_2026-12-30.md) · [里程碑验收与复盘](docs/GUI_ACCEPTANCE_V4.5.0_2026-12-30.md) · [更新日志](CHANGELOG.md) |
+| 最新发布 | [v4.6.0 发布说明](docs/RELEASE_NOTES_4.6.0.md) · [发布验收](docs/RELEASE_ACCEPTANCE_4.6.0_2026-12-31.md) · [里程碑验收与复盘](docs/GUI_ACCEPTANCE_V4.6.0_2026-12-31.md) · [更新日志](CHANGELOG.md) |
 | 开始使用 | [用户指南与快捷键](docs/USER_GUIDE.md) · [部署指南](docs/DEPLOYMENT.md) · [嵌入式最小示例](examples/embedded/README.md) |
 | 定位与边界 | [POSITIONING](docs/POSITIONING.md) · [LIMITS](docs/LIMITS.md) · [ENGINE_CONSTRAINTS](docs/ENGINE_CONSTRAINTS.md) |
 | 引擎与架构 | [ARCHITECTURE_v4](docs/ARCHITECTURE_v4.md) · [API_REFERENCE](docs/API_REFERENCE.md) |
@@ -279,7 +281,7 @@ python -m web.start
 | 历史记录 | [旧版 README 归档](docs/README_ARCHIVE.md) · [AUDIT_REPORT](docs/AUDIT_REPORT.md) |
 
 > 部分深度文档成文于 4.0 / 4.3 阶段；当前版本的能力与边界以最新
-> [发布说明](docs/RELEASE_NOTES_4.5.0.md) 和 [更新日志](CHANGELOG.md) 为准。
+> [发布说明](docs/RELEASE_NOTES_4.6.0.md) 和 [更新日志](CHANGELOG.md) 为准。
 
 ## 🤝 反馈与贡献
 
@@ -303,6 +305,6 @@ intended for business-critical production databases.
   privileges, audit and slow-query logs.
 - **Web / Python**: browser console, `lightdb-server` / `lightdb-studio-web` entry points,
   a wheel, and an embedded example.
-- Latest release: [v4.5.0](docs/RELEASE_NOTES_4.5.0.md); quality evidence:
-  [release acceptance](docs/RELEASE_ACCEPTANCE_4.5.0_2026-12-30.md).
+- Latest release: [v4.6.0](docs/RELEASE_NOTES_4.6.0.md); quality evidence:
+  [release acceptance](docs/RELEASE_ACCEPTANCE_4.6.0_2026-12-31.md).
   Detailed documentation is currently mostly in Chinese; start at the [docs map](#-文档地图).

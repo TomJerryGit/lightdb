@@ -1,6 +1,6 @@
 # LightDB Studio 部署指南
 
-> 适用版本：4.5.0。支持平台：Windows 10/11 x64（已验证 Win10 22H2）；Python 源码方式需要
+> 适用版本：4.6.0。支持平台：Windows 10/11 x64（已验证 Win10 22H2）；Python 源码方式需要
 > Python 3.8+（推荐 3.11）。完整边界见 [LIMITS](LIMITS.md) 与 [POSITIONING](POSITIONING.md)。
 
 ## 1. 发行版（推荐）
@@ -9,16 +9,16 @@
 
 | 文件 | 说明 |
 |---|---|
-| `LightDB-Studio-Setup-4.5.0.exe` | 桌面端安装包（未签名 beta） |
-| `LightDB-Studio-4.5.0-win64.zip` | 桌面端便携版，解压后运行 `LightDB-Studio.exe` |
-| `lightdb_studio-4.5.0-py3-none-any.whl` | Python wheel：引擎、Studio / Web 包与三个入口 |
+| `LightDB-Studio-Setup-4.6.0.exe` | 桌面端安装包（未签名 beta） |
+| `LightDB-Studio-4.6.0-win64.zip` | 桌面端便携版，解压后运行 `LightDB-Studio.exe` |
+| `lightdb_studio-4.6.0-py3-none-any.whl` | Python wheel：引擎、Studio / Web 包与三个入口 |
 | `release_manifest.json`、`SHA256SUMS` | 更新清单与 SHA256 校验 |
 
 1. 运行安装包，或解压便携版。
 2. 启动 **LightDB Studio**，新建连接，填入 LightDB（或 MySQL 兼容）服务端的地址、端口、
    用户名与口令。
 3. 安装包未签名（Authenticode: NotSigned），SmartScreen 可能提示；下载后请核对
-   [发布说明](RELEASE_NOTES_4.5.0.md) / `SHA256SUMS` 中的哈希。
+   [发布说明](RELEASE_NOTES_4.6.0.md) / `SHA256SUMS` 中的哈希。
 
 > 桌面端是客户端，本身不启动数据库服务。本地还没有可连接的服务时，请使用下一节的 LightDB
 > 服务端，或连接已有的 MySQL 服务。
@@ -28,7 +28,7 @@
 ### 2.1 从 wheel 安装（仅服务端）
 
 ```powershell
-python -m pip install lightdb_studio-4.5.0-py3-none-any.whl
+python -m pip install lightdb_studio-4.6.0-py3-none-any.whl
 lightdb-server --mode single --host 127.0.0.1 --port 8899 --data-dir data_demo
 ```
 

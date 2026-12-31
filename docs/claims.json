@@ -6,7 +6,7 @@
     {
       "id": "C-00",
       "claim": "定位与明确限制（免费/轻量/本地优先/非生产定位）",
-      "source": "README.md:230",
+      "source": "README.md:232",
       "marker": "C-00",
       "checks": [
         {"kind": "file", "path": "docs/LIMITS.md"},
@@ -17,7 +17,7 @@
     {
       "id": "C-01",
       "claim": "CI 门禁：0 failed + 用例数下限 2000 + skip ≤8%",
-      "source": "README.md:234",
+      "source": "README.md:236",
       "marker": "C-01",
       "checks": [
         {"kind": "grep", "path": "docs/CI_BASELINE.md", "pattern": "--min-tests 2000"},
@@ -29,7 +29,7 @@
     {
       "id": "C-02",
       "claim": "6 场景崩溃矩阵 18/18 PASS；显式 COMMIT 持久化点",
-      "source": "README.md:231",
+      "source": "README.md:233",
       "marker": "C-02",
       "checks": [
         {"kind": "file", "path": "scripts/crash_matrix.py"},
@@ -41,7 +41,7 @@
     {
       "id": "C-03",
       "claim": "pymysql / SQLAlchemy / mysql-connector / JDBC 通过；Navicat 手工试用（未系统验收）",
-      "source": "README.md:233",
+      "source": "README.md:235",
       "marker": "C-03",
       "checks": [
         {"kind": "file", "path": "scripts/client_matrix.py"},
@@ -53,20 +53,20 @@
     },
     {
       "id": "C-05",
-      "claim": "4.5.0 安装包/便携 zip 的 SHA256 见发布说明",
-      "source": "README.md:235",
+      "claim": "4.6.0 安装包/便携 zip 的 SHA256 见发布说明",
+      "source": "README.md:237",
       "marker": "C-05",
       "checks": [
-        {"kind": "grep", "path": "docs/RELEASE_NOTES_4.5.0.md", "pattern": "[0-9a-fA-F]{64}"},
-        {"kind": "grep", "path": "docs/RELEASE_NOTES_4.5.0.md", "pattern": "LightDB-Studio-Setup-4\\.5\\.0\\.exe"},
-        {"kind": "grep", "path": "docs/RELEASE_NOTES_4.5.0.md", "pattern": "LightDB-Studio-4\\.5\\.0-win64\\.zip"}
+        {"kind": "grep", "path": "docs/RELEASE_NOTES_4.6.0.md", "pattern": "[0-9a-fA-F]{64}"},
+        {"kind": "grep", "path": "docs/RELEASE_NOTES_4.6.0.md", "pattern": "LightDB-Studio-Setup-4\\.6\\.0\\.exe"},
+        {"kind": "grep", "path": "docs/RELEASE_NOTES_4.6.0.md", "pattern": "LightDB-Studio-4\\.6\\.0-win64\\.zip"}
       ],
       "ci": true
     },
     {
       "id": "C-12",
       "claim": "备份自动化：每日备份+校验+保留、每周恢复演练",
-      "source": "README.md:232",
+      "source": "README.md:234",
       "marker": "C-12",
       "checks": [
         {"kind": "file", "path": "scripts/backup_automation.py"},
